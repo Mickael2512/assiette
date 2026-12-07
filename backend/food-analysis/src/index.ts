@@ -143,24 +143,48 @@ Les ingrédients doivent être atomiques et exploitables pour une recherche Ciqu
       required: ["dishName", "overallConfidence", "uncertainties", "ingredients"]
     };
 
-    let upstream: Response;
-    try { upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [
-          { text: prompt },
-          { inline_data: { mime_type: mimeType, data: image } }
-        ] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-          responseSchema: schema,
-          maxOutputTokens: 1800
+    const requestBody = JSON.stringify({
+      contents: [{ role: "user", parts: [
+        { text: prompt },
+        { inline_data: { mime_type: mimeType, data: image } }
+      ] }],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+        responseSchema: schema,
+        maxOutputTokens: 1800
+      }
+    });
+    const primaryModel = env.GEMINI_MODEL ?? "gemini-3.8-flash";
+    const models = [primaryModel, "gemini-3.5-flash-lite"].filter((value, index, list) => list.indexOf(value) === index);
+    let upstream: Response | undefined;
+    let activeModel = primaryModel;
+    let networkFailed = false;
+    for (const candidateModel of models) {
+      activeModel = candidateModel;
+      const candidateEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+      for (let attempt = 0; attempt < (candidateModel === primaryModel ? 2 : 1); attempt++) {
+        try {
+          upstream = await fetch(candidateEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+            body: requestBody
+          });
+        } catch {
+          networkFailed = true;
+          break;
         }
-      })
-    }); } catch {
-      return json({ error: "Impossible de joindre Gemini. Vérifiez la connexion et réessayez.", code: "UPSTREAM_NETWORK_ERROR" }, 502, headers);
+        if (upstream.ok || (upstream.status !== 503 && upstream.status !== 429)) break;
+        if (upstream.status === 503 && attempt === 0 && candidateModel === primaryModel) {
+          await new Promise(resolve => setTimeout(resolve, 900));
+          continue;
+        }
+        break;
+      }
+      if (upstream?.ok || (upstream && upstream.status !== 503 && upstream.status !== 429)) break;
+    }
+    if (!upstream) {
+      return json({ error: networkFailed ? "Impossible de joindre Gemini. Vérifiez la connexion et réessayez." : "Le service IA est momentanément indisponible.", code: "UPSTREAM_NETWORK_ERROR" }, 502, headers);
     }
 
     if (!upstream.ok) {
