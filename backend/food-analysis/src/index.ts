@@ -52,7 +52,7 @@ export default {
         required: ["title", "servings", "ingredients", "steps"]
       };
       const prompt = `Tu extrais une recette de cuisine à partir du texte OCR d'une page de livre ou magazine. Le texte peut contenir des erreurs OCR, des en-têtes, numéros de page ou éléments parasites. Reconstitue uniquement les informations réellement présentes ou clairement déductibles. N'invente jamais de quantités, d'ingrédients ou de durées absents. Conserve les quantités et unités telles qu'imprimées. Le titre doit être court. ingredients doit contenir une ligne par ingrédient avec sa quantité. steps doit contenir les étapes dans l'ordre, reformulées uniquement pour corriger les erreurs OCR sans changer le sens. Si une donnée est illisible, omets-la plutôt que de l'inventer. Réponds en français. Locale: ${input.locale ?? "fr-FR"}. Texte OCR:\n\n${sourceText}`;
-      const model = env.GEMINI_MODEL ?? "gemini-2.5-flash";
+      const model = env.GEMINI_MODEL ?? "gemini-3.8-flash";
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       let upstream: Response;
       try {
@@ -117,7 +117,7 @@ Langue: français. Locale: ${input.locale ?? "fr-FR"}.
 Réponds avec dishName, ingredients (name, searchTerms, estimatedGrams, confidence, preparation), uncertainties et overallConfidence.
 Les ingrédients doivent être atomiques et exploitables pour une recherche Ciqual (ex: nouilles de riz cuites, crevettes cuites, œuf, tofu, cacahuètes, sauce pad thaï). Ne mets pas le nom du plat comme unique ingrédient si le contenu peut être décomposé.`;
 
-    const model = env.GEMINI_MODEL ?? "gemini-2.5-flash";
+    const model = env.GEMINI_MODEL ?? "gemini-3.8-flash";
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const schema = {
       type: "OBJECT",
