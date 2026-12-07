@@ -91,7 +91,7 @@ export default {
     }
     const clientIP = request.headers.get("CF-Connecting-IP") ?? "unknown";
     const rate = await env.AI_RATE_LIMITER.limit({ key: clientIP });
-    if (!rate.success) return json({ error: "Trop de demandes. Réessaie dans une minute." }, 429, headers);
+    if (!rate.success) return json({ error: "Trop de demandes. Réessaie dans une minute.", code: "RATE_LIMIT" }, 429, headers);
 
     if (!env.GEMINI_API_KEY) return json({ error: "AI service is not configured." }, 503, headers);
 
@@ -143,7 +143,8 @@ Les ingrédients doivent être atomiques et exploitables pour une recherche Ciqu
       required: ["dishName", "overallConfidence", "uncertainties", "ingredients"]
     };
 
-    const upstream = await fetch(endpoint, {
+    let upstream: Response;
+    try { upstream = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
@@ -158,7 +159,9 @@ Les ingrédients doivent être atomiques et exploitables pour une recherche Ciqu
           maxOutputTokens: 1800
         }
       })
-    });
+    }); } catch {
+      return json({ error: "Impossible de joindre Gemini. Vérifiez la connexion et réessayez.", code: "UPSTREAM_NETWORK_ERROR" }, 502, headers);
+    }
 
     if (!upstream.ok) {
       const raw = await upstream.text();
