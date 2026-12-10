@@ -55,21 +55,42 @@ enum Ciqual {
     static func num(_ s: String) -> Double {
         Double(s.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "<", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
     }
-    static func load() {
-        rows = []
-        guard let d = try? Data(contentsOf: file), let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) else { return }
+    /// Vrai quand les lignes viennent d'un fichier importé manuellement (il prime sur la base embarquée).
+    static var manualLoaded = false
+
+    static func parse(_ t: String) -> [OFFResult] {
         let lines = t.split(whereSeparator: \.isNewline).map(String.init)
-        guard let h = lines.first else { return }
+        guard let h = lines.first else { return [] }
         let sep: Character = h.contains(";") ? ";" : (h.contains("\t") ? "\t" : ",")
         let cols = split(h, sep).map { $0.lowercased() }
         func idx(_ f: (String) -> Bool) -> Int? { cols.firstIndex(where: f) }
         guard let n = idx({ $0.contains("alim_nom_fr") }),
               let k = idx({ $0.contains("kcal") && $0.contains("1169") }) ?? idx({ $0.contains("kcal") }),
-              let p = idx({ $0.hasPrefix("prot") }), let l = idx({ $0.hasPrefix("lipides") }), let g = idx({ $0.hasPrefix("glucides") }) else { return }
-        rows = lines.dropFirst().compactMap { ln -> OFFResult? in
+              let p = idx({ $0.hasPrefix("prot") }), let l = idx({ $0.hasPrefix("lipides") }), let g = idx({ $0.hasPrefix("glucides") }) else { return [] }
+        return lines.dropFirst().compactMap { ln -> OFFResult? in
             let c = split(ln, sep)
             guard c.count > max(n, k, p, l, g) else { return nil }
             return OFFResult(name: c[n], brand: "", per100: Macros(kcal: num(c[k]), p: num(c[p]), l: num(c[l]), g: num(c[g])), source: "CIQUAL")
+        }
+    }
+
+    static func load() {
+        rows = []
+        manualLoaded = false
+        // 1. Base embarquée : table CIQUAL 2025 (ANSES), 3 341 aliments, hors ligne,
+        //    en deux fichiers (limite de taille d'un push via l'API GitHub).
+        for name in ["ciqual-compact-1", "ciqual-compact-2"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "csv"),
+               let d = try? Data(contentsOf: url),
+               let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
+                rows += parse(t)
+            }
+        }
+        // 2. Fichier importé manuellement : il prime et remplace la base embarquée.
+        if let d = try? Data(contentsOf: file),
+           let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
+            let manual = parse(t)
+            if !manual.isEmpty { rows = manual; manualLoaded = true }
         }
     }
     static func search(_ q: String) -> [OFFResult] {

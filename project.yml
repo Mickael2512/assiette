@@ -15,7 +15,10 @@ targets:
     platform: iOS
     sources:
       - path: .
-        excludes: ["project.yml", "build.yml", "README.md", ".github", "Config"]
+        excludes: ["project.yml", "build.yml", "README.md", ".github", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv"]
+    resources:
+      - ciqual-compact-1.csv
+      - ciqual-compact-2.csv
     info:
       path: Config/Info.plist
       properties:

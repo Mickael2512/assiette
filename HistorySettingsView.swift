@@ -95,9 +95,9 @@ struct SettingsView: View {
                 Section {
                     SecureField("Clé USDA (optionnelle)", text: $usda).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Importer le fichier CIQUAL (.csv)") { importing = true }
-                    Text(nCiqual > 0 ? "CIQUAL chargé : \(nCiqual) aliments" : "CIQUAL non chargé").font(.footnote).foregroundStyle(.secondary)
+                    Text(nCiqual > 0 ? "CIQUAL 2025 chargé : \(nCiqual) aliments" : "CIQUAL non chargé").font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Bases alimentaires") } footer: {
-                    Text("Open Food Facts et USDA sont interrogées en ligne. Pour CIQUAL, téléchargez la table sur ciqual.anses.fr et enregistrez-la en CSV.")
+                    Text("Open Food Facts et USDA sont interrogées en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app ; vous pouvez importer une table plus récente au format CSV, elle remplacera la base embarquée.")
                 }
                 Section("Données") { Button("Effacer tout le journal", role: .destructive) { wipe = true } }
             }
