@@ -77,6 +77,7 @@ struct Cand: Identifiable {
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
 
     init() {
+        Keychain.migrateFromUserDefaultsIfNeeded()
         Ciqual.load()
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal

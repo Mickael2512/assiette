@@ -70,7 +70,7 @@ struct HistoryView: View {
 
 struct SettingsView: View {
     @Environment(Store.self) var store
-    @AppStorage("geminiKey") private var gem = ""
+    @State private var gem = Keychain.get() ?? ""
     @AppStorage("geminiModel") private var model = "gemini-2.5-flash"
     @AppStorage("usdaKey") private var usda = ""
     @State private var wipe = false
@@ -88,9 +88,13 @@ struct SettingsView: View {
                 }
                 Section {
                     SecureField("Clé API Gemini (gratuite)", text: $gem).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .onChange(of: gem) { _, v in
+                            let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if k.isEmpty { Keychain.delete() } else { _ = Keychain.set(k) }
+                        }
                     TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } header: { Text("Intelligence artificielle") } footer: {
-                    Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés.")
+                    Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
                 }
                 Section {
                     SecureField("Clé USDA (optionnelle)", text: $usda).textInputAutocapitalization(.never).autocorrectionDisabled()

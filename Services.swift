@@ -20,7 +20,7 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
-        guard let key = ud.string(forKey: "geminiKey")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
+        guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
         let model = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-2.5-flash"
         var parts: [[String: Any]] = [["text": prompt]]
         if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
