@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 import VisionKit
 
 struct AddFoodView: View {
@@ -19,7 +20,23 @@ struct AddFoodView: View {
     @State private var cam = false
     @State private var searchTask: Task<Void, Never>?
 
+    /// Aliments déjà saisis, triés par fréquence puis par récence (5 maximum).
+    var recents: [Cand] {
+        struct R { var name: String; var count: Int; var last: Date; var detail: String; var m: Macros; var source: String }
+        var dict: [String: R] = [:]
+        for e in store.entries {
+            if var r = dict[e.name] {
+                r.count += 1; r.last = max(r.last, e.date); dict[e.name] = r
+            } else {
+                dict[e.name] = R(name: e.name, count: 1, last: e.date, detail: e.detail, m: e.m, source: e.source)
+            }
+        }
+        return dict.values.sorted { ($0.count, $0.last) > ($1.count, $1.last) }.prefix(5)
+            .map { Cand(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source) }
+    }
+
     func add(_ c: Cand) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source)); dismiss()
     }
     func run(_ job: @escaping () async throws -> Void) {
@@ -64,11 +81,27 @@ struct AddFoodView: View {
                     Button { cam = true } label: { Label("Prendre une photo du plat", systemImage: "camera.fill") }
                     PhotosPicker(selection: $photo, matching: .images) { Label("Choisir dans la photothèque", systemImage: "photo") }
                 } else {
-                    TextField(mode == 0 ? "Ex. haribo, yaourt grec, banane…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text).onSubmit(go)
-                    Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if mode == 0 {
-                        Button { scanning = true } label: { Label("Scanner un code-barres", systemImage: "barcode.viewfinder") }
-                            .disabled(!DataScannerViewController.isSupported)
+                    Section {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            TextField(mode == 0 ? "Rechercher un aliment…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text)
+                                .font(.system(.body, design: .rounded))
+                                .onSubmit(go)
+                            if !text.isEmpty {
+                                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            }
+                        }
+                        Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if mode == 0 {
+                            HStack {
+                                Button { scanning = true } label: { Label("Scanner", systemImage: "barcode.viewfinder") }
+                                    .disabled(!DataScannerViewController.isSupported)
+                                Spacer()
+                                Button { cam = true } label: { Label("Photo", systemImage: "camera.fill") }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
                     }
                 }
                 if busy { HStack { ProgressView(); Text("Analyse…").foregroundStyle(.secondary) } }
@@ -82,10 +115,24 @@ struct AddFoodView: View {
                         }
                     }
                 }
+                if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !recents.isEmpty {
+                    Section("Récents") {
+                        ForEach(recents) { c in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
+                                    Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Ajouter") { add(c) }.buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                }
                 ForEach(hits) { h in
                     Button { picked = h } label: {
                         VStack(alignment: .leading) {
-                            Text(h.name).foregroundStyle(.primary)
+                            Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
                             Text("\(h.source) · \(h.brand) · 100 g : \(h.per100.line)").font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -93,7 +140,7 @@ struct AddFoodView: View {
                 ForEach(cands) { c in
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(c.name).font(.body.weight(.medium))
+                            Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
                             Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
