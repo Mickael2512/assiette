@@ -54,7 +54,18 @@ struct Recipe: Codable, Identifiable {
     var steps: [String]
     var m: Macros
     var image: Data?
+    /// Nom du fichier image dans Documents/recipe-images (remplace le Data embarqué dans le JSON).
+    var imageFile: String?
     var url: String?
+
+    /// Données de l'image : lue depuis le fichier si présent, sinon depuis l'ancien champ embarqué.
+    var imageData: Data? {
+        if let f = imageFile {
+            let url = Store.recipeImagesDir.appending(path: f)
+            if let d = try? Data(contentsOf: url) { return d }
+        }
+        return image
+    }
     var cooked = 0
     var lastCooked: Date?
     var created = Date()
@@ -75,6 +86,7 @@ struct Cand: Identifiable {
 
     private struct Snap: Codable { var entries: [Entry]; var recipes: [Recipe]; var goal: Macros }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
+    static let recipeImagesDir = URL.documentsDirectory.appending(path: "recipe-images")
 
     init() {
         Keychain.migrateFromUserDefaultsIfNeeded()
@@ -82,6 +94,31 @@ struct Cand: Identifiable {
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
         }
+        migrateRecipeImages()
+    }
+
+    /// Écrit une image de recette dans Documents/recipe-images/<id>.jpg, renvoie le nom de fichier.
+    static func saveRecipeImage(_ data: Data, for id: UUID) -> String? {
+        let name = "\(id.uuidString).jpg"
+        try? FileManager.default.createDirectory(at: recipeImagesDir, withIntermediateDirectories: true)
+        let url = recipeImagesDir.appending(path: name)
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+        return name
+    }
+
+    /// Migration, une seule fois : les images encore embarquées dans le JSON sont
+    /// écrites en fichiers, puis le champ image est vidé et le journal sauvegardé.
+    private func migrateRecipeImages() {
+        var changed = false
+        for i in recipes.indices {
+            guard recipes[i].imageFile == nil, let d = recipes[i].image else { continue }
+            if let name = Self.saveRecipeImage(d, for: recipes[i].id) {
+                recipes[i].imageFile = name
+                recipes[i].image = nil
+                changed = true
+            }
+        }
+        if changed { save() }
     }
     func save() {
         if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal)) {

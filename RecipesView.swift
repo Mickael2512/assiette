@@ -17,7 +17,7 @@ struct RecipeCard: View {
     let r: Recipe
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RecipeImage(data: r.image).frame(maxWidth: .infinity).frame(height: 120).clipped()
+            RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
             VStack(alignment: .leading, spacing: 4) {
                 Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption).foregroundStyle(.secondary)
@@ -87,7 +87,7 @@ struct RecipeDetail: View {
     func content(_ r: Recipe) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                RecipeImage(data: r.image).frame(maxWidth: .infinity).frame(height: 240).clipped()
+                RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 240).clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 Text(r.title).font(.largeTitle.bold())
                 HStack(spacing: 10) {
@@ -160,8 +160,11 @@ struct ImportView: View {
             if let m = try? await AI.json(Est.self, prompt: q) { d.kcal = m.kcal; d.p = m.p; d.l = m.l; d.g = m.g }
         }
         guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? "Recette introuvable. Collez la description du lien.") }
-        store.put(Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
-                         m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: img, url: url))
+        var recipe = Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
+                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url)
+        // L'image est stockée en fichier, pas dans le journal JSON.
+        if let img { recipe.imageFile = Store.saveRecipeImage(img, for: recipe.id) }
+        store.put(recipe)
         dismiss()
     }
     func run(_ job: @escaping () async throws -> Void) {
