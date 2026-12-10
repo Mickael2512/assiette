@@ -3,8 +3,14 @@ import SwiftUI
 @main
 struct AssietteApp: App {
     @State private var store = Store()
+    @AppStorage("hasOnboarded") private var done = false
     var body: some Scene {
-        WindowGroup { RootView().environment(store).tint(.green) }
+        WindowGroup {
+            RootView().environment(store).tint(.green)
+                .fullScreenCover(isPresented: Binding(get: { !done }, set: { if !$0 { done = true } })) {
+                    OnboardingView().environment(store)
+                }
+        }
     }
 }
 
