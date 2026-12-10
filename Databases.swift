@@ -2,8 +2,19 @@ import SwiftUI
 import VisionKit
 
 extension FoodDB {
+    /// USDA n'est interrogé que si l'utilisateur a saisi sa propre clé dans Réglages.
+    /// La clé de démo DEMO_KEY est inutilisable (quotas minuscules, souvent refusée).
+    static var usdaEnabled: Bool {
+        !(UserDefaults.standard.string(forKey: "usdaKey")?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+
+    static func usdaIfEnabled(_ q: String) async -> [OFFResult] {
+        guard usdaEnabled else { return [] }
+        return (try? await usda(q)) ?? []
+    }
+
     static func usda(_ q: String) async throws -> [OFFResult] {
-        let key = UserDefaults.standard.string(forKey: "usdaKey").flatMap { $0.isEmpty ? nil : $0 } ?? "DEMO_KEY"
+        guard let key = UserDefaults.standard.string(forKey: "usdaKey")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { return [] }
         var c = URLComponents(string: "https://api.nal.usda.gov/fdc/v1/foods/search")!
         c.queryItems = [("query", q), ("pageSize", "12"), ("dataType", "Foundation,SR Legacy"), ("api_key", key)].map { URLQueryItem(name: $0.0, value: $0.1) }
         let (d, _) = try await URLSession.shared.data(from: c.url!)

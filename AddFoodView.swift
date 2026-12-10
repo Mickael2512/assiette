@@ -32,9 +32,9 @@ struct AddFoodView: View {
         run {
             if mode == 0 {
                 async let off = (try? await FoodDB.search(q)) ?? []
-                async let us = (try? await FoodDB.usda(q)) ?? []
-                hits = Ciqual.search(q) + (await off) + (await us); cands = []; picked = nil
-                if hits.isEmpty { err = "Aucun résultat. Les bases USDA sont en anglais." }
+                let us = await FoodDB.usdaIfEnabled(q)
+                hits = Ciqual.search(q) + (await off) + us; cands = []; picked = nil
+                if hits.isEmpty { err = "Aucun résultat dans Open Food Facts et CIQUAL." }
             } else { cands = try await AI.estimate(q, nil); hits = [] }
         }
     }
