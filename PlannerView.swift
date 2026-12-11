@@ -223,14 +223,14 @@ struct PlannerView: View {
             return
         }
         do {
-            let granted = try await eventStore.requestAccess(to: .reminder)
+            let granted = try await eventStore.requestFullAccessToReminders()
             guard granted else {
                 sendMessage = "Autorisez l’accès aux rappels dans Réglages de l’iPhone."
                 return
             }
             var list = eventStore.calendars(for: .reminder).first { $0.title == "Courses Assiette" }
             if list == nil {
-                guard let source = eventStore.defaultCalendarForNewReminders?.source ?? eventStore.sources.first else {
+                guard let source = eventStore.defaultCalendarForNewReminders()?.source ?? eventStore.sources.first else {
                     sendMessage = "Envoi impossible, réessayez."
                     return
                 }
@@ -300,3 +300,4 @@ struct RecipePickerSheet: View {
         }
     }
 }
+
