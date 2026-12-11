@@ -5,9 +5,17 @@ pour le journal et de Mela pour les recettes.
 
 ## Ce que fait l'app
 
-- **Journal quotidien** : calories et macros (protéines, lipides, glucides) par repas,
-  avec anneau de progression et objectifs personnalisables. Si aujourd'hui est vide,
+- **Journal quotidien** : calories et macros (protéines, lipides, glucides)
+  dans 4 repas — petit déjeuner, déjeuner, dîner et collation — avec anneau
+  de progression et objectifs personnalisables. Si aujourd'hui est vide,
   une carte propose de reprendre les repas d'hier.
+- **Jeûne intermittent** : 16:8, 18:6, 20:4, OMAD ou durée personnalisée,
+  avec la fenêtre de repas, un compte à rebours et un rappel doux si vous
+  ajoutez un aliment hors fenêtre.
+- **Eau** : objectif calculé d'après votre poids (35 ml par kg), suivi en
+  verres de 250 ml.
+- **Poids** : courbe des 30 derniers jours, variation depuis la première
+  mesure, pesée saisissable à la main.
 - **Profil personnalisé** : prénom, date de naissance, sexe, taille, poids,
   activité et objectif, demandés au premier lancement. Vos calories et vos
   macros sont calculées automatiquement (formule de Mifflin-St Jeor), et l'app
@@ -85,6 +93,29 @@ Exemple : homme de 30 ans, 180 cm, 80 kg, activité modérée, maintien.
 BMR = 800 + 1125 − 150 + 5 = 1780 ; dépense = 1780 × 1,4 = 2492 → **2490 kcal** ;
 protéines 144 g ; lipides 69 g ; glucides 323 g. Les objectifs calculés restent
 modifiables à la main (page d'objectifs du premier lancement, ou Réglages).
+
+## Repas, jeûne, eau et poids
+
+- **4 repas** : petit déjeuner, déjeuner, dîner et collation, chacun avec son
+  total de calories et son bouton « Ajouter » qui présélectionne le repas
+  (modifiable dans l’écran d’ajout). Une section vide affiche
+  « Ajouter un aliment ».
+- **Jeûne intermittent** : dans Réglages, choisissez 16:8, 18:6, 20:4,
+  OMAD (23:1) ou une durée personnalisée (jeûne de 12 à 23 h), et l'heure
+  de début de votre fenêtre de repas (12:00 par défaut pour 16:8). Une
+  carte en haut de l'écran du jour indique l'état (« Fenêtre de repas
+  ouverte, ferme dans 2 h 15 » / « Jeûne en cours, reprise à 12:00 ») avec
+  un compte à rebours. Si vous ajoutez un aliment hors fenêtre, l'app
+  vous le signale par une alerte et vous laisse choisir : rien n'est
+  jamais refusé. Le jeûne ne change pas vos objectifs de calories.
+- **Eau** : objectif de 35 ml par kg de poids du profil (2000 ml sans
+  profil). Touchez un verre vide pour ajouter 250 ml, un verre plein
+  pour en retirer 250 ml.
+- **Poids** : dans l'Historique, courbe des 30 derniers jours, poids
+  actuel et variation depuis la première mesure. Le bouton « + » saisit
+  une pesée (au dixième de kg, avec date) ; la case « Utiliser comme
+  poids actuel » met à jour le poids de votre profil, sans recalculer
+  vos objectifs (le bouton « Recalculer » des Réglages s'en charge).
 
 ## Aliments personnalisés et favoris
 
