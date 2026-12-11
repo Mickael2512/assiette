@@ -15,7 +15,7 @@ targets:
     platform: iOS
     sources:
       - path: .
-        excludes: ["project.yml", "build.yml", "README.md", ".github", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv"]
+        excludes: ["project.yml", "build.yml", "README.md", ".github", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements"]
     resources:
       - ciqual-compact-1.csv
       - ciqual-compact-2.csv
@@ -26,6 +26,8 @@ targets:
         UILaunchScreen: {}
         NSCameraUsageDescription: Pour photographier vos plats, recettes et codes-barres.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    entitlements:
+      path: Assiette.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios

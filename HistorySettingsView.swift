@@ -130,9 +130,19 @@ struct SettingsView: View {
     @State private var gem = Keychain.get() ?? ""
     @AppStorage("geminiModel") private var model = "gemini-2.5-flash"
     @AppStorage("usdaKey") private var usda = ""
+    @AppStorage("healthSyncEnabled") private var healthSync = false
+    @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
     @State private var importing = false
     @State private var nCiqual = Ciqual.rows.count
+    var healthStatusText: String {
+        switch healthStatus {
+        case .unknown: return "Autorisation non demandée."
+        case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
+        case .authorized: return "Autorisé : vos nouveaux repas sont envoyés vers Santé."
+        case .denied: return "Refusé : autorisez Assiette dans Réglages > Santé > Accès aux données."
+        }
+    }
     var body: some View {
         @Bindable var s = store
         NavigationStack {
@@ -160,9 +170,29 @@ struct SettingsView: View {
                 } header: { Text("Bases alimentaires") } footer: {
                     Text("Open Food Facts et USDA sont interrogées en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app ; vous pouvez importer une table plus récente au format CSV, elle remplacera la base embarquée.")
                 }
+                Section {
+                    Toggle("Synchroniser avec Apple Santé", isOn: $healthSync)
+                        .onChange(of: healthSync) { _, on in
+                            if on {
+                                Task { @MainActor in
+                                    await HealthKitManager.shared.requestAuthorization()
+                                    healthStatus = HealthKitManager.shared.status
+                                }
+                            }
+                        }
+                    Text(healthStatusText).font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Apple Santé") } footer: {
+                    Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
+                }
                 Section("Données") { Button("Effacer tout le journal", role: .destructive) { wipe = true } }
             }
             .navigationTitle("Réglages")
+            .onAppear {
+                Task { @MainActor in
+                    HealthKitManager.shared.refreshStatus()
+                    healthStatus = HealthKitManager.shared.status
+                }
+            }
             .onChange(of: s.goal) { _, _ in store.save() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { r in
                 if case .success(let u) = r { try? Ciqual.importFile(u); nCiqual = Ciqual.rows.count }

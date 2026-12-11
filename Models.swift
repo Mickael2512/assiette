@@ -201,7 +201,13 @@ struct FavFood: Codable, Identifiable, Hashable {
         entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) && (meal == nil || $0.meal == meal) }
             .reduce(Macros()) { $0 + $1.m }
     }
-    func add(_ e: Entry) { entries.append(e); save() }
+    func add(_ e: Entry) {
+        entries.append(e); save()
+        // Apple Santé (si activé) : le repas est aussi écrit dans Santé.
+        if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+            Task { await HealthKitManager.shared.save(e) }
+        }
+    }
     func remove(_ ids: [UUID]) { entries.removeAll { ids.contains($0.id) }; save() }
     func put(_ r: Recipe) {
         if let i = recipes.firstIndex(where: { $0.id == r.id }) { recipes[i] = r } else { recipes.insert(r, at: 0) }
