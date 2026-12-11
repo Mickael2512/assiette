@@ -16,6 +16,10 @@ pour le journal et de Mela pour les recettes.
   résultat, récent ou aliment perso pour le retrouver en favori.
 - **Recettes personnelles** : import depuis un lien (blog, Instagram, TikTok),
   depuis une photo de page de livre, ou création à partir du contenu du frigo.
+- **Apple Santé** : vos calories et macros sont écrites dans l'app Santé
+  (optionnel, nouveaux repas seulement).
+- **Partager vers Assiette** : depuis Safari ou Instagram, « Partager →
+  Assiette » envoie le lien vers l'app, qui ouvre l'import de recette.
 - **Historique** : résumé de la semaine (moyenne kcal/jour, jours suivis, série),
   calories des 7 derniers jours et répartition des macros.
 
@@ -66,6 +70,18 @@ textes et photos envoyés.
   jours suivis des 7 derniers jours, nombre de jours suivis et série de jours
   consécutifs.
 
+## Apple Santé et partage
+
+- **Apple Santé** : activez « Synchroniser avec Apple Santé » dans Réglages.
+  Chaque nouveau repas écrit ses calories et ses macros (protéines, lipides,
+  glucides) dans l'app Santé. L'historique déjà saisi n'est pas renvoyé. Les
+  données restent sur votre iPhone.
+- **Partager vers Assiette** : dans Safari, Instagram ou un blog, touchez
+  Partager puis « Assiette ». Le lien est déposé dans l'app, qui ouvre
+  l'import de recette au prochain lancement (ou retour au premier plan). Si le
+  groupe d'apps n'est pas configuré (installation par sideload), le lien est
+  copié dans le presse-papiers : collez-le dans l'onglet Recettes.
+
 ## Générer le projet
 
 ```sh
@@ -75,7 +91,9 @@ open Assiette.xcodeproj
 ```
 
 Le projet se génère avec XcodeGen (`project.yml`) : pas de fichier `.xcodeproj`
-versionné. Cible iOS 17, Swift 5, aucune dépendance externe.
+versionné. Cible iOS 17, Swift 5, aucune dépendance externe. Le fichier
+`Config/Info.plist` est versionné : sans lui, `xcodegen generate` puis le
+build échouent.
 
 ## Récupérer l'IPA
 
