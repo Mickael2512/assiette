@@ -4,7 +4,9 @@ import UIKit
 import VisionKit
 
 struct AddFoodView: View {
-    let meal: Meal, day: Date
+    let day: Date
+    /// Repas présélectionné par la section d'où vient l'ajout, modifiable ici.
+    @State private var meal: Meal
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
     @State private var mode = 0
@@ -21,6 +23,11 @@ struct AddFoodView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var aiFactors: [UUID: Double] = [:]
     @State private var showingCreateFood = false
+
+    init(meal: Meal, day: Date) {
+        self.day = day
+        _meal = State(initialValue: meal)
+    }
 
     /// Aliments déjà saisis, triés par fréquence puis par récence (5 maximum).
     var recents: [Cand] {
@@ -125,6 +132,10 @@ struct AddFoodView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Picker("Repas", selection: $meal) {
+                    ForEach(Meal.allCases) { Text($0.shortTitle).tag($0) }
+                }
+                .pickerStyle(.segmented).listRowBackground(Color.clear)
                 Picker("", selection: $mode) { Text("Recherche").tag(0); Text("Photo").tag(1); Text("Texte").tag(2) }
                     .pickerStyle(.segmented).listRowBackground(Color.clear)
                 if mode == 1 {

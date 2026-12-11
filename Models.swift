@@ -1,31 +1,60 @@
 import SwiftUI
 
+/// Les quatre repas de la journée, dans l'ordre d'affichage :
+/// petit déjeuner, déjeuner, dîner, collation.
 enum Meal: String, Codable, CaseIterable, Identifiable {
-    case breakfast, lunch, snack, dinner
+    case breakfast, lunch, dinner, snack
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .breakfast: return "Petit-déjeuner"
+        case .breakfast: return "Petit déjeuner"
         case .lunch: return "Déjeuner"
-        case .snack: return "Collation"
         case .dinner: return "Dîner"
+        case .snack: return "Collation"
         }
     }
     var icon: String {
         switch self {
         case .breakfast: return "sunrise.fill"
         case .lunch: return "sun.max.fill"
-        case .snack: return "leaf.fill"
-        case .dinner: return "moon.stars.fill"
+        case .dinner: return "moon.fill"
+        case .snack: return "carrot.fill"
         }
     }
     var color: Color {
         switch self {
         case .breakfast: return .orange
         case .lunch: return .yellow
-        case .snack: return .green
         case .dinner: return .indigo
+        case .snack: return .green
         }
+    }
+    /// Libellé court pour le sélecteur de repas de l'écran d'ajout.
+    var shortTitle: String {
+        switch self {
+        case .breakfast: return "Petit déj."
+        case .lunch: return "Déjeuner"
+        case .dinner: return "Dîner"
+        case .snack: return "Collation"
+        }
+    }
+
+    /// Migration d'un ancien libellé libre vers le créneau structuré :
+    /// mots-clés d'abord, sinon créneau selon l'heure de l'entrée
+    /// (avant 10 h : petit déjeuner, avant 15 h : déjeuner,
+    /// avant 21 h : dîner, sinon collation).
+    static func fromLegacyLabel(_ label: String, at date: Date) -> Meal {
+        let t = label.lowercased()
+        if t.contains("petit") { return .breakfast }
+        if t.contains("déj") || t.contains("dej") { return .lunch }
+        if t.contains("dîn") || t.contains("din") { return .dinner }
+        if t.contains("collation") || t.contains("en-cas") || t.contains("snack")
+            || t.contains("goûter") || t.contains("gouter") { return .snack }
+        let hour = Calendar.current.component(.hour, from: date)
+        if hour < 10 { return .breakfast }
+        if hour < 15 { return .lunch }
+        if hour < 21 { return .dinner }
+        return .snack
     }
 }
 
@@ -144,6 +173,44 @@ struct Entry: Codable, Identifiable {
     var detail: String
     var m: Macros
     var source: String
+
+    init(id: UUID = UUID(), date: Date, meal: Meal, name: String, detail: String, m: Macros, source: String) {
+        self.id = id; self.date = date; self.meal = meal
+        self.name = name; self.detail = detail; self.m = m; self.source = source
+    }
+
+    enum CodingKeys: String, CodingKey { case id, date, meal, name, detail, m, source }
+
+    /// Un ancien journal pouvait stocker le repas en texte libre : on le
+    /// migre vers le créneau structuré (mots-clés, sinon heure de l'entrée).
+    /// Un `assiette.json` normal (repas déjà structuré) se lit comme avant.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        date = try c.decode(Date.self, forKey: .date)
+        if let mm = try? c.decode(Meal.self, forKey: .meal) {
+            meal = mm
+        } else if let label = try? c.decode(String.self, forKey: .meal) {
+            meal = Meal.fromLegacyLabel(label, at: date)
+        } else {
+            meal = Meal.fromLegacyLabel("", at: date)
+        }
+        name = try c.decode(String.self, forKey: .name)
+        detail = try c.decode(String.self, forKey: .detail)
+        m = try c.decode(Macros.self, forKey: .m)
+        source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(date, forKey: .date)
+        try c.encode(meal, forKey: .meal)
+        try c.encode(name, forKey: .name)
+        try c.encode(detail, forKey: .detail)
+        try c.encode(m, forKey: .m)
+        try c.encode(source, forKey: .source)
+    }
 }
 
 struct Recipe: Codable, Identifiable {

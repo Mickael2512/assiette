@@ -92,7 +92,10 @@ struct TodayView: View {
         return Section {
             ForEach(items) { e in entryRow(e) }
                 .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
-            Button { adding = m } label: { Label("Ajouter", systemImage: "plus.circle.fill") }
+            // Section vide : ligne discrète « Ajouter un aliment ».
+            Button { adding = m } label: {
+                Label(items.isEmpty ? "Ajouter un aliment" : "Ajouter", systemImage: "plus.circle.fill")
+            }
         } header: {
             mealHeader(m)
         }
