@@ -19,8 +19,8 @@ struct RecipeCard: View {
         VStack(alignment: .leading, spacing: 0) {
             RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption).foregroundStyle(.secondary)
+                Text(r.title).font(.system(.subheadline, design: .rounded).weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color(.secondarySystemGroupedBackground))
@@ -55,7 +55,7 @@ struct RecipesView: View {
                 }.padding()
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Recettes").searchable(text: $q)
+            .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
             .sheet(isPresented: $importing) { ImportView() }
@@ -75,7 +75,7 @@ struct RecipeDetail: View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
     }
     func chip(_ v: String, _ l: String, _ c: Color) -> some View {
-        VStack(spacing: 2) { Text(v).font(.headline); Text(l).font(.caption2).foregroundStyle(.secondary) }
+        VStack(spacing: 2) { Text(v).font(.system(.headline, design: .rounded).monospacedDigit()); Text(l).font(.caption2).foregroundStyle(.secondary) }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -89,7 +89,7 @@ struct RecipeDetail: View {
             VStack(alignment: .leading, spacing: 18) {
                 RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 240).clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                Text(r.title).font(.largeTitle.bold())
+                Text(r.title).font(.system(.largeTitle, design: .rounded).bold())
                 HStack(spacing: 10) {
                     chip("\(Int(r.m.kcal))", "kcal", .green); chip("\(Int(r.m.p)) g", "protéines", .pink)
                     chip("\(Int(r.m.l)) g", "lipides", .orange); chip("\(Int(r.m.g)) g", "glucides", .blue)
