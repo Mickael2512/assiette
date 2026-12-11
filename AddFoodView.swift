@@ -1,3 +1,4 @@
+===== AddFoodView.swift =====
 import SwiftUI
 import PhotosUI
 import UIKit
@@ -300,7 +301,9 @@ struct AddFoodView: View {
                                    fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments"))
                     }
                 }
-                .onDelete { offsets in store.removeCustomFood(offsets.map { customMatches[$0].id }) }
+                .onDelete { offsets in
+                    for i in offsets { store.removeCustomFood(customMatches[i].id) }
+                }
                 if customMatches.isEmpty {
                     Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? "Aucun aliment personnalisé pour l'instant."
@@ -416,3 +419,4 @@ struct CustomFoodForm: View {
         }
     }
 }
+
