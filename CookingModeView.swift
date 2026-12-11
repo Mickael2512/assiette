@@ -15,7 +15,7 @@ struct CookingModeView: View {
     /// Index (0-based) des étapes marquées terminées.
     @State private var doneSteps: Set<Int> = []
     /// Minuteurs par index d'étape.
-    @State private var timers: [Int: StepTimer] = []
+    @State private var timers: [Int: StepTimer] = [:]
     @State private var ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     struct StepTimer {
