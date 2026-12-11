@@ -16,7 +16,9 @@ struct AddFoodView: View {
     @State private var cands: [Cand] = []
     @State private var hits: [OFFResult] = []
     @State private var picked: OFFResult?
-    @State private var grams = "100"
+    /// Quantité et unité de la portion choisie (défaut : 100 g).
+    @State private var qty: Double = 100
+    @State private var unit: PortionUnit = .gramme
     @State private var photo: PhotosPickerItem?
     @State private var scanning = false
     @State private var cam = false
@@ -73,7 +75,7 @@ struct AddFoodView: View {
             if mode == 0 {
                 async let off = (try? await FoodDB.search(q)) ?? []
                 let us = await FoodDB.usdaIfEnabled(q)
-                hits = Ciqual.search(q) + (await off) + us; cands = []; picked = nil
+                hits = rankedCiqual(q) + (await off) + us; cands = []; picked = nil
                 if hits.isEmpty { err = "Aucun résultat dans Open Food Facts et CIQUAL." }
             } else { cands = try await AI.estimate(q, nil); hits = [] }
         }
@@ -124,7 +126,7 @@ struct AddFoodView: View {
     func pickFavorite(_ f: FavFood) {
         if let g = gramsIn(f.detail), g > 0 {
             picked = OFFResult(name: f.name, brand: "", per100: f.m.scaled(100 / g), source: f.source)
-            grams = "100"
+            resetQuantity()
         } else {
             add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source))
         }
@@ -141,6 +143,66 @@ struct AddFoodView: View {
     func scaledDetail(_ detail: String, _ f: Double) -> String {
         guard f != 1, let g = gramsIn(detail) else { return detail }
         return "\(Int((g * f).rounded())) g"
+    }
+
+    /// Normalisation pour la recherche : minuscules, sans accents, œ/æ dépliés.
+    /// (« œuf » doit retrouver « Oeuf au plat » de la base CIQUAL.)
+    func normSearch(_ s: String) -> String {
+        normalizeFoodName(s).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Recherche CIQUAL triée par pertinence : correspondance exacte d'abord,
+    /// puis commence-par, puis contient en début de mot (ainsi « oeuf » ne
+    /// ramène pas les plats de « boeuf »). La requête est aussi essayée au
+    /// singulier (« oeufs » retrouve « Oeuf cru »). Ordre d'origine conservé
+    /// dans chaque groupe. Limite : 15 résultats, comme `Ciqual.search`.
+    func rankedCiqual(_ q: String) -> [OFFResult] {
+        let nq = normSearch(q)
+        guard !nq.isEmpty else { return [] }
+        let nqSingular = nq.split(separator: " ").map { w -> String in
+            let s = String(w)
+            return s.count > 2 && s.hasSuffix("s") ? String(s.dropLast()) : s
+        }.joined(separator: " ")
+        func rank(of n: String) -> Int? {
+            for query in [nq, nqSingular] {
+                if n == query { return 0 }
+                if n.hasPrefix(query) { return 1 }
+                if n.contains(" \(query)") { return 2 }
+            }
+            return nil
+        }
+        let scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Int, Int, OFFResult)? in
+            guard let rank = rank(of: normSearch(r.name)) else { return nil }
+            return (rank, i, r)
+        }
+        return Array(scored.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }.prefix(15))
+    }
+
+    /// Grammes de la portion choisie (quantité × grammes par unité).
+    var portionGrams: Double {
+        guard let p = picked else { return 0 }
+        return qty * (gramsPerUnit(unit, foodName: p.name) ?? 0)
+    }
+
+    /// Macros de la portion choisie, calculées depuis les grammes.
+    var portionMacros: Macros {
+        guard let p = picked else { return Macros() }
+        return p.per100.scaled(portionGrams / 100)
+    }
+
+    /// Remet la quantité à 100 g quand on choisit un nouvel aliment.
+    func resetQuantity() { qty = 100; unit = .gramme }
+
+    /// Quantité convertie quand on change d'unité : même poids total,
+    /// arrondi au pas de la nouvelle unité et borné à sa plage.
+    func convertQuantity(from oldUnit: PortionUnit, to newUnit: PortionUnit) {
+        guard let p = picked else { return }
+        let g = qty * (gramsPerUnit(oldUnit, foodName: p.name) ?? 1)
+        let perNew = gramsPerUnit(newUnit, foodName: p.name) ?? 1
+        guard perNew > 0 else { return }
+        var v = g / perNew
+        v = (v / newUnit.step).rounded() * newUnit.step
+        qty = min(max(v, newUnit.range.lowerBound), newUnit.range.upperBound)
     }
 
     var body: some View {
@@ -168,8 +230,9 @@ struct AddFoodView: View {
                 searchTask = Task {
                     try? await Task.sleep(nanoseconds: 450_000_000)
                     guard !Task.isCancelled else { return }
-                    let off = (try? await FoodDB.search(q)) ?? []
-                    if !Task.isCancelled { hits = Ciqual.search(q) + off; cands = []; picked = nil }
+                    async let off = (try? await FoodDB.search(q)) ?? []
+                    let us = await FoodDB.usdaIfEnabled(q)
+                    if !Task.isCancelled { hits = rankedCiqual(q) + (await off) + us; cands = []; picked = nil }
                 }
             }
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
@@ -245,14 +308,38 @@ struct AddFoodView: View {
         if !err.isEmpty { Text(err).foregroundStyle(.red) }
     }
 
-    /// Sélecteur de quantité pour l'aliment choisi.
+    /// Sélecteur de quantité pour l'aliment choisi : unité (g, ml, cuillères,
+    /// tasse, unité) + stepper adapté à l'unité. Les macros sont calculées
+    /// depuis les grammes ; changer d'unité convertit la quantité (même poids).
     @ViewBuilder private var quantitySection: some View {
         if let p = picked {
             Section("Quantité") {
-                TextField("Grammes", text: $grams).keyboardType(.decimalPad)
+                HStack {
+                    Text("Unité")
+                    Spacer()
+                    Menu {
+                        Picker("Unité", selection: Binding(get: { unit }, set: { newUnit in
+                            convertQuantity(from: unit, to: newUnit)
+                            unit = newUnit
+                        })) {
+                            ForEach(availableUnits(for: p.name)) { u in
+                                Text(u.label).tag(u)
+                            }
+                        }
+                    } label: {
+                        Label(unit.label, systemImage: "chevron.up.chevron.down")
+                    }
+                }
+                Stepper(value: $qty, in: unit.range, step: unit.step) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(portionDetail(qty: qty, unit: unit, foodName: p.name))
+                            .font(.system(.body, design: .rounded))
+                        Text(portionMacros.line).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Button("Ajouter \(p.name)") {
-                    let q = Double(grams.replacingOccurrences(of: ",", with: ".")) ?? 100
-                    add(Cand(name: p.name, detail: "\(Int(q)) g", m: p.per100.scaled(q / 100), source: p.source))
+                    add(Cand(name: p.name, detail: portionDetail(qty: qty, unit: unit, foodName: p.name),
+                             m: portionMacros, source: p.source))
                 }
             }
         }
@@ -288,7 +375,7 @@ struct AddFoodView: View {
                     HStack {
                         Button {
                             picked = OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments")
-                            grams = "100"
+                            resetQuantity()
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(cf.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
@@ -338,7 +425,7 @@ struct AddFoodView: View {
     @ViewBuilder private var hitRows: some View {
         ForEach(hits) { h in
             HStack {
-                Button { picked = h } label: {
+                Button { picked = h; resetQuantity() } label: {
                     VStack(alignment: .leading) {
                         Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
                         Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
@@ -418,5 +505,6 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 

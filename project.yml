@@ -16,9 +16,6 @@ targets:
     sources:
       - path: .
         excludes: ["project.yml", "build.yml", "README.md", ".github", ".git", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements"]
-    resources:
-      - ciqual-compact-1.csv
-      - ciqual-compact-2.csv
     info:
       path: Config/Info.plist
       properties:
@@ -46,3 +43,4 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.ShareExtension
     entitlements:
       path: ShareExtension.entitlements
+

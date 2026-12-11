@@ -78,14 +78,10 @@ enum Ciqual {
         rows = []
         manualLoaded = false
         // 1. Base embarquée : table CIQUAL 2025 (ANSES), 3 341 aliments, hors ligne,
-        //    en deux fichiers (limite de taille d'un push via l'API GitHub).
-        for name in ["ciqual-compact-1", "ciqual-compact-2"] {
-            if let url = Bundle.main.url(forResource: name, withExtension: "csv"),
-               let d = try? Data(contentsOf: url),
-               let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
-                rows += parse(t)
-            }
-        }
+        //    embarquée en dur dans le code (CiqualData) : les fichiers CSV n'étaient
+        //    pas retrouvés dans le bundle à l'exécution (0 aliments affichés).
+        rows += parse(CiqualData.csv1)
+        rows += parse(CiqualData.csv2)
         // 2. Fichier importé manuellement : il prime et remplace la base embarquée.
         if let d = try? Data(contentsOf: file),
            let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
@@ -160,3 +156,4 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+

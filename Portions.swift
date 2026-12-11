@@ -1,0 +1,234 @@
+import Foundation
+
+/// Unités de portion proposées quand on ajoute un aliment, façon Yazio :
+/// grammes, millilitres, cuillère à café, cuillère à soupe, tasse ou unité.
+/// Les macros sont toujours calculées depuis les grammes
+/// (quantité × grammes par unité, valeurs pour 100 g de la base).
+
+enum PortionUnit: String, CaseIterable, Identifiable {
+    case gramme, millilitre, cuillereCafe, cuillereSoupe, tasse, unite
+    var id: String { rawValue }
+
+    /// Libellé affiché dans le sélecteur et dans le détail de la portion.
+    var label: String {
+        switch self {
+        case .gramme: return "g"
+        case .millilitre: return "ml"
+        case .cuillereCafe: return "c. à café"
+        case .cuillereSoupe: return "c. à soupe"
+        case .tasse: return "tasse"
+        case .unite: return "unité"
+        }
+    }
+
+    /// Volume en ml pour les unités volumiques (nil pour le gramme et l'unité).
+    var ml: Double? {
+        switch self {
+        case .millilitre: return 1
+        case .cuillereCafe: return 5
+        case .cuillereSoupe: return 15
+        case .tasse: return 240
+        case .gramme, .unite: return nil
+        }
+    }
+
+    /// Pas du stepper pour cette unité.
+    var step: Double {
+        switch self {
+        case .gramme, .millilitre: return 10
+        case .cuillereCafe, .cuillereSoupe: return 0.5
+        case .tasse: return 0.25
+        case .unite: return 1
+        }
+    }
+
+    /// Plage raisonnable du stepper pour cette unité.
+    var range: ClosedRange<Double> {
+        switch self {
+        case .gramme, .millilitre: return 1...2000
+        case .cuillereCafe: return 0.5...50
+        case .cuillereSoupe: return 0.5...30
+        case .tasse: return 0.25...8
+        case .unite: return 1...20
+        }
+    }
+}
+
+// MARK: - Normalisation des noms d'aliments
+
+/// Nom normalisé pour les comparaisons : minuscules, sans accents,
+/// ligatures œ/æ dépliées, espaces simples, entouré d'espaces pour
+/// tester des mots entiers (« oeuf » ne doit pas correspondre à « boeuf »).
+func normalizeFoodName(_ s: String) -> String {
+    let folded = s.lowercased()
+        .folding(options: .diacriticInsensitive, locale: nil)
+        .replacingOccurrences(of: "œ", with: "oe")
+        .replacingOccurrences(of: "æ", with: "ae")
+    return " " + folded.split(separator: " ").joined(separator: " ") + " "
+}
+
+/// Vrai si le mot ou l'expression `keyword` apparaît dans le nom
+/// (mot entier, pluriel simple accepté : « oeuf » correspond à « oeufs »,
+/// « pomme de terre » à « pommes de terre »).
+func foodNameMatches(_ name: String, _ keyword: String) -> Bool {
+    let n = normalizeFoodName(name)
+    let k = normalizeFoodName(keyword).trimmingCharacters(in: .whitespaces)
+    guard !k.isEmpty else { return false }
+    if n.contains(" \(k) ") { return true }
+    let words = k.split(separator: " ")
+    if words.count > 1 {
+        let plural = ([String(words[0]) + "s"] + words.dropFirst().map(String.init)).joined(separator: " ")
+        if n.contains(" \(plural) ") { return true }
+    } else if n.contains(" \(k)s ") { return true }
+    return false
+}
+
+// MARK: - Densités (g par ml) pour le repli volumique
+
+/// Densité en g/ml d'après le nom de l'aliment (1,0 par défaut :
+/// eau, jus, crème). Sert au repli quand aucune valeur de table
+/// n'existe pour l'unité choisie (ex. 1 c. à soupe de lait = 15 ml × 1,03).
+func density(for foodName: String) -> Double {
+    if foodNameMatches(foodName, "huile") { return 0.92 }
+    if foodNameMatches(foodName, "miel") { return 1.42 }
+    // Confiture : 1,35 g/ml, cohérent avec les 20 g par c. à soupe du tableau.
+    if foodNameMatches(foodName, "confiture") { return 1.35 }
+    // Cacao en poudre : 0,5 g/ml, cohérent avec les 7 g par c. à soupe du tableau.
+    if foodNameMatches(foodName, "cacao") { return 0.5 }
+    if foodNameMatches(foodName, "lait") { return 1.03 }
+    return 1.0
+}
+
+// MARK: - Table cuillères / tasse (valeurs usuelles, en grammes)
+
+private struct SpoonEntry {
+    var keys: [String]
+    var cac: Double?
+    var cas: Double?
+    var tasse: Double?
+    var exclude: [String] = []
+}
+
+/// Valeurs de référence par aliment (première correspondance gagne,
+/// du plus précis au plus général).
+private let spoonTable: [SpoonEntry] = [
+    SpoonEntry(keys: ["huile"], cac: 4.5, cas: 13.5),
+    SpoonEntry(keys: ["beurre"], cac: 5, cas: 14),
+    SpoonEntry(keys: ["sucre"], cac: 4, cas: 12),
+    SpoonEntry(keys: ["farine"], cac: 3, cas: 8),
+    SpoonEntry(keys: ["miel"], cac: 7, cas: 21),
+    SpoonEntry(keys: ["confiture"], cas: 20),
+    SpoonEntry(keys: ["cacao"], cas: 7),
+    SpoonEntry(keys: ["riz"], tasse: 185),
+    SpoonEntry(keys: ["pates", "spaghetti", "penne", "coquillettes", "fusilli", "macaroni", "nouilles"],
+               tasse: 100, exclude: ["tartiner"]),
+    SpoonEntry(keys: ["lait"], cas: 15, tasse: 240),
+    SpoonEntry(keys: ["creme"], cas: 15),
+    SpoonEntry(keys: ["jus"], tasse: 240),
+]
+
+private func spoonEntry(for foodName: String) -> SpoonEntry? {
+    spoonTable.first { e in
+        e.keys.contains { foodNameMatches(foodName, $0) }
+            && !e.exclude.contains { foodNameMatches(foodName, $0) }
+    }
+}
+
+// MARK: - Poids d'une pièce (en grammes)
+
+/// Poids d'une pièce pour les aliments qui se comptent
+/// (première correspondance gagne, du plus précis au plus général :
+/// « oeuf de caille » avant « oeuf »).
+private let unitWeights: [(keys: [String], grams: Double)] = [
+    (["oeuf de caille"], 10),
+    (["oeuf"], 60),
+    (["pomme de terre"], 150),
+    (["pomme"], 150),
+    (["banane"], 120),
+    (["orange"], 150),
+    (["kiwi"], 75),
+    (["yaourt"], 125),
+    (["tranche de pain"], 30),
+    (["tranche de jambon"], 40),
+    (["tranche de fromage"], 20),
+    (["biscuit"], 10),
+    (["avocat"], 150),
+    (["tomate"], 120),
+    (["carotte"], 100),
+    (["oignon"], 80),
+    (["gousse d'ail"], 5),
+    (["noix"], 5),
+    (["amande"], 1.5),
+    (["datte"], 8),
+    (["pruneau"], 10),
+    (["abricot sec"], 8),
+    (["figue seche"], 15),
+]
+
+/// Poids d'une pièce en grammes pour cet aliment (nil si inconnu :
+/// l'unité « unité » n'est alors pas proposée).
+func unitWeight(for foodName: String) -> Double? {
+    for e in unitWeights {
+        if e.keys.contains(where: { foodNameMatches(foodName, $0) }) { return e.grams }
+    }
+    return nil
+}
+
+// MARK: - Conversions
+
+/// Grammes correspondant à 1 unité de mesure pour cet aliment.
+/// Gramme : 1. Millilitre / cuillères / tasse : valeur de table si elle
+/// existe, sinon volume × densité. Unité : poids de la pièce (nil si inconnu).
+func gramsPerUnit(_ unit: PortionUnit, foodName: String) -> Double? {
+    switch unit {
+    case .gramme:
+        return 1
+    case .millilitre:
+        return density(for: foodName)
+    case .cuillereCafe:
+        if let v = spoonEntry(for: foodName)?.cac { return v }
+        return 5 * density(for: foodName)
+    case .cuillereSoupe:
+        if let v = spoonEntry(for: foodName)?.cas { return v }
+        return 15 * density(for: foodName)
+    case .tasse:
+        if let v = spoonEntry(for: foodName)?.tasse { return v }
+        return 240 * density(for: foodName)
+    case .unite:
+        return unitWeight(for: foodName)
+    }
+}
+
+/// Unités proposées pour cet aliment : grammes, ml, cuillères et tasse
+/// toujours, plus l'unité quand le poids d'une pièce est connu.
+func availableUnits(for foodName: String) -> [PortionUnit] {
+    var units: [PortionUnit] = [.gramme, .millilitre, .cuillereCafe, .cuillereSoupe, .tasse]
+    if unitWeight(for: foodName) != nil { units.append(.unite) }
+    return units
+}
+
+// MARK: - Formatage
+
+/// Quantité affichée à la française, zéros superflus enlevés
+/// (« 2,5 », « 0,25 », « 100 »).
+func formatQty(_ q: Double) -> String {
+    if q == q.rounded() { return "\(Int(q))" }
+    var s = String(format: "%.2f", q).replacingOccurrences(of: ".", with: ",")
+    while s.hasSuffix("0") { s.removeLast() }
+    if s.hasSuffix(",") { s.removeLast() }
+    return s
+}
+
+/// Détail de la portion affichée et enregistrée, ex. « 2 c. à soupe (27 g) »,
+/// « 1 unité (60 g) », « 100 g ».
+func portionDetail(qty: Double, unit: PortionUnit, foodName: String) -> String {
+    let q = formatQty(qty)
+    if unit == .gramme { return "\(q) g" }
+    guard let g = gramsPerUnit(unit, foodName: foodName) else { return "\(q) \(unit.label)" }
+    var label = unit.label
+    if qty > 1 {
+        if unit == .tasse { label = "tasses" }
+        if unit == .unite { label = "unités" }
+    }
+    return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
+}
