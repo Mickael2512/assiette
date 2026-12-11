@@ -18,12 +18,69 @@ struct HistoryView: View {
         let t = week.reduce(Macros()) { $0 + store.total($1.id) }
         return [MacroSlice(id: "Protéines", v: t.p), MacroSlice(id: "Lipides", v: t.l), MacroSlice(id: "Glucides", v: t.g)]
     }
+
+    /// Jours des 7 derniers jours (aujourd'hui inclus) avec au moins une entrée.
+    var trackedDays: [Date] {
+        (0..<7).compactMap { i in
+            let d = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -i, to: Date())!)
+            return store.entries.contains { Calendar.current.isDate($0.date, inSameDayAs: d) } ? d : nil
+        }
+    }
+    /// Moyenne des calories sur les jours suivis de la semaine.
+    var avgKcal: Double {
+        guard !trackedDays.isEmpty else { return 0 }
+        return trackedDays.reduce(0) { $0 + store.total($1).kcal } / Double(trackedDays.count)
+    }
+    /// Jours consécutifs suivis, en remontant depuis aujourd'hui.
+    var streak: Int {
+        var n = 0
+        var d = Calendar.current.startOfDay(for: Date())
+        while store.entries.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: d) }) {
+            n += 1
+            d = Calendar.current.date(byAdding: .day, value: -1, to: d)!
+        }
+        return n
+    }
+
+    func weekStat(value: String, unit: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                Text(unit).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder var weekSummary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Cette semaine", systemImage: "calendar").font(.headline)
+                Spacer()
+                if streak >= 2 {
+                    Label("\(streak) jours d'affilée", systemImage: "flame.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                }
+            }
+            HStack(spacing: 0) {
+                weekStat(value: "\(Int(avgKcal))", unit: "kcal / jour", label: "Moyenne")
+                Divider().padding(.horizontal, 12)
+                weekStat(value: "\(trackedDays.count)", unit: "/ 7 jours", label: "Jours suivis")
+                Divider().padding(.horizontal, 12)
+                weekStat(value: "\(streak)", unit: streak > 1 ? "jours" : "jour", label: "Série")
+            }
+        }
+        .padding(18)
+        .card(24)
+    }
     var body: some View {
         NavigationStack {
             List {
                 if days.isEmpty {
                     ContentUnavailableView("Rien pour l’instant", systemImage: "clock", description: Text("Vos repas apparaîtront ici, jour par jour."))
                 } else {
+                    Section { weekSummary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                     Section("Calories, 7 derniers jours") {
                         Chart {
                             ForEach(week) { w in
@@ -60,10 +117,10 @@ struct HistoryView: View {
                             }
                         }
                     } header: {
-                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal") }.textCase(nil)
+                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal").font(.body.monospacedDigit()) }.textCase(nil)
                     }
                 }
-            }.navigationTitle("Historique")
+            }.navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
         }
     }
 }
