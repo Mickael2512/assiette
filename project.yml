@@ -15,7 +15,7 @@ targets:
     platform: iOS
     sources:
       - path: .
-        excludes: ["project.yml", "build.yml", "README.md", ".github", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements"]
+        excludes: ["project.yml", "build.yml", "README.md", ".github", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements"]
     resources:
       - ciqual-compact-1.csv
       - ciqual-compact-2.csv
@@ -28,7 +28,21 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     entitlements:
       path: Assiette.entitlements
+    dependencies:
+      - target: AssietteShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios
         TARGETED_DEVICE_FAMILY: "1"
+  AssietteShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+    info:
+      path: ShareExtension/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.ShareExtension
+    entitlements:
+      path: ShareExtension.entitlements

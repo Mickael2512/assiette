@@ -145,6 +145,11 @@ struct ImportView: View {
     @State private var photo: PhotosPickerItem?
     @State private var cam = false
 
+    /// Pré-remplissage depuis l'extension de partage (URL ou texte partagé).
+    init(prefill: String = "") {
+        _text = State(initialValue: prefill)
+    }
+
     func bookImage(_ img: UIImage) {
         run {
             let dto = try await AI.json(RecipeDTO.self, prompt: "Lis la recette sur cette photo de livre. " + Importer.fmt, image: img)
