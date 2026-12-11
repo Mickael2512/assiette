@@ -17,17 +17,22 @@ pour le journal et de Mela pour les recettes.
 - **Poids** : courbe des 30 derniers jours, variation depuis la première
   mesure, pesée saisissable à la main.
 - **Profil personnalisé** : prénom, date de naissance, sexe, taille, poids,
-  activité et objectif, demandés au premier lancement. Vos calories et vos
+  activité et objectif, demandés un par un au premier lancement. Vos calories et vos
   macros sont calculées automatiquement (formule de Mifflin-St Jeor), et l'app
   vous salue par votre prénom. Tout est modifiable dans Réglages.
 - **Ajouter un aliment** : recherche dynamique, scan de code-barres, photo du plat
-  ou description en texte, avec estimation par IA. Les estimations IA se règlent
+  ou description en texte, avec estimation par IA. La quantité se choisit en
+  grammes, en ml, en cuillère à café, en cuillère à soupe, en tasse ou à l'unité
+  (1 œuf ≈ 60 g, 1 c. à soupe d'huile ≈ 13,5 g). Les estimations IA se règlent
   par portion (×0,5 / ×1 / ×1,5 / ×2) avant l'ajout.
 - **Aliments personnalisés et favoris** : créez vos propres aliments (valeurs pour
   100 g), retrouvez-les dans la recherche, et mettez une étoile sur n'importe quel
   résultat, récent ou aliment perso pour le retrouver en favori.
 - **Recettes personnelles** : import depuis un lien (blog, Instagram, TikTok),
   depuis une photo de page de livre, ou création à partir du contenu du frigo.
+- **Planificateur de semaine** : choisissez une recette pour le déjeuner et le
+  dîner de chaque jour ; la liste de courses se génère toute seule (ingrédients
+  regroupés, lignes à cocher) et s'envoie dans l'app Rappels.
 - **Apple Santé** : vos calories et macros sont écrites dans l'app Santé
   (optionnel, nouveaux repas seulement).
 - **Partager vers Assiette** : depuis Safari ou Instagram, « Partager →
@@ -45,9 +50,12 @@ La recherche combine trois sources, sans compte :
 | Open Food Facts | Produits du commerce (code-barres, marques) | En ligne, nouvelle API de recherche |
 | USDA FoodData Central | Base américaine, en anglais | En ligne, seulement avec votre propre clé API |
 
-La base CIQUAL embarquée (`ciqual-compact-1.csv` et `ciqual-compact-2.csv`) vient de la table officielle
+La base CIQUAL embarquée (3 341 aliments) vient de la table officielle
 ANSES, DOI [10.57745/RDMHWY](https://doi.org/10.57745/RDMHWY) (19/11/2025),
-Licence Ouverte Etalab 2.0. Vous pouvez importer une table CIQUAL plus récente
+Licence Ouverte Etalab 2.0. Elle est intégrée directement dans le code
+(`CiqualData1.swift` / `CiqualData2.swift`), générée depuis
+`ciqual-compact-1.csv` et `ciqual-compact-2.csv` qui restent la source de
+vérité. Vous pouvez importer une table CIQUAL plus récente
 au format CSV depuis Réglages : elle remplacera la base embarquée.
 
 Open Food Facts est sous licence ODbL. USDA est dans le domaine public américain.
@@ -79,19 +87,27 @@ BMR = (10 × poids en kg) + (6,25 × taille en cm) − (5 × âge) + 5 (homme) o
 ```
 
 La dépense totale multiplie ce métabolisme par le facteur d'activité :
-Sédentaire × 1,2 (« je bouge très peu »), Modéré × 1,4 (« je bouge un peu »),
-Très actif × 1,55 (« je suis vraiment actif »).
+Sédentaire × 1,2 (« je travaille assis(e) au bureau et je marche peu »),
+Peu actif × 1,375 (« je marche un peu chaque jour »),
+Moyennement actif × 1,55 (« je suis souvent debout ou je marche beaucoup »),
+Très actif × 1,725 (« métier physique ou sport intense régulier »).
 
-L'objectif ajuste ensuite la dépense : perdre du poids × 0,80, maintenir × 1,0,
-prendre du poids × 1,10.
+L'objectif ajuste ensuite la dépense : perdre du poids = dépense − rythme × 7700 / 7
+(déficit plafonné à 25 % de la dépense, plancher 1 200 kcal),
+prendre du poids = dépense + rythme × 7700 / 7 (surplus plafonné à 25 %),
+se muscler = dépense × 1,05, stabiliser = dépense. Le rythme se choisit
+(0,25 / 0,5 / 0,75 kg par semaine) ; un poids cible facultatif affiche la durée
+estimée en semaines.
 
-**Répartition des macros** : protéines 1,8 g par kg de poids ; lipides 25 % des
-kcal (divisés par 9) ; glucides = les kcal restantes (divisées par 4). Les kcal
-sont arrondies à la dizaine, les macros à l'unité.
+**Répartition des macros** : protéines 1,8 g par kg de poids (2,0 g pour
+se muscler) ; lipides 25 % des kcal (divisés par 9) ; glucides = les kcal
+restantes (divisées par 4). Les kcal sont arrondies à la dizaine, les macros à
+l'unité.
 
-Exemple : homme de 30 ans, 180 cm, 80 kg, activité modérée, maintien.
-BMR = 800 + 1125 − 150 + 5 = 1780 ; dépense = 1780 × 1,4 = 2492 → **2490 kcal** ;
-protéines 144 g ; lipides 69 g ; glucides 323 g. Les objectifs calculés restent
+Exemple : homme de 30 ans, 180 cm, 80 kg, moyennement actif, perdre 0,5 kg/sem.
+BMR = 800 + 1125 − 150 + 5 = 1780 ; dépense = 1780 × 1,55 = 2759 ;
+déficit = 0,5 × 7700 / 7 = 550 → **2210 kcal** ;
+protéines 144 g ; lipides 61 g ; glucides 271 g. Les objectifs calculés restent
 modifiables à la main (page d'objectifs du premier lancement, ou Réglages).
 
 ## Repas, jeûne, eau et poids
@@ -174,3 +190,4 @@ Le journal et les recettes sont stockés localement sur l'iPhone
 (`assiette.json` dans Documents, images des recettes dans
 `Documents/recipe-images/`). Aucun compte, aucune donnée envoyée ailleurs que
 vers Open Food Facts, USDA et Gemini selon les fonctions utilisées.
+

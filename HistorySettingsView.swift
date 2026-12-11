@@ -175,7 +175,7 @@ struct HistoryView: View {
 struct SettingsView: View {
     @Environment(Store.self) var store
     @State private var gem = Keychain.get() ?? ""
-    @AppStorage("geminiModel") private var model = "gemini-2.5-flash"
+    @AppStorage("geminiModel") private var model = "gemini-3.5-flash-lite"
     @AppStorage("usdaKey") private var usda = ""
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
@@ -188,8 +188,10 @@ struct SettingsView: View {
     @State private var sex: Sexe = .homme
     @State private var heightText = ""
     @State private var weightText = ""
-    @State private var activity: ActivityLevel = .moderate
+    @State private var activity: ActivityLevel = .light
     @State private var goal: Goal = .maintain
+    @State private var pace = 0.5
+    @State private var targetWeightText = ""
     @State private var recalcResult: Macros?
     @State private var showRecalc = false
     @State private var profileLoaded = false
@@ -201,12 +203,26 @@ struct SettingsView: View {
 
     var parsedHeight: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
     var parsedWeight: Double? { Double(weightText.replacingOccurrences(of: ",", with: ".")) }
+    /// Poids cible saisi (nil si le champ est vide).
+    var parsedTargetWeight: Double? {
+        let t = targetWeightText.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return nil }
+        return Double(t.replacingOccurrences(of: ",", with: "."))
+    }
+    /// Vrai quand le champ poids cible est vide ou contient un poids valide.
+    var targetWeightFieldValid: Bool {
+        let t = targetWeightText.trimmingCharacters(in: .whitespaces)
+        if t.isEmpty { return true }
+        guard let v = parsedTargetWeight, (30...250).contains(v) else { return false }
+        return true
+    }
     var profileAge: Int { NutritionCalc.age(birthDate: birthDate) }
     var profileValidationMessage: String? {
         if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Indiquez votre prénom." }
         if birthDate > Date() || profileAge < 10 || profileAge > 100 { return "Vérifiez la date de naissance (âge entre 10 et 100 ans)." }
         guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
         guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
+        guard targetWeightFieldValid else { return "Indiquez un poids cible entre 30 et 250 kg (ou laissez vide)." }
         return nil
     }
     var profileValid: Bool { profileValidationMessage == nil }
@@ -214,7 +230,8 @@ struct SettingsView: View {
         guard profileValid, let h = parsedHeight, let w = parsedWeight else { return nil }
         return UserProfile(firstName: firstName.trimmingCharacters(in: .whitespacesAndNewlines),
                            birthDate: birthDate, sex: sex, heightCm: h, weightKg: w,
-                           activity: activity, goal: goal)
+                           activity: activity, goal: goal,
+                           paceKgPerWeek: pace, targetWeightKg: parsedTargetWeight)
     }
     /// Remplit les champs depuis le profil enregistré (une seule fois).
     func loadProfileFields() {
@@ -223,6 +240,8 @@ struct SettingsView: View {
         firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
         heightText = "\(Int(p.heightCm))"; weightText = "\(Int(p.weightKg))"
         activity = p.activity; goal = p.goal
+        pace = p.paceKgPerWeek
+        targetWeightText = p.targetWeightKg.map { String(format: "%g", $0) } ?? ""
     }
     /// Enregistre le profil quand il est valide (sans toucher aux objectifs).
     func syncProfileIfValid() {
@@ -294,15 +313,25 @@ struct SettingsView: View {
                                 .onChange(of: weightText) { _, _ in syncProfileIfValid() }
                         }
                     }
-                    Picker("Activité", selection: $activity) {
-                        ForEach(ActivityLevel.allCases) { Text($0.title).tag($0) }
-                    }.pickerStyle(.segmented)
+                    ActivityCardPicker(selection: $activity)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .listRowBackground(Color.clear)
                         .onChange(of: activity) { _, _ in syncProfileIfValid() }
-                    Text(activity.detail).font(.footnote).foregroundStyle(.secondary)
-                    Picker("Objectif", selection: $goal) {
-                        ForEach(Goal.allCases) { Text($0.shortTitle).tag($0) }
-                    }.pickerStyle(.segmented)
+                    GoalCardPicker(selection: $goal)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .listRowBackground(Color.clear)
                         .onChange(of: goal) { _, _ in syncProfileIfValid() }
+                    if goal.needsPace {
+                        Picker("Rythme", selection: $pace) {
+                            Text("0,25 kg / sem.").tag(0.25)
+                            Text("0,5 kg / sem.").tag(0.5)
+                            Text("0,75 kg / sem.").tag(0.75)
+                        }.pickerStyle(.segmented)
+                            .onChange(of: pace) { _, _ in syncProfileIfValid() }
+                        TextField("Poids cible (kg, facultatif)", text: $targetWeightText)
+                            .keyboardType(.decimalPad)
+                            .onChange(of: targetWeightText) { _, _ in syncProfileIfValid() }
+                    }
                     if let msg = profileValidationMessage {
                         Text(msg).font(.footnote).foregroundStyle(.red)
                     }
@@ -311,6 +340,10 @@ struct SettingsView: View {
                     if let r = recalcResult {
                         Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
                             .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
+                        Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: { Text("Mon profil") } footer: {
                     Text("Vos objectifs sont calculés d'après votre profil (formule de Mifflin-St Jeor). Le prénom sert à vous saluer dans l'app. Modifiez un champ puis touchez « Recalculer mes objectifs » pour appliquer le nouveau calcul.")
@@ -440,3 +473,4 @@ struct WeightEntryForm: View {
         }
     }
 }
+

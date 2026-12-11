@@ -21,7 +21,7 @@ enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
         guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
-        let model = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-2.5-flash"
+        let model = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
         var parts: [[String: Any]] = [["text": prompt]]
         if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
             parts.append(["inline_data": ["mime_type": "image/jpeg", "data": d.base64EncodedString()]])
@@ -32,14 +32,36 @@ enum AI {
         req.httpMethod = "POST"; req.timeoutInterval = 90
         req.setValue(key, forHTTPHeaderField: "x-goog-api-key"); req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (d, _) = try await URLSession.shared.data(for: req)
-        guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad("Réponse invalide.") }
-        if let e = o["error"] as? [String: Any] { throw AIError.bad(e["message"] as? String ?? "Erreur de l’API.") }
+        let d: Data
+        do { (d, _) = try await URLSession.shared.data(for: req) }
+        catch is URLError { throw AIError.bad("Pas de connexion, vérifiez le réseau et réessayez.") }
+        catch { throw AIError.bad("L'IA n'a pas répondu, réessayez.") }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad("Réponse invalide.") }
+        if let e = o["error"] as? [String: Any] { throw AIError.bad(friendlyAPIError(e)) }
         let c = (o["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any]
         let text = ((c?["parts"] as? [[String: Any]])?.compactMap { $0["text"] as? String } ?? []).joined()
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad("Réponse illisible, réessayez.") }
         do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
         catch { throw AIError.bad("Réponse inattendue de l’IA, réessayez.") }
+    }
+
+    /// Traduit une erreur de l'API Gemini en message français convivial.
+    /// Le texte brut de l'API (en anglais) n'est jamais montré à l'utilisateur.
+    static func friendlyAPIError(_ e: [String: Any]) -> String {
+        let msg = (e["message"] as? String ?? "")
+        let status = (e["status"] as? String ?? "")
+        let code = (e["code"] as? Int) ?? 0
+        let hay = (msg + " " + status + " \(code)").lowercased()
+        if hay.contains("api key not valid") || hay.contains("api_key_invalid") || hay.contains("unauthenticated") {
+            return "Clé Gemini invalide. Vérifiez-la dans Réglages."
+        }
+        if hay.contains("quota") || hay.contains("rate limit") || hay.contains("resource_exhausted") || hay.contains("429") {
+            return "Quota Gemini atteint, réessayez plus tard."
+        }
+        if hay.contains("no longer available") || hay.contains("not found") || hay.contains("model") {
+            return "Le modèle d'IA a changé. Mettez à jour l'app ou choisissez un autre modèle dans Réglages."
+        }
+        return "L'IA n'a pas répondu, réessayez."
     }
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
@@ -113,3 +135,4 @@ enum Importer {
         return (dto, data)
     }
 }
+

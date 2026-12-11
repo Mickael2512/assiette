@@ -74,58 +74,79 @@ enum Sexe: String, Codable, CaseIterable, Identifiable {
     var bmrOffset: Double { self == .homme ? 5 : -161 }
 }
 
-/// Niveau d'activité physique, avec le facteur multiplicateur du métabolisme de base.
+/// Niveau d'activité physique (façon Yazio), avec le facteur multiplicateur
+/// du métabolisme de base (Mifflin-St Jeor).
 enum ActivityLevel: String, Codable, CaseIterable, Identifiable {
-    case sedentary, moderate, active
+    case sedentary, light, moderate, veryActive
     var id: String { rawValue }
     var title: String {
         switch self {
         case .sedentary: return "Sédentaire"
-        case .moderate: return "Modéré"
-        case .active: return "Très actif"
+        case .light: return "Peu actif"
+        case .moderate: return "Moyennement actif"
+        case .veryActive: return "Très actif"
         }
     }
     var detail: String {
         switch self {
-        case .sedentary: return "Je bouge très peu"
-        case .moderate: return "Je bouge un peu"
-        case .active: return "Je suis vraiment actif"
+        case .sedentary: return "Je travaille assis(e) au bureau et je marche peu"
+        case .light: return "Je marche un peu chaque jour, quelques déplacements"
+        case .moderate: return "Je suis souvent debout ou je marche beaucoup (p. ex. : professeur, vendeur)"
+        case .veryActive: return "Métier physique ou sport intense régulier (p. ex. : ouvrier)"
         }
     }
     var factor: Double {
         switch self {
         case .sedentary: return 1.2
-        case .moderate: return 1.4
-        case .active: return 1.55
+        case .light: return 1.375
+        case .moderate: return 1.55
+        case .veryActive: return 1.725
         }
     }
 }
 
-/// Objectif de poids, avec l'ajustement appliqué à la dépense totale.
+/// Objectif de poids (façon Yazio). L'ajustement des calories ne passe plus
+/// par un facteur fixe : il est calculé d'après le rythme choisi
+/// (`paceKgPerWeek`) dans `NutritionCalc.recommendedGoal`.
 enum Goal: String, Codable, CaseIterable, Identifiable {
-    case lose, maintain, gain
+    case lose, maintain, gain, muscle
     var id: String { rawValue }
     var title: String {
         switch self {
         case .lose: return "Perdre du poids"
-        case .maintain: return "Maintenir mon poids"
+        case .maintain: return "Stabiliser son poids"
         case .gain: return "Prendre du poids"
+        case .muscle: return "Se muscler"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .lose: return "Brûler les graisses, en douceur et durablement"
+        case .maintain: return "Garder mon poids actuel"
+        case .gain: return "Prendre de la masse, progressivement"
+        case .muscle: return "Prendre du muscle, avec plus de protéines"
         }
     }
     var shortTitle: String {
         switch self {
         case .lose: return "Perdre"
-        case .maintain: return "Maintenir"
+        case .maintain: return "Stabiliser"
         case .gain: return "Prendre"
+        case .muscle: return "Muscler"
         }
     }
+    /// Facteur conservé pour compatibilité (l'objectif calorique est
+    /// désormais calculé d'après le rythme, voir `NutritionCalc`).
     var factor: Double {
         switch self {
         case .lose: return 0.80
         case .maintain: return 1.0
         case .gain: return 1.10
+        case .muscle: return 1.05
         }
     }
+    /// Vrai quand l'objectif demande un rythme (perte ou prise de poids).
+    var needsPace: Bool { self == .lose || self == .gain }
 }
 
 /// Mode de jeûne intermittent.
@@ -212,6 +233,8 @@ enum FastingStatus {
 }
 
 /// Profil de l'utilisateur, saisi au premier lancement, modifiable dans Réglages.
+/// `paceKgPerWeek` : rythme visé pour perdre ou prendre du poids (kg/semaine,
+/// défaut 0,5). `targetWeightKg` : poids cible facultatif (nil si non renseigné).
 struct UserProfile: Codable {
     var firstName: String
     var birthDate: Date
@@ -220,13 +243,76 @@ struct UserProfile: Codable {
     var weightKg: Double
     var activity: ActivityLevel
     var goal: Goal
+    var paceKgPerWeek: Double
+    var targetWeightKg: Double?
+
+    init(firstName: String, birthDate: Date, sex: Sexe, heightCm: Double, weightKg: Double,
+         activity: ActivityLevel, goal: Goal, paceKgPerWeek: Double = 0.5, targetWeightKg: Double? = nil) {
+        self.firstName = firstName; self.birthDate = birthDate; self.sex = sex
+        self.heightCm = heightCm; self.weightKg = weightKg
+        self.activity = activity; self.goal = goal
+        self.paceKgPerWeek = paceKgPerWeek; self.targetWeightKg = targetWeightKg
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case firstName, birthDate, sex, heightCm, weightKg, activity, goal, paceKgPerWeek, targetWeightKg
+    }
+
+    /// Décodage défensif : les deux nouveaux champs sont lus avec
+    /// `decodeIfPresent` (un ancien profil se charge avec rythme 0,5 et
+    /// sans poids cible) ; l'ancien niveau « active » (facteur 1,55),
+    /// supprimé au passage à 4 niveaux, est migré vers « moderate »
+    /// (même facteur 1,55 : les objectifs calculés ne changent pas).
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        firstName = try c.decode(String.self, forKey: .firstName)
+        birthDate = try c.decode(Date.self, forKey: .birthDate)
+        sex = try c.decode(Sexe.self, forKey: .sex)
+        heightCm = try c.decode(Double.self, forKey: .heightCm)
+        weightKg = try c.decode(Double.self, forKey: .weightKg)
+        if let a = try? c.decode(ActivityLevel.self, forKey: .activity) {
+            activity = a
+        } else if let raw = try? c.decode(String.self, forKey: .activity), raw == "active" {
+            activity = .moderate
+        } else {
+            activity = .moderate
+        }
+        goal = try c.decodeIfPresent(Goal.self, forKey: .goal) ?? .maintain
+        paceKgPerWeek = try c.decodeIfPresent(Double.self, forKey: .paceKgPerWeek) ?? 0.5
+        targetWeightKg = try c.decodeIfPresent(Double.self, forKey: .targetWeightKg)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(firstName, forKey: .firstName)
+        try c.encode(birthDate, forKey: .birthDate)
+        try c.encode(sex, forKey: .sex)
+        try c.encode(heightCm, forKey: .heightCm)
+        try c.encode(weightKg, forKey: .weightKg)
+        try c.encode(activity, forKey: .activity)
+        try c.encode(goal, forKey: .goal)
+        try c.encode(paceKgPerWeek, forKey: .paceKgPerWeek)
+        try c.encodeIfPresent(targetWeightKg, forKey: .targetWeightKg)
+    }
+
+    /// Nombre de semaines estimé pour atteindre le poids cible au rythme
+    /// choisi (nil sans poids cible, ou si le rythme est nul).
+    var estimatedWeeksToTarget: Int? {
+        guard let t = targetWeightKg, paceKgPerWeek > 0 else { return nil }
+        let diff = abs(t - weightKg)
+        guard diff > 0 else { return nil }
+        return Int((diff / paceKgPerWeek).rounded(.up))
+    }
 }
 
 /// Calculs nutritionnels personnalisés — formule de Mifflin-St Jeor.
 /// BMR = (10 × poids kg) + (6,25 × taille cm) − (5 × âge) + 5 (homme) ou − 161 (femme).
-/// TDEE = BMR × facteur d'activité (1,2 / 1,4 / 1,55).
-/// Objectif : perte × 0,80, maintien × 1,0, prise × 1,10.
-/// Macros : protéines 1,8 g/kg ; lipides 25 % des kcal (÷ 9) ; glucides = kcal restantes ÷ 4.
+/// TDEE = BMR × facteur d'activité (1,2 / 1,375 / 1,55 / 1,725).
+/// Objectif calorique : perte = TDEE − rythme × 7700 / 7 (déficit plafonné à
+/// 25 % du TDEE, plancher 1 200 kcal) ; prise = TDEE + rythme × 7700 / 7
+/// (surplus plafonné à 25 % du TDEE) ; muscle = TDEE × 1,05 ; maintien = TDEE.
+/// Macros : protéines 1,8 g/kg (2,0 g/kg pour « Se muscler ») ; lipides 25 %
+/// des kcal (÷ 9) ; glucides = kcal restantes ÷ 4.
 /// Les kcal sont arrondies à la dizaine, les macros à l'unité.
 enum NutritionCalc {
     static func age(birthDate: Date, at date: Date = Date()) -> Int {
@@ -240,11 +326,26 @@ enum NutritionCalc {
     static func tdee(_ p: UserProfile) -> Double { bmr(p) * p.activity.factor }
 
     static func recommendedGoal(_ p: UserProfile) -> Macros {
-        let kcal = (tdee(p) * p.goal.factor / 10).rounded() * 10
-        let protein = (1.8 * p.weightKg).rounded()
-        let fat = (kcal * 0.25 / 9).rounded()
-        let carbs = max(0, (kcal - protein * 4 - fat * 9) / 4).rounded()
-        return Macros(kcal: kcal, p: protein, l: fat, g: carbs)
+        let tdee = tdee(p)
+        let kcal: Double
+        switch p.goal {
+        case .lose:
+            let deficit = min(p.paceKgPerWeek * 7700 / 7, tdee * 0.25)
+            kcal = max(1200, tdee - deficit)
+        case .gain:
+            let surplus = min(p.paceKgPerWeek * 7700 / 7, tdee * 0.25)
+            kcal = tdee + surplus
+        case .muscle:
+            kcal = tdee * 1.05
+        case .maintain:
+            kcal = tdee
+        }
+        let roundedKcal = (kcal / 10).rounded() * 10
+        let proteinPerKg = p.goal == .muscle ? 2.0 : 1.8
+        let protein = (proteinPerKg * p.weightKg).rounded()
+        let fat = (roundedKcal * 0.25 / 9).rounded()
+        let carbs = max(0, (roundedKcal - protein * 4 - fat * 9) / 4).rounded()
+        return Macros(kcal: roundedKcal, p: protein, l: fat, g: carbs)
     }
 }
 
@@ -559,3 +660,4 @@ extension View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: r, style: .continuous))
     }
 }
+
