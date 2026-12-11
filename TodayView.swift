@@ -19,7 +19,7 @@ struct MacroBar: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(name).font(.subheadline.weight(.medium)); Spacer()
-                Text("\(Int(v)) / \(Int(goal)) g").font(.footnote).foregroundStyle(.secondary)
+                Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }
             ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
         }
@@ -30,8 +30,26 @@ struct TodayView: View {
     @Environment(Store.self) var store
     @State private var day = Date()
     @State private var adding: Meal?
+    @State private var showCopyYesterday = false
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
+
+    /// Entrées d'hier (par rapport au jour affiché, qui est aujourd'hui).
+    var yesterdayEntries: [Entry] {
+        let y = Calendar.current.date(byAdding: .day, value: -1, to: day) ?? day
+        return store.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: y) }
+    }
+    /// Proposer de reprendre hier seulement si aujourd'hui est vide et hier non vide.
+    var canCopyYesterday: Bool {
+        Calendar.current.isDateInToday(day)
+            && !store.entries.contains { Calendar.current.isDate($0.date, inSameDayAs: day) }
+            && !yesterdayEntries.isEmpty
+    }
+    func copyYesterday() {
+        for e in yesterdayEntries {
+            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source))
+        }
+    }
 
     @ViewBuilder var summary: some View {
         let t = store.total(day), g = store.goal
@@ -56,7 +74,7 @@ struct TodayView: View {
         HStack {
             Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
             Spacer()
-            Text("\(Int(store.total(day, m).kcal)) kcal").foregroundStyle(.secondary)
+            Text("\(Int(store.total(day, m).kcal)) kcal").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
         }
         .font(.headline)
         .textCase(nil)
@@ -64,8 +82,8 @@ struct TodayView: View {
 
     func entryRow(_ e: Entry) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(e.name).font(.body.weight(.medium))
-            Text(e.detail + "  " + e.m.line).font(.footnote).foregroundStyle(.secondary)
+            Text(e.name).font(.system(.body, design: .rounded).weight(.medium))
+            Text(e.detail + "  " + e.m.line).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
         }
     }
 
@@ -74,19 +92,136 @@ struct TodayView: View {
         return Section {
             ForEach(items) { e in entryRow(e) }
                 .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
-            Button { adding = m } label: { Label("Ajouter", systemImage: "plus.circle.fill") }
+            // Section vide : ligne discrète « Ajouter un aliment ».
+            Button { adding = m } label: {
+                Label(items.isEmpty ? "Ajouter un aliment" : "Ajouter", systemImage: "plus.circle.fill")
+            }
         } header: {
             mealHeader(m)
         }
     }
 
+    /// Salut personnalisé quand le prénom est connu (« Salut, Mickaël »).
+    var greetingName: String? {
+        guard let n = store.profile?.firstName.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty else { return nil }
+        return n
+    }
+
+    // MARK: - Jeûne intermittent
+
+    /// « 2 h 15 » ou « 45 min » entre deux instants.
+    func countdown(from: Date, to: Date) -> String {
+        let mins = max(0, Int(to.timeIntervalSince(from) / 60))
+        if mins < 60 { return "\(mins) min" }
+        return "\(mins / 60) h \(String(format: "%02d", mins % 60))"
+    }
+
+    func fastingStatusLine(_ status: FastingStatus, at now: Date) -> String {
+        switch status {
+        case .eating(let endsAt):
+            return "Fenêtre de repas ouverte, ferme dans \(countdown(from: now, to: endsAt))."
+        case .fasting(let resumesAt):
+            return "Jeûne en cours, reprise à \(frDate(resumesAt, "HH:mm")) (\(countdown(from: now, to: resumesAt)))."
+        }
+    }
+
+    /// Carte jeûne : état actuel et compte à rebours, rafraîchi chaque minute.
+    @ViewBuilder var fastingCard: some View {
+        if store.fasting.mode != .off {
+            TimelineView(.periodic(from: Date(), by: 60)) { context in
+                if let status = store.fasting.status(at: context.date) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label("Jeûne \(store.fasting.mode.title)",
+                                  systemImage: status.isEating ? "fork.knife" : "moon.zzz.fill")
+                                .font(.headline)
+                            Spacer()
+                            Text(status.isEating ? "Fenêtre ouverte" : "Jeûne en cours")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(status.isEating ? .green : .orange)
+                        }
+                        Text(fastingStatusLine(status, at: context.date))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(18)
+                    .card(24)
+                }
+            }
+            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+        }
+    }
+
+    // MARK: - Eau
+
+    /// Carte eau : verres de 250 ml (tap sur un verre vide = +250 ml,
+    /// tap sur un verre plein = −250 ml).
+    @ViewBuilder var waterCard: some View {
+        let goal = store.waterGoalMl
+        let total = store.waterMl(day)
+        let glassCount = max(1, Int(ceil(Double(goal) / 250)))
+        let filled = total / 250
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Eau", systemImage: "drop.fill").font(.headline)
+                Spacer()
+                Text("\(total) / \(goal) ml").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                ForEach(0..<glassCount, id: \.self) { i in
+                    Button {
+                        if i < filled { store.addWaterMl(-250, day: day) }
+                        else { store.addWaterMl(250, day: day) }
+                    } label: {
+                        Image(systemName: i < filled ? "drop.fill" : "drop")
+                            .font(.title3)
+                            .foregroundStyle(i < filled ? .blue : .secondary.opacity(0.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            ProgressView(value: Double(min(total, goal)), total: Double(max(goal, 1))).tint(.blue)
+        }
+        .padding(18)
+        .card(24)
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if let name = greetingName {
+                    Section {
+                        Text("Salut, \(name) !")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
+                    }
+                }
+                if store.fasting.mode != .off {
+                    Section { fastingCard }
+                }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                if canCopyYesterday {
+                    Section {
+                        Button { showCopyYesterday = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.uturn.backward.circle.fill")
+                                    .font(.title2).foregroundStyle(.green)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Reprendre les repas d'hier").font(.system(.body, design: .rounded).weight(.semibold))
+                                    Text("\(yesterdayEntries.count) aliment\(yesterdayEntries.count > 1 ? "s" : "") · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
+                                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 ForEach(Meal.allCases) { m in mealSection(m) }
             }
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { shift(-1) } label: { Image(systemName: "chevron.left") }
@@ -94,7 +229,14 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $adding) { AddFoodView(meal: $0, day: day) }
+            .alert("Reprendre les repas d'hier ?", isPresented: $showCopyYesterday) {
+                Button("Reprendre") { copyYesterday() }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Les \(yesterdayEntries.count) aliments d'hier seront ajoutés à aujourd'hui, avec leurs quantités.")
+            }
         }
     }
 }
+
 

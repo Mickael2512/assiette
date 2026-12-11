@@ -7,6 +7,7 @@ struct MacroSlice: Identifiable { let id: String; let v: Double }
 
 struct HistoryView: View {
     @Environment(Store.self) var store
+    @State private var showWeightForm = false
     var days: [Date] { Array(Set(store.entries.map { Calendar.current.startOfDay(for: $0.date) })).sorted(by: >) }
     var week: [DayKcal] {
         (0..<7).reversed().map { i in
@@ -18,12 +19,84 @@ struct HistoryView: View {
         let t = week.reduce(Macros()) { $0 + store.total($1.id) }
         return [MacroSlice(id: "Protéines", v: t.p), MacroSlice(id: "Lipides", v: t.l), MacroSlice(id: "Glucides", v: t.g)]
     }
+
+    /// Jours des 7 derniers jours (aujourd'hui inclus) avec au moins une entrée.
+    var trackedDays: [Date] {
+        (0..<7).compactMap { i in
+            let d = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -i, to: Date())!)
+            return store.entries.contains { Calendar.current.isDate($0.date, inSameDayAs: d) } ? d : nil
+        }
+    }
+    /// Moyenne des calories sur les jours suivis de la semaine.
+    var avgKcal: Double {
+        guard !trackedDays.isEmpty else { return 0 }
+        return trackedDays.reduce(0) { $0 + store.total($1).kcal } / Double(trackedDays.count)
+    }
+    /// Jours consécutifs suivis, en remontant depuis aujourd'hui.
+    var streak: Int {
+        var n = 0
+        var d = Calendar.current.startOfDay(for: Date())
+        while store.entries.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: d) }) {
+            n += 1
+            d = Calendar.current.date(byAdding: .day, value: -1, to: d)!
+        }
+        return n
+    }
+
+    func weekStat(value: String, unit: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                Text(unit).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Poids
+
+    /// Pesées des 30 derniers jours (pour la courbe).
+    var recentWeights: [WeightEntry] {
+        let from = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
+        return store.weightEntries.filter { $0.date >= from }.sorted { $0.date < $1.date }
+    }
+    var latestWeight: WeightEntry? { store.latestWeight }
+    var firstWeight: WeightEntry? { store.weightEntries.min(by: { $0.date < $1.date }) }
+    /// Variation depuis la première mesure (nil s'il n'y a qu'une pesée).
+    var weightChange: Double? {
+        guard let l = latestWeight, let f = firstWeight, l.id != f.id else { return nil }
+        return l.kg - f.kg
+    }
+
+    @ViewBuilder var weekSummary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Cette semaine", systemImage: "calendar").font(.headline)
+                Spacer()
+                if streak >= 2 {
+                    Label("\(streak) jours d'affilée", systemImage: "flame.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                }
+            }
+            HStack(spacing: 0) {
+                weekStat(value: "\(Int(avgKcal))", unit: "kcal / jour", label: "Moyenne")
+                Divider().padding(.horizontal, 12)
+                weekStat(value: "\(trackedDays.count)", unit: "/ 7 jours", label: "Jours suivis")
+                Divider().padding(.horizontal, 12)
+                weekStat(value: "\(streak)", unit: streak > 1 ? "jours" : "jour", label: "Série")
+            }
+        }
+        .padding(18)
+        .card(24)
+    }
     var body: some View {
         NavigationStack {
             List {
                 if days.isEmpty {
                     ContentUnavailableView("Rien pour l’instant", systemImage: "clock", description: Text("Vos repas apparaîtront ici, jour par jour."))
                 } else {
+                    Section { weekSummary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                     Section("Calories, 7 derniers jours") {
                         Chart {
                             ForEach(week) { w in
@@ -43,6 +116,36 @@ struct HistoryView: View {
                         .frame(height: 170)
                     }
                 }
+                Section("Poids") {
+                    if store.weightEntries.isEmpty {
+                        Text("Aucune pesée pour l'instant.").font(.footnote).foregroundStyle(.secondary)
+                        Button { showWeightForm = true } label: { Label("Ajouter une pesée", systemImage: "plus.circle.fill") }
+                    } else {
+                        if let latest = latestWeight {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(latest.kg, specifier: "%.1f") kg")
+                                        .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                                    if let change = weightChange, let first = firstWeight {
+                                        Text("\(change >= 0 ? "+" : "")\(String(format: "%.1f", change)) kg depuis le \(frDate(first.date, "d MMM"))")
+                                            .font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Button { showWeightForm = true } label: { Label("Pesée", systemImage: "plus.circle.fill") }
+                            }
+                        }
+                        Chart(recentWeights) { w in
+                            LineMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(.blue)
+                            PointMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
+                                .foregroundStyle(.blue)
+                        }
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .frame(height: 140)
+                    }
+                }
                 ForEach(days, id: \.self) { d in
                     Section {
                         ForEach(Meal.allCases) { m in
@@ -60,26 +163,175 @@ struct HistoryView: View {
                             }
                         }
                     } header: {
-                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal") }.textCase(nil)
+                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal").font(.body.monospacedDigit()) }.textCase(nil)
                     }
                 }
-            }.navigationTitle("Historique")
+            }.navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
+            .sheet(isPresented: $showWeightForm) { WeightEntryForm() }
         }
     }
 }
 
 struct SettingsView: View {
     @Environment(Store.self) var store
-    @AppStorage("geminiKey") private var gem = ""
+    @State private var gem = Keychain.get() ?? ""
     @AppStorage("geminiModel") private var model = "gemini-2.5-flash"
     @AppStorage("usdaKey") private var usda = ""
+    @AppStorage("healthSyncEnabled") private var healthSync = false
+    @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
     @State private var importing = false
     @State private var nCiqual = Ciqual.rows.count
+    // MARK: - Mon profil
+    @State private var firstName = ""
+    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -30, to: Date()) ?? Date()
+    @State private var sex: Sexe = .homme
+    @State private var heightText = ""
+    @State private var weightText = ""
+    @State private var activity: ActivityLevel = .moderate
+    @State private var goal: Goal = .maintain
+    @State private var recalcResult: Macros?
+    @State private var showRecalc = false
+    @State private var profileLoaded = false
+    // MARK: - Jeûne intermittent
+    @State private var fastingMode: FastingMode = .off
+    @State private var windowStartDate = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var customFastingHours = 16
+    @State private var fastingLoaded = false
+
+    var parsedHeight: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
+    var parsedWeight: Double? { Double(weightText.replacingOccurrences(of: ",", with: ".")) }
+    var profileAge: Int { NutritionCalc.age(birthDate: birthDate) }
+    var profileValidationMessage: String? {
+        if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Indiquez votre prénom." }
+        if birthDate > Date() || profileAge < 10 || profileAge > 100 { return "Vérifiez la date de naissance (âge entre 10 et 100 ans)." }
+        guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
+        guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
+        return nil
+    }
+    var profileValid: Bool { profileValidationMessage == nil }
+    var builtProfile: UserProfile? {
+        guard profileValid, let h = parsedHeight, let w = parsedWeight else { return nil }
+        return UserProfile(firstName: firstName.trimmingCharacters(in: .whitespacesAndNewlines),
+                           birthDate: birthDate, sex: sex, heightCm: h, weightKg: w,
+                           activity: activity, goal: goal)
+    }
+    /// Remplit les champs depuis le profil enregistré (une seule fois).
+    func loadProfileFields() {
+        guard !profileLoaded, let p = store.profile else { return }
+        profileLoaded = true
+        firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
+        heightText = "\(Int(p.heightCm))"; weightText = "\(Int(p.weightKg))"
+        activity = p.activity; goal = p.goal
+    }
+    /// Enregistre le profil quand il est valide (sans toucher aux objectifs).
+    func syncProfileIfValid() {
+        guard let p = builtProfile else { return }
+        store.updateProfile(p)
+    }
+    /// Recalcule les objectifs d'après le profil et les applique.
+    func recalculateGoals() {
+        guard let p = builtProfile else { return }
+        store.updateProfile(p)
+        recalcResult = NutritionCalc.recommendedGoal(p)
+        store.goal = recalcResult!
+        store.save()
+        showRecalc = true
+    }
+    /// Remplit les champs jeûne depuis les réglages enregistrés (une seule fois).
+    func loadFastingFields() {
+        guard !fastingLoaded else { return }
+        fastingLoaded = true
+        let f = store.fasting
+        fastingMode = f.mode
+        customFastingHours = f.customFastingHours
+        windowStartDate = Calendar.current.date(bySettingHour: f.windowStartHour, minute: 0, second: 0, of: Date()) ?? Date()
+    }
+    /// Enregistre les réglages de jeûne.
+    func syncFasting() {
+        let hour = Calendar.current.component(.hour, from: windowStartDate)
+        store.updateFasting(FastingSettings(mode: fastingMode, windowStartHour: hour, customFastingHours: customFastingHours))
+    }
+    /// Résumé de la fenêtre de repas (« Fenêtre de repas : 12:00 – 20:00 (8 h) · jeûne 16 h »).
+    var fastingSummary: String {
+        let hour = Calendar.current.component(.hour, from: windowStartDate)
+        let f = FastingSettings(mode: fastingMode, windowStartHour: hour, customFastingHours: customFastingHours)
+        guard let eat = f.eatingHours, let fast = f.fastingHours else { return "" }
+        let end = (f.windowStartHour + eat) % 24
+        return "Fenêtre de repas : \(String(format: "%02d:00", f.windowStartHour)) – \(String(format: "%02d:00", end)) (\(eat) h) · jeûne \(fast) h."
+    }
+    var healthStatusText: String {
+        switch healthStatus {
+        case .unknown: return "Autorisation non demandée."
+        case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
+        case .authorized: return "Autorisé : vos nouveaux repas sont envoyés vers Santé."
+        case .denied: return "Refusé : autorisez Assiette dans Réglages > Santé > Accès aux données."
+        }
+    }
     var body: some View {
         @Bindable var s = store
         NavigationStack {
             Form {
+                Section {
+                    TextField("Prénom", text: $firstName).autocorrectionDisabled()
+                        .onChange(of: firstName) { _, _ in syncProfileIfValid() }
+                    DatePicker("Date de naissance", selection: $birthDate, in: ...Date(), displayedComponents: .date)
+                        .datePickerStyle(.compact)
+                        .onChange(of: birthDate) { _, _ in syncProfileIfValid() }
+                    Picker("Sexe", selection: $sex) {
+                        ForEach(Sexe.allCases) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                        .onChange(of: sex) { _, _ in syncProfileIfValid() }
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Taille (cm)").font(.footnote).foregroundStyle(.secondary)
+                            TextField("180", text: $heightText).keyboardType(.decimalPad)
+                                .onChange(of: heightText) { _, _ in syncProfileIfValid() }
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Poids (kg)").font(.footnote).foregroundStyle(.secondary)
+                            TextField("80", text: $weightText).keyboardType(.decimalPad)
+                                .onChange(of: weightText) { _, _ in syncProfileIfValid() }
+                        }
+                    }
+                    Picker("Activité", selection: $activity) {
+                        ForEach(ActivityLevel.allCases) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                        .onChange(of: activity) { _, _ in syncProfileIfValid() }
+                    Text(activity.detail).font(.footnote).foregroundStyle(.secondary)
+                    Picker("Objectif", selection: $goal) {
+                        ForEach(Goal.allCases) { Text($0.shortTitle).tag($0) }
+                    }.pickerStyle(.segmented)
+                        .onChange(of: goal) { _, _ in syncProfileIfValid() }
+                    if let msg = profileValidationMessage {
+                        Text(msg).font(.footnote).foregroundStyle(.red)
+                    }
+                    Button("Recalculer mes objectifs") { recalculateGoals() }
+                        .disabled(!profileValid)
+                    if let r = recalcResult {
+                        Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
+                            .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                } header: { Text("Mon profil") } footer: {
+                    Text("Vos objectifs sont calculés d'après votre profil (formule de Mifflin-St Jeor). Le prénom sert à vous saluer dans l'app. Modifiez un champ puis touchez « Recalculer mes objectifs » pour appliquer le nouveau calcul.")
+                }
+                Section {
+                    Picker("Mode", selection: $fastingMode) {
+                        ForEach(FastingMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: fastingMode) { _, _ in syncFasting() }
+                    if fastingMode != .off {
+                        DatePicker("Début de la fenêtre de repas", selection: $windowStartDate, displayedComponents: .hourAndMinute)
+                            .onChange(of: windowStartDate) { _, _ in syncFasting() }
+                        if fastingMode == .custom {
+                            Stepper("Jeûne : \(customFastingHours) h (repas : \(24 - customFastingHours) h)", value: $customFastingHours, in: 12...23)
+                                .onChange(of: customFastingHours) { _, _ in syncFasting() }
+                        }
+                        Text(fastingSummary).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: { Text("Jeûne intermittent") } footer: {
+                    Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
+                }
                 Section("Objectifs quotidiens") {
                     Stepper("Calories : \(Int(s.goal.kcal)) kcal", value: $s.goal.kcal, in: 1000...5000, step: 50)
                     Stepper("Protéines : \(Int(s.goal.p)) g", value: $s.goal.p, in: 20...400, step: 5)
@@ -88,26 +340,102 @@ struct SettingsView: View {
                 }
                 Section {
                     SecureField("Clé API Gemini (gratuite)", text: $gem).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .onChange(of: gem) { _, v in
+                            let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if k.isEmpty { Keychain.delete() } else { _ = Keychain.set(k) }
+                        }
                     TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } header: { Text("Intelligence artificielle") } footer: {
-                    Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés.")
+                    Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
                 }
                 Section {
                     SecureField("Clé USDA (optionnelle)", text: $usda).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Importer le fichier CIQUAL (.csv)") { importing = true }
-                    Text(nCiqual > 0 ? "CIQUAL chargé : \(nCiqual) aliments" : "CIQUAL non chargé").font(.footnote).foregroundStyle(.secondary)
+                    Text(nCiqual > 0 ? "CIQUAL 2025 chargé : \(nCiqual) aliments" : "CIQUAL non chargé").font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Bases alimentaires") } footer: {
-                    Text("Open Food Facts et USDA sont interrogées en ligne. Pour CIQUAL, téléchargez la table sur ciqual.anses.fr et enregistrez-la en CSV.")
+                    Text("Open Food Facts et USDA sont interrogées en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app ; vous pouvez importer une table plus récente au format CSV, elle remplacera la base embarquée.")
+                }
+                Section {
+                    Toggle("Synchroniser avec Apple Santé", isOn: $healthSync)
+                        .onChange(of: healthSync) { _, on in
+                            if on {
+                                Task { @MainActor in
+                                    await HealthKitManager.shared.requestAuthorization()
+                                    healthStatus = HealthKitManager.shared.status
+                                }
+                            }
+                        }
+                    Text(healthStatusText).font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Apple Santé") } footer: {
+                    Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
                 }
                 Section("Données") { Button("Effacer tout le journal", role: .destructive) { wipe = true } }
             }
             .navigationTitle("Réglages")
+            .onAppear {
+                loadProfileFields()
+                loadFastingFields()
+                Task { @MainActor in
+                    HealthKitManager.shared.refreshStatus()
+                    healthStatus = HealthKitManager.shared.status
+                }
+            }
+            .alert("Objectifs recalculés", isPresented: $showRecalc) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                if let r = recalcResult {
+                    Text("\(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster à la main avec les curseurs ci-dessus.")
+                }
+            }
             .onChange(of: s.goal) { _, _ in store.save() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { r in
                 if case .success(let u) = r { try? Ciqual.importFile(u); nCiqual = Ciqual.rows.count }
             }
             .confirmationDialog("Effacer tout le journal ?", isPresented: $wipe, titleVisibility: .visible) {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
+            }
+        }
+    }
+}
+
+/// Feuille de saisie d'une pesée.
+struct WeightEntryForm: View {
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+    @State private var kg = 80.0
+    @State private var date = Date()
+    @State private var useAsCurrent = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper(value: $kg, in: 30...250, step: 0.1) {
+                        Text("\(kg, specifier: "%.1f") kg").font(.system(.body, design: .rounded).monospacedDigit())
+                    }
+                    DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
+                }
+                Section {
+                    Toggle("Utiliser comme poids actuel", isOn: $useAsCurrent)
+                    Text("Met à jour le poids de votre profil, sans recalculer vos objectifs : utilisez « Recalculer mes objectifs » dans Réglages pour appliquer le nouveau calcul.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Nouvelle pesée").navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                if let w = store.latestWeight?.kg ?? store.profile?.weightKg { kg = w }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") {
+                        store.addWeightEntry(WeightEntry(date: date, kg: kg))
+                        if useAsCurrent, var p = store.profile {
+                            p.weightKg = kg
+                            store.updateProfile(p)
+                        }
+                        dismiss()
+                    }
+                }
             }
         }
     }

@@ -2,8 +2,19 @@ import SwiftUI
 import VisionKit
 
 extension FoodDB {
+    /// USDA n'est interrogé que si l'utilisateur a saisi sa propre clé dans Réglages.
+    /// La clé de démo DEMO_KEY est inutilisable (quotas minuscules, souvent refusée).
+    static var usdaEnabled: Bool {
+        !(UserDefaults.standard.string(forKey: "usdaKey")?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+
+    static func usdaIfEnabled(_ q: String) async -> [OFFResult] {
+        guard usdaEnabled else { return [] }
+        return (try? await usda(q)) ?? []
+    }
+
     static func usda(_ q: String) async throws -> [OFFResult] {
-        let key = UserDefaults.standard.string(forKey: "usdaKey").flatMap { $0.isEmpty ? nil : $0 } ?? "DEMO_KEY"
+        guard let key = UserDefaults.standard.string(forKey: "usdaKey")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { return [] }
         var c = URLComponents(string: "https://api.nal.usda.gov/fdc/v1/foods/search")!
         c.queryItems = [("query", q), ("pageSize", "12"), ("dataType", "Foundation,SR Legacy"), ("api_key", key)].map { URLQueryItem(name: $0.0, value: $0.1) }
         let (d, _) = try await URLSession.shared.data(from: c.url!)
@@ -23,7 +34,8 @@ extension FoodDB {
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["product"] as? [String: Any],
               let nu = p["nutriments"] as? [String: Any] else { return nil }
         func v(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
-        guard let kcal = v("energy-kcal_100g") else { return nil }
+        // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
+        guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
         return OFFResult(name: p["product_name"] as? String ?? "Produit", brand: p["brands"] as? String ?? "",
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0))
     }
@@ -43,21 +55,42 @@ enum Ciqual {
     static func num(_ s: String) -> Double {
         Double(s.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "<", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
     }
-    static func load() {
-        rows = []
-        guard let d = try? Data(contentsOf: file), let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) else { return }
+    /// Vrai quand les lignes viennent d'un fichier importé manuellement (il prime sur la base embarquée).
+    static var manualLoaded = false
+
+    static func parse(_ t: String) -> [OFFResult] {
         let lines = t.split(whereSeparator: \.isNewline).map(String.init)
-        guard let h = lines.first else { return }
+        guard let h = lines.first else { return [] }
         let sep: Character = h.contains(";") ? ";" : (h.contains("\t") ? "\t" : ",")
         let cols = split(h, sep).map { $0.lowercased() }
         func idx(_ f: (String) -> Bool) -> Int? { cols.firstIndex(where: f) }
         guard let n = idx({ $0.contains("alim_nom_fr") }),
               let k = idx({ $0.contains("kcal") && $0.contains("1169") }) ?? idx({ $0.contains("kcal") }),
-              let p = idx({ $0.hasPrefix("prot") }), let l = idx({ $0.hasPrefix("lipides") }), let g = idx({ $0.hasPrefix("glucides") }) else { return }
-        rows = lines.dropFirst().compactMap { ln -> OFFResult? in
+              let p = idx({ $0.hasPrefix("prot") }), let l = idx({ $0.hasPrefix("lipides") }), let g = idx({ $0.hasPrefix("glucides") }) else { return [] }
+        return lines.dropFirst().compactMap { ln -> OFFResult? in
             let c = split(ln, sep)
             guard c.count > max(n, k, p, l, g) else { return nil }
             return OFFResult(name: c[n], brand: "", per100: Macros(kcal: num(c[k]), p: num(c[p]), l: num(c[l]), g: num(c[g])), source: "CIQUAL")
+        }
+    }
+
+    static func load() {
+        rows = []
+        manualLoaded = false
+        // 1. Base embarquée : table CIQUAL 2025 (ANSES), 3 341 aliments, hors ligne,
+        //    en deux fichiers (limite de taille d'un push via l'API GitHub).
+        for name in ["ciqual-compact-1", "ciqual-compact-2"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "csv"),
+               let d = try? Data(contentsOf: url),
+               let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
+                rows += parse(t)
+            }
+        }
+        // 2. Fichier importé manuellement : il prime et remplace la base embarquée.
+        if let d = try? Data(contentsOf: file),
+           let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
+            let manual = parse(t)
+            if !manual.isEmpty { rows = manual; manualLoaded = true }
         }
     }
     static func search(_ q: String) -> [OFFResult] {

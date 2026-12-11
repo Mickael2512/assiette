@@ -20,14 +20,15 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
-        guard let key = ud.string(forKey: "geminiKey")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
+        guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
         let model = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-2.5-flash"
         var parts: [[String: Any]] = [["text": prompt]]
         if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
             parts.append(["inline_data": ["mime_type": "image/jpeg", "data": d.base64EncodedString()]])
         }
         let body: [String: Any] = ["contents": [["parts": parts]], "generationConfig": ["response_mime_type": "application/json"]]
-        var req = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
+        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent") else { throw AIError.bad("Nom de modèle Gemini invalide dans Réglages.") }
+        var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
         req.setValue(key, forHTTPHeaderField: "x-goog-api-key"); req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -52,16 +53,21 @@ struct OFFResult: Identifiable { let id = UUID(); var name: String; var brand: S
 
 enum FoodDB {
     static func search(_ q: String) async throws -> [OFFResult] {
-        var c = URLComponents(string: "https://fr.openfoodfacts.org/cgi/search.pl")!
-        c.queryItems = [("search_terms", q), ("search_simple", "1"), ("action", "process"), ("json", "1"), ("page_size", "20"), ("fields", "product_name,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
+        var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
+        c.queryItems = [("q", q), ("page_size", "20"), ("fields", "product_name,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
         var r = URLRequest(url: c.url!); r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
-        guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["products"] as? [[String: Any]] else { return [] }
+        guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["hits"] as? [[String: Any]] else { return [] }
         return ps.compactMap { p -> OFFResult? in
             guard let n = p["product_name"] as? String, !n.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
             func v(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
-            guard let kcal = v("energy-kcal_100g") else { return nil }
-            return OFFResult(name: n, brand: p["brands"] as? String ?? "", per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0))
+            // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
+            guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
+            let brands: String
+            if let b = p["brands"] as? [String] { brands = b.joined(separator: ", ") }
+            else if let b = p["brands"] as? String { brands = b }
+            else { brands = "" }
+            return OFFResult(name: n, brand: brands, per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0))
         }
     }
 }

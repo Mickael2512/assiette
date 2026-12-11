@@ -1,31 +1,60 @@
 import SwiftUI
 
+/// Les quatre repas de la journée, dans l'ordre d'affichage :
+/// petit déjeuner, déjeuner, dîner, collation.
 enum Meal: String, Codable, CaseIterable, Identifiable {
-    case breakfast, lunch, snack, dinner
+    case breakfast, lunch, dinner, snack
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .breakfast: return "Petit-déjeuner"
+        case .breakfast: return "Petit déjeuner"
         case .lunch: return "Déjeuner"
-        case .snack: return "Collation"
         case .dinner: return "Dîner"
+        case .snack: return "Collation"
         }
     }
     var icon: String {
         switch self {
         case .breakfast: return "sunrise.fill"
         case .lunch: return "sun.max.fill"
-        case .snack: return "leaf.fill"
-        case .dinner: return "moon.stars.fill"
+        case .dinner: return "moon.fill"
+        case .snack: return "carrot.fill"
         }
     }
     var color: Color {
         switch self {
         case .breakfast: return .orange
         case .lunch: return .yellow
-        case .snack: return .green
         case .dinner: return .indigo
+        case .snack: return .green
         }
+    }
+    /// Libellé court pour le sélecteur de repas de l'écran d'ajout.
+    var shortTitle: String {
+        switch self {
+        case .breakfast: return "Petit déj."
+        case .lunch: return "Déjeuner"
+        case .dinner: return "Dîner"
+        case .snack: return "Collation"
+        }
+    }
+
+    /// Migration d'un ancien libellé libre vers le créneau structuré :
+    /// mots-clés d'abord, sinon créneau selon l'heure de l'entrée
+    /// (avant 10 h : petit déjeuner, avant 15 h : déjeuner,
+    /// avant 21 h : dîner, sinon collation).
+    static func fromLegacyLabel(_ label: String, at date: Date) -> Meal {
+        let t = label.lowercased()
+        if t.contains("petit") { return .breakfast }
+        if t.contains("déj") || t.contains("dej") { return .lunch }
+        if t.contains("dîn") || t.contains("din") { return .dinner }
+        if t.contains("collation") || t.contains("en-cas") || t.contains("snack")
+            || t.contains("goûter") || t.contains("gouter") { return .snack }
+        let hour = Calendar.current.component(.hour, from: date)
+        if hour < 10 { return .breakfast }
+        if hour < 15 { return .lunch }
+        if hour < 21 { return .dinner }
+        return .snack
     }
 }
 
@@ -36,6 +65,189 @@ struct Macros: Codable, Hashable {
     var line: String { "\(Int(kcal.rounded())) kcal · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
 }
 
+/// Sexe de l'utilisateur (formule de Mifflin-St Jeor).
+enum Sexe: String, Codable, CaseIterable, Identifiable {
+    case homme, femme
+    var id: String { rawValue }
+    var title: String { self == .homme ? "Homme" : "Femme" }
+    /// Ajustement du métabolisme de base : + 5 pour un homme, − 161 pour une femme.
+    var bmrOffset: Double { self == .homme ? 5 : -161 }
+}
+
+/// Niveau d'activité physique, avec le facteur multiplicateur du métabolisme de base.
+enum ActivityLevel: String, Codable, CaseIterable, Identifiable {
+    case sedentary, moderate, active
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .sedentary: return "Sédentaire"
+        case .moderate: return "Modéré"
+        case .active: return "Très actif"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .sedentary: return "Je bouge très peu"
+        case .moderate: return "Je bouge un peu"
+        case .active: return "Je suis vraiment actif"
+        }
+    }
+    var factor: Double {
+        switch self {
+        case .sedentary: return 1.2
+        case .moderate: return 1.4
+        case .active: return 1.55
+        }
+    }
+}
+
+/// Objectif de poids, avec l'ajustement appliqué à la dépense totale.
+enum Goal: String, Codable, CaseIterable, Identifiable {
+    case lose, maintain, gain
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .lose: return "Perdre du poids"
+        case .maintain: return "Maintenir mon poids"
+        case .gain: return "Prendre du poids"
+        }
+    }
+    var shortTitle: String {
+        switch self {
+        case .lose: return "Perdre"
+        case .maintain: return "Maintenir"
+        case .gain: return "Prendre"
+        }
+    }
+    var factor: Double {
+        switch self {
+        case .lose: return 0.80
+        case .maintain: return 1.0
+        case .gain: return 1.10
+        }
+    }
+}
+
+/// Mode de jeûne intermittent.
+enum FastingMode: String, Codable, CaseIterable, Identifiable {
+    case off, fast16, fast18, fast20, omad, custom
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "Pas de jeûne"
+        case .fast16: return "16:8"
+        case .fast18: return "18:6"
+        case .fast20: return "20:4"
+        case .omad: return "OMAD 23:1"
+        case .custom: return "Personnalisé"
+        }
+    }
+    /// Heures de jeûne du mode prédéfini (nil pour « Pas de jeûne » et « Personnalisé »).
+    var fastingHours: Int? {
+        switch self {
+        case .off: return nil
+        case .fast16: return 16
+        case .fast18: return 18
+        case .fast20: return 20
+        case .omad: return 23
+        case .custom: return nil
+        }
+    }
+}
+
+/// Réglages du jeûne intermittent. La fenêtre de repas commence à
+/// `windowStartHour` (défaut 12 h) et dure `24 − heures de jeûne`
+/// (8 h pour 16:8, 1 h pour OMAD). Le jeûne ne modifie pas le calcul
+/// des calories (TDEE inchangé) : il organise seulement les repas.
+struct FastingSettings: Codable {
+    var mode: FastingMode = .off
+    /// Heure de début de la fenêtre de repas (0–23), défaut 12.
+    var windowStartHour: Int = 12
+    /// Heures de jeûne du mode personnalisé (12–23), défaut 16.
+    var customFastingHours: Int = 16
+
+    var fastingHours: Int? {
+        mode == .custom ? customFastingHours : mode.fastingHours
+    }
+    var eatingHours: Int? {
+        guard let f = fastingHours else { return nil }
+        return 24 - f
+    }
+
+    /// État du jeûne à un instant donné (nil si le jeûne est désactivé).
+    /// La fenêtre peut déborder sur le lendemain (ex. début 20:00, 8 h
+    /// de repas → fin 04:00) : on regarde aussi la fenêtre de la veille.
+    func status(at now: Date = Date()) -> FastingStatus? {
+        guard let eat = eatingHours else { return nil }
+        let cal = Calendar.current
+        let startOfDay = cal.startOfDay(for: now)
+        guard let windowStart = cal.date(byAdding: .hour, value: windowStartHour, to: startOfDay) else { return nil }
+        let windowEnd = windowStart.addingTimeInterval(TimeInterval(eat * 3600))
+        if now >= windowStart && now < windowEnd { return .eating(endsAt: windowEnd) }
+        if now < windowStart {
+            let prevStart = cal.date(byAdding: .day, value: -1, to: windowStart)!
+            let prevEnd = prevStart.addingTimeInterval(TimeInterval(eat * 3600))
+            if now < prevEnd { return .eating(endsAt: prevEnd) }
+            return .fasting(resumesAt: windowStart)
+        }
+        let nextStart = cal.date(byAdding: .day, value: 1, to: windowStart)!
+        return .fasting(resumesAt: nextStart)
+    }
+}
+
+/// État du jeûne à un instant donné.
+enum FastingStatus {
+    case eating(endsAt: Date)
+    case fasting(resumesAt: Date)
+
+    var isEating: Bool {
+        if case .eating = self { return true }
+        return false
+    }
+    /// Heure de reprise de la fenêtre de repas (fin du jeûne).
+    var resumeTime: Date? {
+        if case .fasting(let d) = self { return d }
+        return nil
+    }
+}
+
+/// Profil de l'utilisateur, saisi au premier lancement, modifiable dans Réglages.
+struct UserProfile: Codable {
+    var firstName: String
+    var birthDate: Date
+    var sex: Sexe
+    var heightCm: Double
+    var weightKg: Double
+    var activity: ActivityLevel
+    var goal: Goal
+}
+
+/// Calculs nutritionnels personnalisés — formule de Mifflin-St Jeor.
+/// BMR = (10 × poids kg) + (6,25 × taille cm) − (5 × âge) + 5 (homme) ou − 161 (femme).
+/// TDEE = BMR × facteur d'activité (1,2 / 1,4 / 1,55).
+/// Objectif : perte × 0,80, maintien × 1,0, prise × 1,10.
+/// Macros : protéines 1,8 g/kg ; lipides 25 % des kcal (÷ 9) ; glucides = kcal restantes ÷ 4.
+/// Les kcal sont arrondies à la dizaine, les macros à l'unité.
+enum NutritionCalc {
+    static func age(birthDate: Date, at date: Date = Date()) -> Int {
+        Calendar.current.dateComponents([.year], from: birthDate, to: date).year ?? 0
+    }
+
+    static func bmr(_ p: UserProfile) -> Double {
+        10 * p.weightKg + 6.25 * p.heightCm - 5 * Double(age(birthDate: p.birthDate)) + p.sex.bmrOffset
+    }
+
+    static func tdee(_ p: UserProfile) -> Double { bmr(p) * p.activity.factor }
+
+    static func recommendedGoal(_ p: UserProfile) -> Macros {
+        let kcal = (tdee(p) * p.goal.factor / 10).rounded() * 10
+        let protein = (1.8 * p.weightKg).rounded()
+        let fat = (kcal * 0.25 / 9).rounded()
+        let carbs = max(0, (kcal - protein * 4 - fat * 9) / 4).rounded()
+        return Macros(kcal: kcal, p: protein, l: fat, g: carbs)
+    }
+}
+
 struct Entry: Codable, Identifiable {
     var id = UUID()
     var date: Date
@@ -44,6 +256,44 @@ struct Entry: Codable, Identifiable {
     var detail: String
     var m: Macros
     var source: String
+
+    init(id: UUID = UUID(), date: Date, meal: Meal, name: String, detail: String, m: Macros, source: String) {
+        self.id = id; self.date = date; self.meal = meal
+        self.name = name; self.detail = detail; self.m = m; self.source = source
+    }
+
+    enum CodingKeys: String, CodingKey { case id, date, meal, name, detail, m, source }
+
+    /// Un ancien journal pouvait stocker le repas en texte libre : on le
+    /// migre vers le créneau structuré (mots-clés, sinon heure de l'entrée).
+    /// Un `assiette.json` normal (repas déjà structuré) se lit comme avant.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        date = try c.decode(Date.self, forKey: .date)
+        if let mm = try? c.decode(Meal.self, forKey: .meal) {
+            meal = mm
+        } else if let label = try? c.decode(String.self, forKey: .meal) {
+            meal = Meal.fromLegacyLabel(label, at: date)
+        } else {
+            meal = Meal.fromLegacyLabel("", at: date)
+        }
+        name = try c.decode(String.self, forKey: .name)
+        detail = try c.decode(String.self, forKey: .detail)
+        m = try c.decode(Macros.self, forKey: .m)
+        source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(date, forKey: .date)
+        try c.encode(meal, forKey: .meal)
+        try c.encode(name, forKey: .name)
+        try c.encode(detail, forKey: .detail)
+        try c.encode(m, forKey: .m)
+        try c.encode(source, forKey: .source)
+    }
 }
 
 struct Recipe: Codable, Identifiable {
@@ -54,7 +304,18 @@ struct Recipe: Codable, Identifiable {
     var steps: [String]
     var m: Macros
     var image: Data?
+    /// Nom du fichier image dans Documents/recipe-images (remplace le Data embarqué dans le JSON).
+    var imageFile: String?
     var url: String?
+
+    /// Données de l'image : lue depuis le fichier si présent, sinon depuis l'ancien champ embarqué.
+    var imageData: Data? {
+        if let f = imageFile {
+            let url = Store.recipeImagesDir.appending(path: f)
+            if let d = try? Data(contentsOf: url) { return d }
+        }
+        return image
+    }
     var cooked = 0
     var lastCooked: Date?
     var created = Date()
@@ -68,25 +329,194 @@ struct Cand: Identifiable {
     var source: String
 }
 
+/// Aliment créé par l'utilisateur (valeurs pour 100 g).
+struct CustomFood: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var per100: Macros
+}
+
+/// Aliment mis en favori. `m` correspond à la quantité décrite par `detail`
+/// (« 100 g » pour un aliment de base, ou la portion d'une entrée récente).
+struct FavFood: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var detail: String
+    var m: Macros
+    var source: String
+}
+
+/// Une pesée : date + poids en kg.
+struct WeightEntry: Codable, Identifiable {
+    var id = UUID()
+    var date: Date
+    var kg: Double
+}
+
 @Observable final class Store {
     var entries: [Entry] = []
     var recipes: [Recipe] = []
     var goal = Macros(kcal: 2200, p: 140, l: 70, g: 250)
+    var customFoods: [CustomFood] = []
+    var favorites: [FavFood] = []
+    var profile: UserProfile?
+    var fasting = FastingSettings()
+    /// Eau bue par jour (ml), clé = jour « yyyy-MM-dd ».
+    var waterByDay: [String: Int] = [:]
+    /// Pesées enregistrées.
+    var weightEntries: [WeightEntry] = []
 
-    private struct Snap: Codable { var entries: [Entry]; var recipes: [Recipe]; var goal: Macros }
+    /// Les nouveaux champs sont lus avec `decodeIfPresent` : un `assiette.json`
+    /// écrit par une ancienne version (sans `customFoods`, `favorites`, `profile`
+    /// ni `fasting`) se charge quand même, avec des listes vides et sans profil
+    /// ni jeûne. Aucune donnée existante perdue.
+    private struct Snap: Codable {
+        var entries: [Entry]
+        var recipes: [Recipe]
+        var goal: Macros
+        var customFoods: [CustomFood]
+        var favorites: [FavFood]
+        var profile: UserProfile?
+        var fasting: FastingSettings
+        var waterByDay: [String: Int]
+        var weightEntries: [WeightEntry]
+
+        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile, fasting, waterByDay, weightEntries }
+
+        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings(), waterByDay: [String: Int] = [:], weightEntries: [WeightEntry] = []) {
+            self.entries = entries; self.recipes = recipes; self.goal = goal
+            self.customFoods = customFoods; self.favorites = favorites; self.profile = profile; self.fasting = fasting
+            self.waterByDay = waterByDay; self.weightEntries = weightEntries
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            entries = try c.decode([Entry].self, forKey: .entries)
+            recipes = try c.decode([Recipe].self, forKey: .recipes)
+            goal = try c.decode(Macros.self, forKey: .goal)
+            customFoods = try c.decodeIfPresent([CustomFood].self, forKey: .customFoods) ?? []
+            favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
+            profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
+            fasting = try c.decodeIfPresent(FastingSettings.self, forKey: .fasting) ?? FastingSettings()
+            waterByDay = try c.decodeIfPresent([String: Int].self, forKey: .waterByDay) ?? [:]
+            weightEntries = try c.decodeIfPresent([WeightEntry].self, forKey: .weightEntries) ?? []
+        }
+    }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
+    static let recipeImagesDir = URL.documentsDirectory.appending(path: "recipe-images")
 
     init() {
+        Keychain.migrateFromUserDefaultsIfNeeded()
         Ciqual.load()
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
+            customFoods = s.customFoods; favorites = s.favorites; profile = s.profile; fasting = s.fasting
+            waterByDay = s.waterByDay; weightEntries = s.weightEntries
         }
+        migrateRecipeImages()
+    }
+
+    /// Écrit une image de recette dans Documents/recipe-images/<id>.jpg, renvoie le nom de fichier.
+    static func saveRecipeImage(_ data: Data, for id: UUID) -> String? {
+        let name = "\(id.uuidString).jpg"
+        try? FileManager.default.createDirectory(at: recipeImagesDir, withIntermediateDirectories: true)
+        let url = recipeImagesDir.appending(path: name)
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+        return name
+    }
+
+    /// Migration, une seule fois : les images encore embarquées dans le JSON sont
+    /// écrites en fichiers, puis le champ image est vidé et le journal sauvegardé.
+    private func migrateRecipeImages() {
+        var changed = false
+        for i in recipes.indices {
+            guard recipes[i].imageFile == nil, let d = recipes[i].image else { continue }
+            if let name = Self.saveRecipeImage(d, for: recipes[i].id) {
+                recipes[i].imageFile = name
+                recipes[i].image = nil
+                changed = true
+            }
+        }
+        if changed { save() }
     }
     func save() {
-        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal)) {
+        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile, fasting: fasting, waterByDay: waterByDay, weightEntries: weightEntries)) {
             try? d.write(to: Self.url, options: .atomic)
         }
     }
+
+    // MARK: - Jeûne intermittent
+
+    func updateFasting(_ f: FastingSettings) { fasting = f; save() }
+
+    /// État du jeûne à un instant donné (nil si le jeûne est désactivé).
+    func fastingStatus(at date: Date = Date()) -> FastingStatus? { fasting.status(at: date) }
+
+    // MARK: - Eau
+
+    /// Clé de jour « yyyy-MM-dd » pour l'eau.
+    static func dayKey(_ date: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+    /// Objectif d'eau : 35 ml par kg de poids (profil), sinon 2000 ml.
+    var waterGoalMl: Int {
+        if let w = profile?.weightKg { return Int((35 * w).rounded()) }
+        return 2000
+    }
+    func waterMl(_ day: Date) -> Int { waterByDay[Self.dayKey(day)] ?? 0 }
+    func setWaterMl(_ ml: Int, day: Date) { waterByDay[Self.dayKey(day)] = max(0, ml); save() }
+    func addWaterMl(_ ml: Int, day: Date) { setWaterMl(waterMl(day) + ml, day: day) }
+
+    // MARK: - Poids
+
+    /// Dernière pesée enregistrée.
+    var latestWeight: WeightEntry? { weightEntries.max(by: { $0.date < $1.date }) }
+    /// Ajoute une pesée (une seule par jour : celle du même jour est remplacée).
+    func addWeightEntry(_ e: WeightEntry) {
+        weightEntries.removeAll { Calendar.current.isDate($0.date, inSameDayAs: e.date) }
+        weightEntries.append(e)
+        weightEntries.sort { $0.date < $1.date }
+        save()
+    }
+    func removeWeightEntry(_ id: UUID) { weightEntries.removeAll { $0.id == id }; save() }
+
+    // MARK: - Profil utilisateur
+
+    func updateProfile(_ p: UserProfile) { profile = p; save() }
+
+    /// Recalcule les objectifs (calories et macros) d'après le profil et les applique.
+    @discardableResult
+    func applyRecommendedGoal() -> Macros? {
+        guard let p = profile else { return nil }
+        let m = NutritionCalc.recommendedGoal(p)
+        goal = m; save()
+        return m
+    }
+
+    // MARK: - Aliments personnalisés
+
+    func addCustomFood(_ f: CustomFood) {
+        customFoods.append(f)
+        customFoods.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        save()
+    }
+    func removeCustomFood(_ id: UUID) { customFoods.removeAll { $0.id == id }; save() }
+
+    // MARK: - Favoris
+
+    func isFavorite(name: String, source: String) -> Bool {
+        favorites.contains { $0.name == name && $0.source == source }
+    }
+    func toggleFavorite(_ f: FavFood) {
+        if let i = favorites.firstIndex(where: { $0.name == f.name && $0.source == f.source }) {
+            favorites.remove(at: i)
+        } else {
+            favorites.append(f)
+        }
+        save()
+    }
+    func removeFavorite(_ id: UUID) { favorites.removeAll { $0.id == id }; save() }
     func list(_ day: Date, _ meal: Meal) -> [Entry] {
         entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) && $0.meal == meal }
     }
@@ -94,7 +524,13 @@ struct Cand: Identifiable {
         entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) && (meal == nil || $0.meal == meal) }
             .reduce(Macros()) { $0 + $1.m }
     }
-    func add(_ e: Entry) { entries.append(e); save() }
+    func add(_ e: Entry) {
+        entries.append(e); save()
+        // Apple Santé (si activé) : le repas est aussi écrit dans Santé.
+        if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+            Task { await HealthKitManager.shared.save(e) }
+        }
+    }
     func remove(_ ids: [UUID]) { entries.removeAll { ids.contains($0.id) }; save() }
     func put(_ r: Recipe) {
         if let i = recipes.firstIndex(where: { $0.id == r.id }) { recipes[i] = r } else { recipes.insert(r, at: 0) }

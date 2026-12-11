@@ -1,9 +1,12 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 import VisionKit
 
 struct AddFoodView: View {
-    let meal: Meal, day: Date
+    let day: Date
+    /// Repas présélectionné par la section d'où vient l'ajout, modifiable ici.
+    @State private var meal: Meal
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
     @State private var mode = 0
@@ -18,8 +21,45 @@ struct AddFoodView: View {
     @State private var scanning = false
     @State private var cam = false
     @State private var searchTask: Task<Void, Never>?
+    @State private var aiFactors: [UUID: Double] = [:]
+    @State private var showingCreateFood = false
+    @State private var pendingAdd: Cand?
+    @State private var showFastingAlert = false
+
+    init(meal: Meal, day: Date) {
+        self.day = day
+        _meal = State(initialValue: meal)
+    }
+
+    /// Aliments déjà saisis, triés par fréquence puis par récence (5 maximum).
+    var recents: [Cand] {
+        struct R { var name: String; var count: Int; var last: Date; var detail: String; var m: Macros; var source: String }
+        var dict: [String: R] = [:]
+        for e in store.entries {
+            if var r = dict[e.name] {
+                r.count += 1; r.last = max(r.last, e.date); dict[e.name] = r
+            } else {
+                dict[e.name] = R(name: e.name, count: 1, last: e.date, detail: e.detail, m: e.m, source: e.source)
+            }
+        }
+        return dict.values.sorted { ($0.count, $0.last) > ($1.count, $1.last) }.prefix(5)
+            .map { Cand(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source) }
+    }
 
     func add(_ c: Cand) {
+        // Avertissement doux si on ajoute un aliment hors fenêtre de repas
+        // (seulement pour aujourd'hui : un repas passé ne concerne pas le
+        // jeûne en cours). Non bloquant : on peut toujours ajouter.
+        if Calendar.current.isDateInToday(day),
+           let status = store.fasting.status(), !status.isEating {
+            pendingAdd = c
+            showFastingAlert = true
+            return
+        }
+        confirmAdd(c)
+    }
+    func confirmAdd(_ c: Cand) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source)); dismiss()
     }
     func run(_ job: @escaping () async throws -> Void) {
@@ -32,9 +72,9 @@ struct AddFoodView: View {
         run {
             if mode == 0 {
                 async let off = (try? await FoodDB.search(q)) ?? []
-                async let us = (try? await FoodDB.usda(q)) ?? []
-                hits = Ciqual.search(q) + (await off) + (await us); cands = []; picked = nil
-                if hits.isEmpty { err = "Aucun résultat. Les bases USDA sont en anglais." }
+                let us = await FoodDB.usdaIfEnabled(q)
+                hits = Ciqual.search(q) + (await off) + us; cands = []; picked = nil
+                if hits.isEmpty { err = "Aucun résultat dans Open Food Facts et CIQUAL." }
             } else { cands = try await AI.estimate(q, nil); hits = [] }
         }
     }
@@ -55,20 +95,88 @@ struct AddFoodView: View {
         }
     }
 
+    // MARK: - Aliments personnalisés et favoris
+
+    /// Aliments perso filtrés par la recherche (tous si le champ est vide).
+    var customMatches: [CustomFood] {
+        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return store.customFoods }
+        return store.customFoods.filter { $0.name.localizedCaseInsensitiveContains(q) }
+    }
+
+    /// Sous-titre d'un résultat : n'affiche que les parties non vides (« CIQUAL · 100 g : … »).
+    func hitSubtitle(_ h: OFFResult) -> String {
+        let head = [h.source, h.brand].filter { !$0.isEmpty }.joined(separator: " · ")
+        return "\(head) · 100 g : \(h.per100.line)"
+    }
+
+    /// Étoile favori (pleine si déjà favori).
+    func starButton(name: String, source: String, fav: FavFood) -> some View {
+        Button { store.toggleFavorite(fav) } label: {
+            Image(systemName: store.isFavorite(name: name, source: source) ? "star.fill" : "star")
+                .foregroundStyle(store.isFavorite(name: name, source: source) ? .yellow : .secondary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Toucher un favori ouvre le sélecteur de quantité comme un résultat OFF
+    /// quand sa portion s'exprime en grammes, sinon l'ajoute directement.
+    func pickFavorite(_ f: FavFood) {
+        if let g = gramsIn(f.detail), g > 0 {
+            picked = OFFResult(name: f.name, brand: "", per100: f.m.scaled(100 / g), source: f.source)
+            grams = "100"
+        } else {
+            add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source))
+        }
+    }
+
+    /// Extrait les grammes d'une portion du type « 150 g » (nil sinon).
+    func gramsIn(_ s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard t.hasSuffix("g") else { return nil }
+        return Double(t.dropLast().trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    /// Détail d'une portion mise à l'échelle (« 150 g » × 1,5 → « 225 g »).
+    func scaledDetail(_ detail: String, _ f: Double) -> String {
+        guard f != 1, let g = gramsIn(detail) else { return detail }
+        return "\(Int((g * f).rounded())) g"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                Picker("Repas", selection: $meal) {
+                    ForEach(Meal.allCases) { Text($0.shortTitle).tag($0) }
+                }
+                .pickerStyle(.segmented).listRowBackground(Color.clear)
                 Picker("", selection: $mode) { Text("Recherche").tag(0); Text("Photo").tag(1); Text("Texte").tag(2) }
                     .pickerStyle(.segmented).listRowBackground(Color.clear)
                 if mode == 1 {
                     Button { cam = true } label: { Label("Prendre une photo du plat", systemImage: "camera.fill") }
                     PhotosPicker(selection: $photo, matching: .images) { Label("Choisir dans la photothèque", systemImage: "photo") }
                 } else {
-                    TextField(mode == 0 ? "Ex. haribo, yaourt grec, banane…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text).onSubmit(go)
-                    Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if mode == 0 {
-                        Button { scanning = true } label: { Label("Scanner un code-barres", systemImage: "barcode.viewfinder") }
-                            .disabled(!DataScannerViewController.isSupported)
+                    Section {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            TextField(mode == 0 ? "Rechercher un aliment…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text)
+                                .font(.system(.body, design: .rounded))
+                                .onSubmit(go)
+                            if !text.isEmpty {
+                                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            }
+                        }
+                        Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if mode == 0 {
+                            HStack {
+                                Button { scanning = true } label: { Label("Scanner", systemImage: "barcode.viewfinder") }
+                                    .disabled(!DataScannerViewController.isSupported)
+                                Spacer()
+                                Button { cam = true } label: { Label("Photo", systemImage: "camera.fill") }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
                     }
                 }
                 if busy { HStack { ProgressView(); Text("Analyse…").foregroundStyle(.secondary) } }
@@ -82,22 +190,102 @@ struct AddFoodView: View {
                         }
                     }
                 }
-                ForEach(hits) { h in
-                    Button { picked = h } label: {
-                        VStack(alignment: .leading) {
-                            Text(h.name).foregroundStyle(.primary)
-                            Text("\(h.source) · \(h.brand) · 100 g : \(h.per100.line)").font(.caption).foregroundStyle(.secondary)
+                if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.favorites.isEmpty {
+                    Section("Favoris") {
+                        ForEach(store.favorites) { f in
+                            HStack {
+                                Button { pickFavorite(f) } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(f.name).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(.primary)
+                                        Text("\(f.detail) · \(f.m.line)").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Button { store.removeFavorite(f.id) } label: {
+                                    Image(systemName: "star.fill").foregroundStyle(.yellow)
+                                }.buttonStyle(.plain)
+                            }
                         }
                     }
                 }
-                ForEach(cands) { c in
+                if mode == 0 {
+                    Section("Mes aliments") {
+                        ForEach(customMatches) { cf in
+                            HStack {
+                                Button {
+                                    picked = OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments")
+                                    grams = "100"
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(cf.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                                        Text("Mes aliments · 100 g : \(cf.per100.line)").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                starButton(name: cf.name, source: "Mes aliments",
+                                           fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments"))
+                            }
+                        }
+                        .onDelete { offsets in store.removeCustomFood(offsets.map { customMatches[$0].id }) }
+                        if customMatches.isEmpty {
+                            Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                 ? "Aucun aliment personnalisé pour l'instant."
+                                 : "Aucun aliment personnalisé ne correspond.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Button { showingCreateFood = true } label: { Label("Créer un aliment", systemImage: "plus.circle") }
+                    }
+                }
+                if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !recents.isEmpty {
+                    Section("Récents") {
+                        ForEach(recents) { c in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
+                                    Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                starButton(name: c.name, source: c.source,
+                                           fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source))
+                                Button("Ajouter") { add(c) }.buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                }
+                ForEach(hits) { h in
                     HStack {
-                        VStack(alignment: .leading) {
-                            Text(c.name).font(.body.weight(.medium))
-                            Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
+                        Button { picked = h } label: {
+                            VStack(alignment: .leading) {
+                                Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                                Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         Spacer()
-                        Button("Ajouter") { add(c) }.buttonStyle(.borderedProminent)
+                        starButton(name: h.name, source: h.source,
+                                   fav: FavFood(name: h.name, detail: "100 g", m: h.per100, source: h.source))
+                    }
+                }
+                ForEach(cands) { c in
+                    let factor = aiFactors[c.id] ?? 1
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
+                                Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Ajouter") {
+                                add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
+                                         m: c.m.scaled(factor), source: c.source))
+                            }.buttonStyle(.borderedProminent)
+                        }
+                        HStack(spacing: 6) {
+                            Text("Portion").font(.caption).foregroundStyle(.secondary)
+                            Picker("", selection: Binding(get: { aiFactors[c.id] ?? 1 }, set: { aiFactors[c.id] = $0 })) {
+                                Text("×0,5").tag(0.5); Text("×1").tag(1.0); Text("×1,5").tag(1.5); Text("×2").tag(2.0)
+                            }
+                            .pickerStyle(.segmented)
+                        }
                     }
                 }
             }
@@ -118,6 +306,57 @@ struct AddFoodView: View {
             }
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
             .fullScreenCover(isPresented: $scanning) { ScannerSheet { code in scanning = false; lookup(code) } }
+            .sheet(isPresented: $showingCreateFood) { CustomFoodForm() }
+            .alert("Tu es en période de jeûne", isPresented: $showFastingAlert) {
+                Button("Ajouter quand même") { if let c = pendingAdd { confirmAdd(c) } }
+                Button("Annuler", role: .cancel) { pendingAdd = nil }
+            } message: {
+                if let resume = store.fasting.status()?.resumeTime {
+                    Text("Reprise de la fenêtre de repas à \(frDate(resume, "HH:mm")). Ajouter quand même ?")
+                } else {
+                    Text("Ajouter quand même ?")
+                }
+            }
+        }
+    }
+}
+
+/// Feuille de création d'un aliment personnalisé (valeurs pour 100 g).
+struct CustomFoodForm: View {
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+    @State private var name = ""
+    @State private var kcal = ""
+    @State private var p = ""
+    @State private var l = ""
+    @State private var g = ""
+    var valid: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (Double(kcal.replacingOccurrences(of: ",", with: ".")) ?? 0) > 0
+    }
+    func num(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Aliment") { TextField("Nom (ex. sauce maison)", text: $name) }
+                Section("Valeurs pour 100 g") {
+                    TextField("Calories (kcal)", text: $kcal).keyboardType(.decimalPad)
+                    TextField("Protéines (g)", text: $p).keyboardType(.decimalPad)
+                    TextField("Lipides (g)", text: $l).keyboardType(.decimalPad)
+                    TextField("Glucides (g)", text: $g).keyboardType(.decimalPad)
+                }
+            }
+            .navigationTitle("Nouvel aliment").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") {
+                        store.addCustomFood(CustomFood(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                       per100: Macros(kcal: num(kcal), p: num(p), l: num(l), g: num(g))))
+                        dismiss()
+                    }.disabled(!valid)
+                }
+            }
         }
     }
 }

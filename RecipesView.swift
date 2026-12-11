@@ -17,10 +17,10 @@ struct RecipeCard: View {
     let r: Recipe
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RecipeImage(data: r.image).frame(maxWidth: .infinity).frame(height: 120).clipped()
+            RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption).foregroundStyle(.secondary)
+                Text(r.title).font(.system(.subheadline, design: .rounded).weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color(.secondarySystemGroupedBackground))
@@ -55,7 +55,7 @@ struct RecipesView: View {
                 }.padding()
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Recettes").searchable(text: $q)
+            .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
             .sheet(isPresented: $importing) { ImportView() }
@@ -75,7 +75,7 @@ struct RecipeDetail: View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
     }
     func chip(_ v: String, _ l: String, _ c: Color) -> some View {
-        VStack(spacing: 2) { Text(v).font(.headline); Text(l).font(.caption2).foregroundStyle(.secondary) }
+        VStack(spacing: 2) { Text(v).font(.system(.headline, design: .rounded).monospacedDigit()); Text(l).font(.caption2).foregroundStyle(.secondary) }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -87,9 +87,9 @@ struct RecipeDetail: View {
     func content(_ r: Recipe) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                RecipeImage(data: r.image).frame(maxWidth: .infinity).frame(height: 240).clipped()
+                RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 240).clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                Text(r.title).font(.largeTitle.bold())
+                Text(r.title).font(.system(.largeTitle, design: .rounded).bold())
                 HStack(spacing: 10) {
                     chip("\(Int(r.m.kcal))", "kcal", .green); chip("\(Int(r.m.p)) g", "protéines", .pink)
                     chip("\(Int(r.m.l)) g", "lipides", .orange); chip("\(Int(r.m.g)) g", "glucides", .blue)
@@ -145,6 +145,11 @@ struct ImportView: View {
     @State private var photo: PhotosPickerItem?
     @State private var cam = false
 
+    /// Pré-remplissage depuis l'extension de partage (URL ou texte partagé).
+    init(prefill: String = "") {
+        _text = State(initialValue: prefill)
+    }
+
     func bookImage(_ img: UIImage) {
         run {
             let dto = try await AI.json(RecipeDTO.self, prompt: "Lis la recette sur cette photo de livre. " + Importer.fmt, image: img)
@@ -160,8 +165,11 @@ struct ImportView: View {
             if let m = try? await AI.json(Est.self, prompt: q) { d.kcal = m.kcal; d.p = m.p; d.l = m.l; d.g = m.g }
         }
         guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? "Recette introuvable. Collez la description du lien.") }
-        store.put(Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
-                         m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: img, url: url))
+        var recipe = Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
+                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url)
+        // L'image est stockée en fichier, pas dans le journal JSON.
+        if let img { recipe.imageFile = Store.saveRecipeImage(img, for: recipe.id) }
+        store.put(recipe)
         dismiss()
     }
     func run(_ job: @escaping () async throws -> Void) {

@@ -1,0 +1,176 @@
+# Assiette
+
+Application iOS de suivi alimentaire (SwiftUI, iOS 17+), dans l'esprit de Yazio
+pour le journal et de Mela pour les recettes.
+
+## Ce que fait l'app
+
+- **Journal quotidien** : calories et macros (protéines, lipides, glucides)
+  dans 4 repas — petit déjeuner, déjeuner, dîner et collation — avec anneau
+  de progression et objectifs personnalisables. Si aujourd'hui est vide,
+  une carte propose de reprendre les repas d'hier.
+- **Jeûne intermittent** : 16:8, 18:6, 20:4, OMAD ou durée personnalisée,
+  avec la fenêtre de repas, un compte à rebours et un rappel doux si vous
+  ajoutez un aliment hors fenêtre.
+- **Eau** : objectif calculé d'après votre poids (35 ml par kg), suivi en
+  verres de 250 ml.
+- **Poids** : courbe des 30 derniers jours, variation depuis la première
+  mesure, pesée saisissable à la main.
+- **Profil personnalisé** : prénom, date de naissance, sexe, taille, poids,
+  activité et objectif, demandés au premier lancement. Vos calories et vos
+  macros sont calculées automatiquement (formule de Mifflin-St Jeor), et l'app
+  vous salue par votre prénom. Tout est modifiable dans Réglages.
+- **Ajouter un aliment** : recherche dynamique, scan de code-barres, photo du plat
+  ou description en texte, avec estimation par IA. Les estimations IA se règlent
+  par portion (×0,5 / ×1 / ×1,5 / ×2) avant l'ajout.
+- **Aliments personnalisés et favoris** : créez vos propres aliments (valeurs pour
+  100 g), retrouvez-les dans la recherche, et mettez une étoile sur n'importe quel
+  résultat, récent ou aliment perso pour le retrouver en favori.
+- **Recettes personnelles** : import depuis un lien (blog, Instagram, TikTok),
+  depuis une photo de page de livre, ou création à partir du contenu du frigo.
+- **Apple Santé** : vos calories et macros sont écrites dans l'app Santé
+  (optionnel, nouveaux repas seulement).
+- **Partager vers Assiette** : depuis Safari ou Instagram, « Partager →
+  Assiette » envoie le lien vers l'app, qui ouvre l'import de recette.
+- **Historique** : résumé de la semaine (moyenne kcal/jour, jours suivis, série),
+  calories des 7 derniers jours et répartition des macros.
+
+## Bases alimentaires
+
+La recherche combine trois sources, sans compte :
+
+| Source | Contenu | Accès |
+| --- | --- | --- |
+| CIQUAL 2025 (ANSES) | 3 341 aliments génériques français | Embarquée dans l'app, hors ligne |
+| Open Food Facts | Produits du commerce (code-barres, marques) | En ligne, nouvelle API de recherche |
+| USDA FoodData Central | Base américaine, en anglais | En ligne, seulement avec votre propre clé API |
+
+La base CIQUAL embarquée (`ciqual-compact-1.csv` et `ciqual-compact-2.csv`) vient de la table officielle
+ANSES, DOI [10.57745/RDMHWY](https://doi.org/10.57745/RDMHWY) (19/11/2025),
+Licence Ouverte Etalab 2.0. Vous pouvez importer une table CIQUAL plus récente
+au format CSV depuis Réglages : elle remplacera la base embarquée.
+
+Open Food Facts est sous licence ODbL. USDA est dans le domaine public américain.
+
+## Intelligence artificielle (optionnelle)
+
+La photo d'un plat, l'estimation d'un repas en texte et l'import de recettes
+utilisent Gemini (Google). Sans clé, la recherche, le code-barres et les
+recettes manuelles fonctionnent quand même.
+
+1. Créez une clé gratuite sur [Google AI Studio](https://aistudio.google.com).
+2. Collez-la dans Réglages (ou lors du premier lancement).
+3. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.
+
+Le palier gratuit de Gemini est limité en débit, et Google peut utiliser les
+textes et photos envoyés.
+
+## Profil et objectifs calculés
+
+Au premier lancement, l'app demande votre prénom, votre date de naissance,
+votre sexe, votre taille, votre poids, votre niveau d'activité et votre
+objectif. Tout est modifiable ensuite dans Réglages → « Mon profil », et le
+bouton « Recalculer mes objectifs » applique le nouveau calcul.
+
+**Formule de Mifflin-St Jeor** (métabolisme de base, ce que vous brûlez au repos) :
+
+```
+BMR = (10 × poids en kg) + (6,25 × taille en cm) − (5 × âge) + 5 (homme) ou − 161 (femme)
+```
+
+La dépense totale multiplie ce métabolisme par le facteur d'activité :
+Sédentaire × 1,2 (« je bouge très peu »), Modéré × 1,4 (« je bouge un peu »),
+Très actif × 1,55 (« je suis vraiment actif »).
+
+L'objectif ajuste ensuite la dépense : perdre du poids × 0,80, maintenir × 1,0,
+prendre du poids × 1,10.
+
+**Répartition des macros** : protéines 1,8 g par kg de poids ; lipides 25 % des
+kcal (divisés par 9) ; glucides = les kcal restantes (divisées par 4). Les kcal
+sont arrondies à la dizaine, les macros à l'unité.
+
+Exemple : homme de 30 ans, 180 cm, 80 kg, activité modérée, maintien.
+BMR = 800 + 1125 − 150 + 5 = 1780 ; dépense = 1780 × 1,4 = 2492 → **2490 kcal** ;
+protéines 144 g ; lipides 69 g ; glucides 323 g. Les objectifs calculés restent
+modifiables à la main (page d'objectifs du premier lancement, ou Réglages).
+
+## Repas, jeûne, eau et poids
+
+- **4 repas** : petit déjeuner, déjeuner, dîner et collation, chacun avec son
+  total de calories et son bouton « Ajouter » qui présélectionne le repas
+  (modifiable dans l’écran d’ajout). Une section vide affiche
+  « Ajouter un aliment ».
+- **Jeûne intermittent** : dans Réglages, choisissez 16:8, 18:6, 20:4,
+  OMAD (23:1) ou une durée personnalisée (jeûne de 12 à 23 h), et l'heure
+  de début de votre fenêtre de repas (12:00 par défaut pour 16:8). Une
+  carte en haut de l'écran du jour indique l'état (« Fenêtre de repas
+  ouverte, ferme dans 2 h 15 » / « Jeûne en cours, reprise à 12:00 ») avec
+  un compte à rebours. Si vous ajoutez un aliment hors fenêtre, l'app
+  vous le signale par une alerte et vous laisse choisir : rien n'est
+  jamais refusé. Le jeûne ne change pas vos objectifs de calories.
+- **Eau** : objectif de 35 ml par kg de poids du profil (2000 ml sans
+  profil). Touchez un verre vide pour ajouter 250 ml, un verre plein
+  pour en retirer 250 ml.
+- **Poids** : dans l'Historique, courbe des 30 derniers jours, poids
+  actuel et variation depuis la première mesure. Le bouton « + » saisit
+  une pesée (au dixième de kg, avec date) ; la case « Utiliser comme
+  poids actuel » met à jour le poids de votre profil, sans recalculer
+  vos objectifs (le bouton « Recalculer » des Réglages s'en charge).
+
+## Aliments personnalisés et favoris
+
+- **Créer un aliment** : dans l'écran d'ajout, section « Mes aliments » →
+  « Créer un aliment ». Nom et valeurs pour 100 g (kcal, protéines, lipides,
+  glucides). L'aliment apparaît ensuite dans la recherche, avec sélecteur de
+  quantité ; balayez sa ligne pour le supprimer.
+- **Favoris** : étoile sur un résultat de recherche (Open Food Facts, CIQUAL,
+  USDA), sur un récent ou sur un aliment perso. Les favoris apparaissent en haut
+  de l'écran d'ajout ; toucher un favori ouvre le sélecteur de quantité.
+- **Portions IA** : chaque estimation par IA (texte ou photo) propose ×0,5 / ×1 /
+  ×1,5 / ×2 ; les valeurs affichées et ajoutées suivent la portion choisie.
+- **Reprendre hier** : si le journal d'aujourd'hui est vide, une carte propose
+  de recopier les repas d'hier (après confirmation).
+- **Résumé hebdomadaire** : en haut de l'Historique, moyenne des calories sur les
+  jours suivis des 7 derniers jours, nombre de jours suivis et série de jours
+  consécutifs.
+
+## Apple Santé et partage
+
+- **Apple Santé** : activez « Synchroniser avec Apple Santé » dans Réglages.
+  Chaque nouveau repas écrit ses calories et ses macros (protéines, lipides,
+  glucides) dans l'app Santé. L'historique déjà saisi n'est pas renvoyé. Les
+  données restent sur votre iPhone.
+- **Partager vers Assiette** : dans Safari, Instagram ou un blog, touchez
+  Partager puis « Assiette ». Le lien est déposé dans l'app, qui ouvre
+  l'import de recette au prochain lancement (ou retour au premier plan). Si le
+  groupe d'apps n'est pas configuré (installation par sideload), le lien est
+  copié dans le presse-papiers : collez-le dans l'onglet Recettes.
+
+## Générer le projet
+
+```sh
+brew install xcodegen
+xcodegen generate
+open Assiette.xcodeproj
+```
+
+Le projet se génère avec XcodeGen (`project.yml`) : pas de fichier `.xcodeproj`
+versionné. Cible iOS 17, Swift 5, aucune dépendance externe. Le fichier
+`Config/Info.plist` est versionné : sans lui, `xcodegen generate` puis le
+build échouent.
+
+## Récupérer l'IPA
+
+À chaque push sur `main`, la CI GitHub Actions construit un IPA non signé :
+onglet **Actions** → run **Build IPA** → artefact **Assiette-ipa**. À installer
+avec AltStore, SideStore ou Apple Configurator. La CI ne se déclenche pas sur
+les pull requests : pour l'activer, ajouter `on: pull_request` dans
+`.github/workflows/build.yml` via l'éditeur web GitHub (l'app GitHub ne demande
+pas la permission Actions, elle ne peut donc pas modifier ce fichier).
+
+## Données
+
+Le journal et les recettes sont stockés localement sur l'iPhone
+(`assiette.json` dans Documents, images des recettes dans
+`Documents/recipe-images/`). Aucun compte, aucune donnée envoyée ailleurs que
+vers Open Food Facts, USDA et Gemini selon les fonctions utilisées.
