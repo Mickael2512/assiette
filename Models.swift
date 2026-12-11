@@ -36,6 +36,106 @@ struct Macros: Codable, Hashable {
     var line: String { "\(Int(kcal.rounded())) kcal · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
 }
 
+/// Sexe de l'utilisateur (formule de Mifflin-St Jeor).
+enum Sexe: String, Codable, CaseIterable, Identifiable {
+    case homme, femme
+    var id: String { rawValue }
+    var title: String { self == .homme ? "Homme" : "Femme" }
+    /// Ajustement du métabolisme de base : + 5 pour un homme, − 161 pour une femme.
+    var bmrOffset: Double { self == .homme ? 5 : -161 }
+}
+
+/// Niveau d'activité physique, avec le facteur multiplicateur du métabolisme de base.
+enum ActivityLevel: String, Codable, CaseIterable, Identifiable {
+    case sedentary, moderate, active
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .sedentary: return "Sédentaire"
+        case .moderate: return "Modéré"
+        case .active: return "Très actif"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .sedentary: return "Je bouge très peu"
+        case .moderate: return "Je bouge un peu"
+        case .active: return "Je suis vraiment actif"
+        }
+    }
+    var factor: Double {
+        switch self {
+        case .sedentary: return 1.2
+        case .moderate: return 1.4
+        case .active: return 1.55
+        }
+    }
+}
+
+/// Objectif de poids, avec l'ajustement appliqué à la dépense totale.
+enum Goal: String, Codable, CaseIterable, Identifiable {
+    case lose, maintain, gain
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .lose: return "Perdre du poids"
+        case .maintain: return "Maintenir mon poids"
+        case .gain: return "Prendre du poids"
+        }
+    }
+    var shortTitle: String {
+        switch self {
+        case .lose: return "Perdre"
+        case .maintain: return "Maintenir"
+        case .gain: return "Prendre"
+        }
+    }
+    var factor: Double {
+        switch self {
+        case .lose: return 0.80
+        case .maintain: return 1.0
+        case .gain: return 1.10
+        }
+    }
+}
+
+/// Profil de l'utilisateur, saisi au premier lancement, modifiable dans Réglages.
+struct UserProfile: Codable {
+    var firstName: String
+    var birthDate: Date
+    var sex: Sexe
+    var heightCm: Double
+    var weightKg: Double
+    var activity: ActivityLevel
+    var goal: Goal
+}
+
+/// Calculs nutritionnels personnalisés — formule de Mifflin-St Jeor.
+/// BMR = (10 × poids kg) + (6,25 × taille cm) − (5 × âge) + 5 (homme) ou − 161 (femme).
+/// TDEE = BMR × facteur d'activité (1,2 / 1,4 / 1,55).
+/// Objectif : perte × 0,80, maintien × 1,0, prise × 1,10.
+/// Macros : protéines 1,8 g/kg ; lipides 25 % des kcal (÷ 9) ; glucides = kcal restantes ÷ 4.
+/// Les kcal sont arrondies à la dizaine, les macros à l'unité.
+enum NutritionCalc {
+    static func age(birthDate: Date, at date: Date = Date()) -> Int {
+        Calendar.current.dateComponents([.year], from: birthDate, to: date).year ?? 0
+    }
+
+    static func bmr(_ p: UserProfile) -> Double {
+        10 * p.weightKg + 6.25 * p.heightCm - 5 * Double(age(birthDate: p.birthDate)) + p.sex.bmrOffset
+    }
+
+    static func tdee(_ p: UserProfile) -> Double { bmr(p) * p.activity.factor }
+
+    static func recommendedGoal(_ p: UserProfile) -> Macros {
+        let kcal = (tdee(p) * p.goal.factor / 10).rounded() * 10
+        let protein = (1.8 * p.weightKg).rounded()
+        let fat = (kcal * 0.25 / 9).rounded()
+        let carbs = max(0, (kcal - protein * 4 - fat * 9) / 4).rounded()
+        return Macros(kcal: kcal, p: protein, l: fat, g: carbs)
+    }
+}
+
 struct Entry: Codable, Identifiable {
     var id = UUID()
     var date: Date
@@ -102,22 +202,24 @@ struct FavFood: Codable, Identifiable, Hashable {
     var goal = Macros(kcal: 2200, p: 140, l: 70, g: 250)
     var customFoods: [CustomFood] = []
     var favorites: [FavFood] = []
+    var profile: UserProfile?
 
     /// Les nouveaux champs sont lus avec `decodeIfPresent` : un `assiette.json`
-    /// écrit par une ancienne version (sans `customFoods` ni `favorites`) se
-    /// charge quand même, avec des listes vides. Aucune donnée existante perdue.
+    /// écrit par une ancienne version (sans `customFoods`, `favorites` ni `profile`) se
+    /// charge quand même, avec des listes vides et sans profil. Aucune donnée existante perdue.
     private struct Snap: Codable {
         var entries: [Entry]
         var recipes: [Recipe]
         var goal: Macros
         var customFoods: [CustomFood]
         var favorites: [FavFood]
+        var profile: UserProfile?
 
-        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites }
+        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile }
 
-        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = []) {
+        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil) {
             self.entries = entries; self.recipes = recipes; self.goal = goal
-            self.customFoods = customFoods; self.favorites = favorites
+            self.customFoods = customFoods; self.favorites = favorites; self.profile = profile
         }
 
         init(from decoder: Decoder) throws {
@@ -127,6 +229,7 @@ struct FavFood: Codable, Identifiable, Hashable {
             goal = try c.decode(Macros.self, forKey: .goal)
             customFoods = try c.decodeIfPresent([CustomFood].self, forKey: .customFoods) ?? []
             favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
+            profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
         }
     }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
@@ -137,7 +240,7 @@ struct FavFood: Codable, Identifiable, Hashable {
         Ciqual.load()
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
-            customFoods = s.customFoods; favorites = s.favorites
+            customFoods = s.customFoods; favorites = s.favorites; profile = s.profile
         }
         migrateRecipeImages()
     }
@@ -166,9 +269,22 @@ struct FavFood: Codable, Identifiable, Hashable {
         if changed { save() }
     }
     func save() {
-        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites)) {
+        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile)) {
             try? d.write(to: Self.url, options: .atomic)
         }
+    }
+
+    // MARK: - Profil utilisateur
+
+    func updateProfile(_ p: UserProfile) { profile = p; save() }
+
+    /// Recalcule les objectifs (calories et macros) d'après le profil et les applique.
+    @discardableResult
+    func applyRecommendedGoal() -> Macros? {
+        guard let p = profile else { return nil }
+        let m = NutritionCalc.recommendedGoal(p)
+        goal = m; save()
+        return m
     }
 
     // MARK: - Aliments personnalisés
