@@ -75,13 +75,38 @@ struct TodayView: View {
     }
 
     func mealHeader(_ m: Meal) -> some View {
-        HStack {
-            Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
-            Spacer()
-            Text("\(Int(store.total(day, m).kcal)) kcal").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
+        let eaten = store.total(day, m).kcal
+        let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
+                Spacer()
+                Text("\(Int(eaten)) / \(suggested) kcal").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            .font(.headline)
+            ProgressView(value: min(eaten, Double(suggested)), total: Double(max(suggested, 1)))
+                .tint(eaten > Double(suggested) ? .orange : m.color)
         }
-        .font(.headline)
         .textCase(nil)
+    }
+
+    /// Carte de la répartition suggérée des calories par repas
+    /// (25 % / 35 % / 30 % / 10 % de l'objectif du jour).
+    @ViewBuilder var suggestedSplitCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Répartition suggérée", systemImage: "chart.pie.fill").font(.headline)
+            ForEach(Meal.allCases) { m in
+                HStack {
+                    Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
+                    Spacer()
+                    Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal)) kcal · \(Int(m.suggestedShare * 100)) %")
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(18)
+        .card(24)
     }
 
     func entryRow(_ e: Entry) -> some View {
@@ -302,6 +327,7 @@ struct TodayView: View {
                     Section { fastingCard }
                 }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                Section { suggestedSplitCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 if canCopyYesterday {
                     Section {

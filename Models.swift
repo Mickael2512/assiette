@@ -39,6 +39,21 @@ enum Meal: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Part suggérée des calories du jour pour ce repas
+    /// (25 % petit déjeuner, 35 % déjeuner, 30 % dîner, 10 % collation).
+    var suggestedShare: Double {
+        switch self {
+        case .breakfast: return 0.25
+        case .lunch: return 0.35
+        case .dinner: return 0.30
+        case .snack: return 0.10
+        }
+    }
+    /// Calories suggérées pour ce repas, d'après l'objectif du jour.
+    func suggestedKcal(dailyGoal: Double) -> Int {
+        Int((dailyGoal * suggestedShare).rounded())
+    }
+
     /// Migration d'un ancien libellé libre vers le créneau structuré :
     /// mots-clés d'abord, sinon créneau selon l'heure de l'entrée
     /// (avant 10 h : petit déjeuner, avant 15 h : déjeuner,
