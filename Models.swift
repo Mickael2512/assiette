@@ -79,12 +79,56 @@ struct Cand: Identifiable {
     var source: String
 }
 
+/// Aliment créé par l'utilisateur (valeurs pour 100 g).
+struct CustomFood: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var per100: Macros
+}
+
+/// Aliment mis en favori. `m` correspond à la quantité décrite par `detail`
+/// (« 100 g » pour un aliment de base, ou la portion d'une entrée récente).
+struct FavFood: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var detail: String
+    var m: Macros
+    var source: String
+}
+
 @Observable final class Store {
     var entries: [Entry] = []
     var recipes: [Recipe] = []
     var goal = Macros(kcal: 2200, p: 140, l: 70, g: 250)
+    var customFoods: [CustomFood] = []
+    var favorites: [FavFood] = []
 
-    private struct Snap: Codable { var entries: [Entry]; var recipes: [Recipe]; var goal: Macros }
+    /// Les nouveaux champs sont lus avec `decodeIfPresent` : un `assiette.json`
+    /// écrit par une ancienne version (sans `customFoods` ni `favorites`) se
+    /// charge quand même, avec des listes vides. Aucune donnée existante perdue.
+    private struct Snap: Codable {
+        var entries: [Entry]
+        var recipes: [Recipe]
+        var goal: Macros
+        var customFoods: [CustomFood]
+        var favorites: [FavFood]
+
+        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites }
+
+        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = []) {
+            self.entries = entries; self.recipes = recipes; self.goal = goal
+            self.customFoods = customFoods; self.favorites = favorites
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            entries = try c.decode([Entry].self, forKey: .entries)
+            recipes = try c.decode([Recipe].self, forKey: .recipes)
+            goal = try c.decode(Macros.self, forKey: .goal)
+            customFoods = try c.decodeIfPresent([CustomFood].self, forKey: .customFoods) ?? []
+            favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
+        }
+    }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
     static let recipeImagesDir = URL.documentsDirectory.appending(path: "recipe-images")
 
@@ -93,6 +137,7 @@ struct Cand: Identifiable {
         Ciqual.load()
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
+            customFoods = s.customFoods; favorites = s.favorites
         }
         migrateRecipeImages()
     }
@@ -121,10 +166,34 @@ struct Cand: Identifiable {
         if changed { save() }
     }
     func save() {
-        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal)) {
+        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites)) {
             try? d.write(to: Self.url, options: .atomic)
         }
     }
+
+    // MARK: - Aliments personnalisés
+
+    func addCustomFood(_ f: CustomFood) {
+        customFoods.append(f)
+        customFoods.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        save()
+    }
+    func removeCustomFood(_ id: UUID) { customFoods.removeAll { $0.id == id }; save() }
+
+    // MARK: - Favoris
+
+    func isFavorite(name: String, source: String) -> Bool {
+        favorites.contains { $0.name == name && $0.source == source }
+    }
+    func toggleFavorite(_ f: FavFood) {
+        if let i = favorites.firstIndex(where: { $0.name == f.name && $0.source == f.source }) {
+            favorites.remove(at: i)
+        } else {
+            favorites.append(f)
+        }
+        save()
+    }
+    func removeFavorite(_ id: UUID) { favorites.removeAll { $0.id == id }; save() }
     func list(_ day: Date, _ meal: Meal) -> [Entry] {
         entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) && $0.meal == meal }
     }
