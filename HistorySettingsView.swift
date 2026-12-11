@@ -7,6 +7,7 @@ struct MacroSlice: Identifiable { let id: String; let v: Double }
 
 struct HistoryView: View {
     @Environment(Store.self) var store
+    @State private var showWeightForm = false
     var days: [Date] { Array(Set(store.entries.map { Calendar.current.startOfDay(for: $0.date) })).sorted(by: >) }
     var week: [DayKcal] {
         (0..<7).reversed().map { i in
@@ -51,6 +52,21 @@ struct HistoryView: View {
             Text(label).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Poids
+
+    /// Pesées des 30 derniers jours (pour la courbe).
+    var recentWeights: [WeightEntry] {
+        let from = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
+        return store.weightEntries.filter { $0.date >= from }.sorted { $0.date < $1.date }
+    }
+    var latestWeight: WeightEntry? { store.latestWeight }
+    var firstWeight: WeightEntry? { store.weightEntries.min(by: { $0.date < $1.date }) }
+    /// Variation depuis la première mesure (nil s'il n'y a qu'une pesée).
+    var weightChange: Double? {
+        guard let l = latestWeight, let f = firstWeight, l.id != f.id else { return nil }
+        return l.kg - f.kg
     }
 
     @ViewBuilder var weekSummary: some View {
@@ -100,6 +116,36 @@ struct HistoryView: View {
                         .frame(height: 170)
                     }
                 }
+                Section("Poids") {
+                    if store.weightEntries.isEmpty {
+                        Text("Aucune pesée pour l'instant.").font(.footnote).foregroundStyle(.secondary)
+                        Button { showWeightForm = true } label: { Label("Ajouter une pesée", systemImage: "plus.circle.fill") }
+                    } else {
+                        if let latest = latestWeight {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(latest.kg, specifier: "%.1f") kg")
+                                        .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                                    if let change = weightChange, let first = firstWeight {
+                                        Text("\(change >= 0 ? "+" : "")\(String(format: "%.1f", change)) kg depuis le \(frDate(first.date, "d MMM"))")
+                                            .font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Button { showWeightForm = true } label: { Label("Pesée", systemImage: "plus.circle.fill") }
+                            }
+                        }
+                        Chart(recentWeights) { w in
+                            LineMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(.blue)
+                            PointMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
+                                .foregroundStyle(.blue)
+                        }
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .frame(height: 140)
+                    }
+                }
                 ForEach(days, id: \.self) { d in
                     Section {
                         ForEach(Meal.allCases) { m in
@@ -121,6 +167,7 @@ struct HistoryView: View {
                     }
                 }
             }.navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
+            .sheet(isPresented: $showWeightForm) { WeightEntryForm() }
         }
     }
 }
@@ -346,6 +393,49 @@ struct SettingsView: View {
             }
             .confirmationDialog("Effacer tout le journal ?", isPresented: $wipe, titleVisibility: .visible) {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
+            }
+        }
+    }
+}
+
+/// Feuille de saisie d'une pesée.
+struct WeightEntryForm: View {
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+    @State private var kg = 80.0
+    @State private var date = Date()
+    @State private var useAsCurrent = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper(value: $kg, in: 30...250, step: 0.1) {
+                        Text("\(kg, specifier: "%.1f") kg").font(.system(.body, design: .rounded).monospacedDigit())
+                    }
+                    DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
+                }
+                Section {
+                    Toggle("Utiliser comme poids actuel", isOn: $useAsCurrent)
+                    Text("Met à jour le poids de votre profil, sans recalculer vos objectifs : utilisez « Recalculer mes objectifs » dans Réglages pour appliquer le nouveau calcul.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Nouvelle pesée").navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                if let w = store.latestWeight?.kg ?? store.profile?.weightKg { kg = w }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") {
+                        store.addWeightEntry(WeightEntry(date: date, kg: kg))
+                        if useAsCurrent, var p = store.profile {
+                            p.weightKg = kg
+                            store.updateProfile(p)
+                        }
+                        dismiss()
+                    }
+                }
             }
         }
     }

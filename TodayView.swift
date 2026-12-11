@@ -151,6 +151,40 @@ struct TodayView: View {
         }
     }
 
+    // MARK: - Eau
+
+    /// Carte eau : verres de 250 ml (tap sur un verre vide = +250 ml,
+    /// tap sur un verre plein = −250 ml).
+    @ViewBuilder var waterCard: some View {
+        let goal = store.waterGoalMl
+        let total = store.waterMl(day)
+        let glassCount = max(1, Int(ceil(Double(goal) / 250)))
+        let filled = total / 250
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Eau", systemImage: "drop.fill").font(.headline)
+                Spacer()
+                Text("\(total) / \(goal) ml").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                ForEach(0..<glassCount, id: \.self) { i in
+                    Button {
+                        if i < filled { store.addWaterMl(-250, day: day) }
+                        else { store.addWaterMl(250, day: day) }
+                    } label: {
+                        Image(systemName: i < filled ? "drop.fill" : "drop")
+                            .font(.title3)
+                            .foregroundStyle(i < filled ? .blue : .secondary.opacity(0.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            ProgressView(value: Double(min(total, goal)), total: Double(max(goal, 1))).tint(.blue)
+        }
+        .padding(18)
+        .card(24)
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -165,6 +199,7 @@ struct TodayView: View {
                     Section { fastingCard }
                 }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 if canCopyYesterday {
                     Section {
                         Button { showCopyYesterday = true } label: {

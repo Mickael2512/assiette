@@ -346,6 +346,13 @@ struct FavFood: Codable, Identifiable, Hashable {
     var source: String
 }
 
+/// Une pesée : date + poids en kg.
+struct WeightEntry: Codable, Identifiable {
+    var id = UUID()
+    var date: Date
+    var kg: Double
+}
+
 @Observable final class Store {
     var entries: [Entry] = []
     var recipes: [Recipe] = []
@@ -354,6 +361,10 @@ struct FavFood: Codable, Identifiable, Hashable {
     var favorites: [FavFood] = []
     var profile: UserProfile?
     var fasting = FastingSettings()
+    /// Eau bue par jour (ml), clé = jour « yyyy-MM-dd ».
+    var waterByDay: [String: Int] = [:]
+    /// Pesées enregistrées.
+    var weightEntries: [WeightEntry] = []
 
     /// Les nouveaux champs sont lus avec `decodeIfPresent` : un `assiette.json`
     /// écrit par une ancienne version (sans `customFoods`, `favorites`, `profile`
@@ -367,12 +378,15 @@ struct FavFood: Codable, Identifiable, Hashable {
         var favorites: [FavFood]
         var profile: UserProfile?
         var fasting: FastingSettings
+        var waterByDay: [String: Int]
+        var weightEntries: [WeightEntry]
 
-        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile, fasting }
+        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile, fasting, waterByDay, weightEntries }
 
-        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings()) {
+        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings(), waterByDay: [String: Int] = [:], weightEntries: [WeightEntry] = []) {
             self.entries = entries; self.recipes = recipes; self.goal = goal
             self.customFoods = customFoods; self.favorites = favorites; self.profile = profile; self.fasting = fasting
+            self.waterByDay = waterByDay; self.weightEntries = weightEntries
         }
 
         init(from decoder: Decoder) throws {
@@ -384,6 +398,8 @@ struct FavFood: Codable, Identifiable, Hashable {
             favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
             profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
             fasting = try c.decodeIfPresent(FastingSettings.self, forKey: .fasting) ?? FastingSettings()
+            waterByDay = try c.decodeIfPresent([String: Int].self, forKey: .waterByDay) ?? [:]
+            weightEntries = try c.decodeIfPresent([WeightEntry].self, forKey: .weightEntries) ?? []
         }
     }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
@@ -395,6 +411,7 @@ struct FavFood: Codable, Identifiable, Hashable {
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
             customFoods = s.customFoods; favorites = s.favorites; profile = s.profile; fasting = s.fasting
+            waterByDay = s.waterByDay; weightEntries = s.weightEntries
         }
         migrateRecipeImages()
     }
@@ -423,7 +440,7 @@ struct FavFood: Codable, Identifiable, Hashable {
         if changed { save() }
     }
     func save() {
-        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile, fasting: fasting)) {
+        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile, fasting: fasting, waterByDay: waterByDay, weightEntries: weightEntries)) {
             try? d.write(to: Self.url, options: .atomic)
         }
     }
@@ -434,6 +451,35 @@ struct FavFood: Codable, Identifiable, Hashable {
 
     /// État du jeûne à un instant donné (nil si le jeûne est désactivé).
     func fastingStatus(at date: Date = Date()) -> FastingStatus? { fasting.status(at: date) }
+
+    // MARK: - Eau
+
+    /// Clé de jour « yyyy-MM-dd » pour l'eau.
+    static func dayKey(_ date: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+    /// Objectif d'eau : 35 ml par kg de poids (profil), sinon 2000 ml.
+    var waterGoalMl: Int {
+        if let w = profile?.weightKg { return Int((35 * w).rounded()) }
+        return 2000
+    }
+    func waterMl(_ day: Date) -> Int { waterByDay[Self.dayKey(day)] ?? 0 }
+    func setWaterMl(_ ml: Int, day: Date) { waterByDay[Self.dayKey(day)] = max(0, ml); save() }
+    func addWaterMl(_ ml: Int, day: Date) { setWaterMl(waterMl(day) + ml, day: day) }
+
+    // MARK: - Poids
+
+    /// Dernière pesée enregistrée.
+    var latestWeight: WeightEntry? { weightEntries.max(by: { $0.date < $1.date }) }
+    /// Ajoute une pesée (une seule par jour : celle du même jour est remplacée).
+    func addWeightEntry(_ e: WeightEntry) {
+        weightEntries.removeAll { Calendar.current.isDate($0.date, inSameDayAs: e.date) }
+        weightEntries.append(e)
+        weightEntries.sort { $0.date < $1.date }
+        save()
+    }
+    func removeWeightEntry(_ id: UUID) { weightEntries.removeAll { $0.id == id }; save() }
 
     // MARK: - Profil utilisateur
 
