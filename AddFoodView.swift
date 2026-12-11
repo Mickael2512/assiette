@@ -23,6 +23,8 @@ struct AddFoodView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var aiFactors: [UUID: Double] = [:]
     @State private var showingCreateFood = false
+    @State private var pendingAdd: Cand?
+    @State private var showFastingAlert = false
 
     init(meal: Meal, day: Date) {
         self.day = day
@@ -45,6 +47,18 @@ struct AddFoodView: View {
     }
 
     func add(_ c: Cand) {
+        // Avertissement doux si on ajoute un aliment hors fenêtre de repas
+        // (seulement pour aujourd'hui : un repas passé ne concerne pas le
+        // jeûne en cours). Non bloquant : on peut toujours ajouter.
+        if Calendar.current.isDateInToday(day),
+           let status = store.fasting.status(), !status.isEating {
+            pendingAdd = c
+            showFastingAlert = true
+            return
+        }
+        confirmAdd(c)
+    }
+    func confirmAdd(_ c: Cand) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source)); dismiss()
     }
@@ -293,6 +307,16 @@ struct AddFoodView: View {
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
             .fullScreenCover(isPresented: $scanning) { ScannerSheet { code in scanning = false; lookup(code) } }
             .sheet(isPresented: $showingCreateFood) { CustomFoodForm() }
+            .alert("Tu es en période de jeûne", isPresented: $showFastingAlert) {
+                Button("Ajouter quand même") { if let c = pendingAdd { confirmAdd(c) } }
+                Button("Annuler", role: .cancel) { pendingAdd = nil }
+            } message: {
+                if let resume = store.fasting.status()?.resumeTime {
+                    Text("Reprise de la fenêtre de repas à \(frDate(resume, "HH:mm")). Ajouter quand même ?")
+                } else {
+                    Text("Ajouter quand même ?")
+                }
+            }
         }
     }
 }

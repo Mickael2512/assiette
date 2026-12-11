@@ -146,6 +146,11 @@ struct SettingsView: View {
     @State private var recalcResult: Macros?
     @State private var showRecalc = false
     @State private var profileLoaded = false
+    // MARK: - Jeûne intermittent
+    @State private var fastingMode: FastingMode = .off
+    @State private var windowStartDate = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var customFastingHours = 16
+    @State private var fastingLoaded = false
 
     var parsedHeight: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
     var parsedWeight: Double? { Double(weightText.replacingOccurrences(of: ",", with: ".")) }
@@ -185,6 +190,28 @@ struct SettingsView: View {
         store.goal = recalcResult!
         store.save()
         showRecalc = true
+    }
+    /// Remplit les champs jeûne depuis les réglages enregistrés (une seule fois).
+    func loadFastingFields() {
+        guard !fastingLoaded else { return }
+        fastingLoaded = true
+        let f = store.fasting
+        fastingMode = f.mode
+        customFastingHours = f.customFastingHours
+        windowStartDate = Calendar.current.date(bySettingHour: f.windowStartHour, minute: 0, second: 0, of: Date()) ?? Date()
+    }
+    /// Enregistre les réglages de jeûne.
+    func syncFasting() {
+        let hour = Calendar.current.component(.hour, from: windowStartDate)
+        store.updateFasting(FastingSettings(mode: fastingMode, windowStartHour: hour, customFastingHours: customFastingHours))
+    }
+    /// Résumé de la fenêtre de repas (« Fenêtre de repas : 12:00 – 20:00 (8 h) · jeûne 16 h »).
+    var fastingSummary: String {
+        let hour = Calendar.current.component(.hour, from: windowStartDate)
+        let f = FastingSettings(mode: fastingMode, windowStartHour: hour, customFastingHours: customFastingHours)
+        guard let eat = f.eatingHours, let fast = f.fastingHours else { return "" }
+        let end = (f.windowStartHour + eat) % 24
+        return "Fenêtre de repas : \(String(format: "%02d:00", f.windowStartHour)) – \(String(format: "%02d:00", end)) (\(eat) h) · jeûne \(fast) h."
     }
     var healthStatusText: String {
         switch healthStatus {
@@ -241,6 +268,23 @@ struct SettingsView: View {
                 } header: { Text("Mon profil") } footer: {
                     Text("Vos objectifs sont calculés d'après votre profil (formule de Mifflin-St Jeor). Le prénom sert à vous saluer dans l'app. Modifiez un champ puis touchez « Recalculer mes objectifs » pour appliquer le nouveau calcul.")
                 }
+                Section {
+                    Picker("Mode", selection: $fastingMode) {
+                        ForEach(FastingMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: fastingMode) { _, _ in syncFasting() }
+                    if fastingMode != .off {
+                        DatePicker("Début de la fenêtre de repas", selection: $windowStartDate, displayedComponents: .hourAndMinute)
+                            .onChange(of: windowStartDate) { _, _ in syncFasting() }
+                        if fastingMode == .custom {
+                            Stepper("Jeûne : \(customFastingHours) h (repas : \(24 - customFastingHours) h)", value: $customFastingHours, in: 12...23)
+                                .onChange(of: customFastingHours) { _, _ in syncFasting() }
+                        }
+                        Text(fastingSummary).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: { Text("Jeûne intermittent") } footer: {
+                    Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
+                }
                 Section("Objectifs quotidiens") {
                     Stepper("Calories : \(Int(s.goal.kcal)) kcal", value: $s.goal.kcal, in: 1000...5000, step: 50)
                     Stepper("Protéines : \(Int(s.goal.p)) g", value: $s.goal.p, in: 20...400, step: 5)
@@ -283,6 +327,7 @@ struct SettingsView: View {
             .navigationTitle("Réglages")
             .onAppear {
                 loadProfileFields()
+                loadFastingFields()
                 Task { @MainActor in
                     HealthKitManager.shared.refreshStatus()
                     healthStatus = HealthKitManager.shared.status

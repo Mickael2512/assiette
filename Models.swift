@@ -128,6 +128,89 @@ enum Goal: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Mode de jeûne intermittent.
+enum FastingMode: String, Codable, CaseIterable, Identifiable {
+    case off, fast16, fast18, fast20, omad, custom
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "Pas de jeûne"
+        case .fast16: return "16:8"
+        case .fast18: return "18:6"
+        case .fast20: return "20:4"
+        case .omad: return "OMAD 23:1"
+        case .custom: return "Personnalisé"
+        }
+    }
+    /// Heures de jeûne du mode prédéfini (nil pour « Pas de jeûne » et « Personnalisé »).
+    var fastingHours: Int? {
+        switch self {
+        case .off: return nil
+        case .fast16: return 16
+        case .fast18: return 18
+        case .fast20: return 20
+        case .omad: return 23
+        case .custom: return nil
+        }
+    }
+}
+
+/// Réglages du jeûne intermittent. La fenêtre de repas commence à
+/// `windowStartHour` (défaut 12 h) et dure `24 − heures de jeûne`
+/// (8 h pour 16:8, 1 h pour OMAD). Le jeûne ne modifie pas le calcul
+/// des calories (TDEE inchangé) : il organise seulement les repas.
+struct FastingSettings: Codable {
+    var mode: FastingMode = .off
+    /// Heure de début de la fenêtre de repas (0–23), défaut 12.
+    var windowStartHour: Int = 12
+    /// Heures de jeûne du mode personnalisé (12–23), défaut 16.
+    var customFastingHours: Int = 16
+
+    var fastingHours: Int? {
+        mode == .custom ? customFastingHours : mode.fastingHours
+    }
+    var eatingHours: Int? {
+        guard let f = fastingHours else { return nil }
+        return 24 - f
+    }
+
+    /// État du jeûne à un instant donné (nil si le jeûne est désactivé).
+    /// La fenêtre peut déborder sur le lendemain (ex. début 20:00, 8 h
+    /// de repas → fin 04:00) : on regarde aussi la fenêtre de la veille.
+    func status(at now: Date = Date()) -> FastingStatus? {
+        guard let eat = eatingHours else { return nil }
+        let cal = Calendar.current
+        let startOfDay = cal.startOfDay(for: now)
+        guard let windowStart = cal.date(byAdding: .hour, value: windowStartHour, to: startOfDay) else { return nil }
+        let windowEnd = windowStart.addingTimeInterval(TimeInterval(eat * 3600))
+        if now >= windowStart && now < windowEnd { return .eating(endsAt: windowEnd) }
+        if now < windowStart {
+            let prevStart = cal.date(byAdding: .day, value: -1, to: windowStart)!
+            let prevEnd = prevStart.addingTimeInterval(TimeInterval(eat * 3600))
+            if now < prevEnd { return .eating(endsAt: prevEnd) }
+            return .fasting(resumesAt: windowStart)
+        }
+        let nextStart = cal.date(byAdding: .day, value: 1, to: windowStart)!
+        return .fasting(resumesAt: nextStart)
+    }
+}
+
+/// État du jeûne à un instant donné.
+enum FastingStatus {
+    case eating(endsAt: Date)
+    case fasting(resumesAt: Date)
+
+    var isEating: Bool {
+        if case .eating = self { return true }
+        return false
+    }
+    /// Heure de reprise de la fenêtre de repas (fin du jeûne).
+    var resumeTime: Date? {
+        if case .fasting(let d) = self { return d }
+        return nil
+    }
+}
+
 /// Profil de l'utilisateur, saisi au premier lancement, modifiable dans Réglages.
 struct UserProfile: Codable {
     var firstName: String
@@ -270,10 +353,12 @@ struct FavFood: Codable, Identifiable, Hashable {
     var customFoods: [CustomFood] = []
     var favorites: [FavFood] = []
     var profile: UserProfile?
+    var fasting = FastingSettings()
 
     /// Les nouveaux champs sont lus avec `decodeIfPresent` : un `assiette.json`
-    /// écrit par une ancienne version (sans `customFoods`, `favorites` ni `profile`) se
-    /// charge quand même, avec des listes vides et sans profil. Aucune donnée existante perdue.
+    /// écrit par une ancienne version (sans `customFoods`, `favorites`, `profile`
+    /// ni `fasting`) se charge quand même, avec des listes vides et sans profil
+    /// ni jeûne. Aucune donnée existante perdue.
     private struct Snap: Codable {
         var entries: [Entry]
         var recipes: [Recipe]
@@ -281,12 +366,13 @@ struct FavFood: Codable, Identifiable, Hashable {
         var customFoods: [CustomFood]
         var favorites: [FavFood]
         var profile: UserProfile?
+        var fasting: FastingSettings
 
-        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile }
+        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile, fasting }
 
-        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil) {
+        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings()) {
             self.entries = entries; self.recipes = recipes; self.goal = goal
-            self.customFoods = customFoods; self.favorites = favorites; self.profile = profile
+            self.customFoods = customFoods; self.favorites = favorites; self.profile = profile; self.fasting = fasting
         }
 
         init(from decoder: Decoder) throws {
@@ -297,6 +383,7 @@ struct FavFood: Codable, Identifiable, Hashable {
             customFoods = try c.decodeIfPresent([CustomFood].self, forKey: .customFoods) ?? []
             favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
             profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
+            fasting = try c.decodeIfPresent(FastingSettings.self, forKey: .fasting) ?? FastingSettings()
         }
     }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
@@ -307,7 +394,7 @@ struct FavFood: Codable, Identifiable, Hashable {
         Ciqual.load()
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
-            customFoods = s.customFoods; favorites = s.favorites; profile = s.profile
+            customFoods = s.customFoods; favorites = s.favorites; profile = s.profile; fasting = s.fasting
         }
         migrateRecipeImages()
     }
@@ -336,10 +423,17 @@ struct FavFood: Codable, Identifiable, Hashable {
         if changed { save() }
     }
     func save() {
-        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile)) {
+        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile, fasting: fasting)) {
             try? d.write(to: Self.url, options: .atomic)
         }
     }
+
+    // MARK: - Jeûne intermittent
+
+    func updateFasting(_ f: FastingSettings) { fasting = f; save() }
+
+    /// État du jeûne à un instant donné (nil si le jeûne est désactivé).
+    func fastingStatus(at date: Date = Date()) -> FastingStatus? { fasting.status(at: date) }
 
     // MARK: - Profil utilisateur
 

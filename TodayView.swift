@@ -107,6 +107,50 @@ struct TodayView: View {
         return n
     }
 
+    // MARK: - Jeûne intermittent
+
+    /// « 2 h 15 » ou « 45 min » entre deux instants.
+    func countdown(from: Date, to: Date) -> String {
+        let mins = max(0, Int(to.timeIntervalSince(from) / 60))
+        if mins < 60 { return "\(mins) min" }
+        return "\(mins / 60) h \(String(format: "%02d", mins % 60))"
+    }
+
+    func fastingStatusLine(_ status: FastingStatus, at now: Date) -> String {
+        switch status {
+        case .eating(let endsAt):
+            return "Fenêtre de repas ouverte, ferme dans \(countdown(from: now, to: endsAt))."
+        case .fasting(let resumesAt):
+            return "Jeûne en cours, reprise à \(frDate(resumesAt, "HH:mm")) (\(countdown(from: now, to: resumesAt)))."
+        }
+    }
+
+    /// Carte jeûne : état actuel et compte à rebours, rafraîchi chaque minute.
+    @ViewBuilder var fastingCard: some View {
+        if store.fasting.mode != .off {
+            TimelineView(.periodic(from: Date(), by: 60)) { context in
+                if let status = store.fasting.status(at: context.date) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label("Jeûne \(store.fasting.mode.title)",
+                                  systemImage: status.isEating ? "fork.knife" : "moon.zzz.fill")
+                                .font(.headline)
+                            Spacer()
+                            Text(status.isEating ? "Fenêtre ouverte" : "Jeûne en cours")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(status.isEating ? .green : .orange)
+                        }
+                        Text(fastingStatusLine(status, at: context.date))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(18)
+                    .card(24)
+                }
+            }
+            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -116,6 +160,9 @@ struct TodayView: View {
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
                     }
+                }
+                if store.fasting.mode != .off {
+                    Section { fastingCard }
                 }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 if canCopyYesterday {
