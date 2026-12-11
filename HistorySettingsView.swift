@@ -135,6 +135,57 @@ struct SettingsView: View {
     @State private var wipe = false
     @State private var importing = false
     @State private var nCiqual = Ciqual.rows.count
+    // MARK: - Mon profil
+    @State private var firstName = ""
+    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -30, to: Date()) ?? Date()
+    @State private var sex: Sexe = .homme
+    @State private var heightText = ""
+    @State private var weightText = ""
+    @State private var activity: ActivityLevel = .moderate
+    @State private var goal: Goal = .maintain
+    @State private var recalcResult: Macros?
+    @State private var showRecalc = false
+    @State private var profileLoaded = false
+
+    var parsedHeight: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
+    var parsedWeight: Double? { Double(weightText.replacingOccurrences(of: ",", with: ".")) }
+    var profileAge: Int { NutritionCalc.age(birthDate: birthDate) }
+    var profileValidationMessage: String? {
+        if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Indiquez votre prénom." }
+        if birthDate > Date() || profileAge < 10 || profileAge > 100 { return "Vérifiez la date de naissance (âge entre 10 et 100 ans)." }
+        guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
+        guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
+        return nil
+    }
+    var profileValid: Bool { profileValidationMessage == nil }
+    var builtProfile: UserProfile? {
+        guard profileValid, let h = parsedHeight, let w = parsedWeight else { return nil }
+        return UserProfile(firstName: firstName.trimmingCharacters(in: .whitespacesAndNewlines),
+                           birthDate: birthDate, sex: sex, heightCm: h, weightKg: w,
+                           activity: activity, goal: goal)
+    }
+    /// Remplit les champs depuis le profil enregistré (une seule fois).
+    func loadProfileFields() {
+        guard !profileLoaded, let p = store.profile else { return }
+        profileLoaded = true
+        firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
+        heightText = "\(Int(p.heightCm))"; weightText = "\(Int(p.weightKg))"
+        activity = p.activity; goal = p.goal
+    }
+    /// Enregistre le profil quand il est valide (sans toucher aux objectifs).
+    func syncProfileIfValid() {
+        guard let p = builtProfile else { return }
+        store.updateProfile(p)
+    }
+    /// Recalcule les objectifs d'après le profil et les applique.
+    func recalculateGoals() {
+        guard let p = builtProfile else { return }
+        store.updateProfile(p)
+        recalcResult = NutritionCalc.recommendedGoal(p)
+        store.goal = recalcResult!
+        store.save()
+        showRecalc = true
+    }
     var healthStatusText: String {
         switch healthStatus {
         case .unknown: return "Autorisation non demandée."
@@ -147,6 +198,49 @@ struct SettingsView: View {
         @Bindable var s = store
         NavigationStack {
             Form {
+                Section {
+                    TextField("Prénom", text: $firstName).autocorrectionDisabled()
+                        .onChange(of: firstName) { _, _ in syncProfileIfValid() }
+                    DatePicker("Date de naissance", selection: $birthDate, in: ...Date(), displayedComponents: .date)
+                        .datePickerStyle(.compact)
+                        .onChange(of: birthDate) { _, _ in syncProfileIfValid() }
+                    Picker("Sexe", selection: $sex) {
+                        ForEach(Sexe.allCases) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                        .onChange(of: sex) { _, _ in syncProfileIfValid() }
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Taille (cm)").font(.footnote).foregroundStyle(.secondary)
+                            TextField("180", text: $heightText).keyboardType(.decimalPad)
+                                .onChange(of: heightText) { _, _ in syncProfileIfValid() }
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Poids (kg)").font(.footnote).foregroundStyle(.secondary)
+                            TextField("80", text: $weightText).keyboardType(.decimalPad)
+                                .onChange(of: weightText) { _, _ in syncProfileIfValid() }
+                        }
+                    }
+                    Picker("Activité", selection: $activity) {
+                        ForEach(ActivityLevel.allCases) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                        .onChange(of: activity) { _, _ in syncProfileIfValid() }
+                    Text(activity.detail).font(.footnote).foregroundStyle(.secondary)
+                    Picker("Objectif", selection: $goal) {
+                        ForEach(Goal.allCases) { Text($0.shortTitle).tag($0) }
+                    }.pickerStyle(.segmented)
+                        .onChange(of: goal) { _, _ in syncProfileIfValid() }
+                    if let msg = profileValidationMessage {
+                        Text(msg).font(.footnote).foregroundStyle(.red)
+                    }
+                    Button("Recalculer mes objectifs") { recalculateGoals() }
+                        .disabled(!profileValid)
+                    if let r = recalcResult {
+                        Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
+                            .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                } header: { Text("Mon profil") } footer: {
+                    Text("Vos objectifs sont calculés d'après votre profil (formule de Mifflin-St Jeor). Le prénom sert à vous saluer dans l'app. Modifiez un champ puis touchez « Recalculer mes objectifs » pour appliquer le nouveau calcul.")
+                }
                 Section("Objectifs quotidiens") {
                     Stepper("Calories : \(Int(s.goal.kcal)) kcal", value: $s.goal.kcal, in: 1000...5000, step: 50)
                     Stepper("Protéines : \(Int(s.goal.p)) g", value: $s.goal.p, in: 20...400, step: 5)
@@ -188,9 +282,17 @@ struct SettingsView: View {
             }
             .navigationTitle("Réglages")
             .onAppear {
+                loadProfileFields()
                 Task { @MainActor in
                     HealthKitManager.shared.refreshStatus()
                     healthStatus = HealthKitManager.shared.status
+                }
+            }
+            .alert("Objectifs recalculés", isPresented: $showRecalc) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                if let r = recalcResult {
+                    Text("\(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster à la main avec les curseurs ci-dessus.")
                 }
             }
             .onChange(of: s.goal) { _, _ in store.save() }
