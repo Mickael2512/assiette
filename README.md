@@ -6,12 +6,18 @@ pour le journal et de Mela pour les recettes.
 ## Ce que fait l'app
 
 - **Journal quotidien** : calories et macros (protéines, lipides, glucides) par repas,
-  avec anneau de progression et objectifs personnalisables.
+  avec anneau de progression et objectifs personnalisables. Si aujourd'hui est vide,
+  une carte propose de reprendre les repas d'hier.
 - **Ajouter un aliment** : recherche dynamique, scan de code-barres, photo du plat
-  ou description en texte, avec estimation par IA.
+  ou description en texte, avec estimation par IA. Les estimations IA se règlent
+  par portion (×0,5 / ×1 / ×1,5 / ×2) avant l'ajout.
+- **Aliments personnalisés et favoris** : créez vos propres aliments (valeurs pour
+  100 g), retrouvez-les dans la recherche, et mettez une étoile sur n'importe quel
+  résultat, récent ou aliment perso pour le retrouver en favori.
 - **Recettes personnelles** : import depuis un lien (blog, Instagram, TikTok),
   depuis une photo de page de livre, ou création à partir du contenu du frigo.
-- **Historique** : calories des 7 derniers jours et répartition des macros.
+- **Historique** : résumé de la semaine (moyenne kcal/jour, jours suivis, série),
+  calories des 7 derniers jours et répartition des macros.
 
 ## Bases alimentaires
 
@@ -43,6 +49,23 @@ recettes manuelles fonctionnent quand même.
 Le palier gratuit de Gemini est limité en débit, et Google peut utiliser les
 textes et photos envoyés.
 
+## Aliments personnalisés et favoris
+
+- **Créer un aliment** : dans l'écran d'ajout, section « Mes aliments » →
+  « Créer un aliment ». Nom et valeurs pour 100 g (kcal, protéines, lipides,
+  glucides). L'aliment apparaît ensuite dans la recherche, avec sélecteur de
+  quantité ; balayez sa ligne pour le supprimer.
+- **Favoris** : étoile sur un résultat de recherche (Open Food Facts, CIQUAL,
+  USDA), sur un récent ou sur un aliment perso. Les favoris apparaissent en haut
+  de l'écran d'ajout ; toucher un favori ouvre le sélecteur de quantité.
+- **Portions IA** : chaque estimation par IA (texte ou photo) propose ×0,5 / ×1 /
+  ×1,5 / ×2 ; les valeurs affichées et ajoutées suivent la portion choisie.
+- **Reprendre hier** : si le journal d'aujourd'hui est vide, une carte propose
+  de recopier les repas d'hier (après confirmation).
+- **Résumé hebdomadaire** : en haut de l'Historique, moyenne des calories sur les
+  jours suivis des 7 derniers jours, nombre de jours suivis et série de jours
+  consécutifs.
+
 ## Générer le projet
 
 ```sh
@@ -56,10 +79,12 @@ versionné. Cible iOS 17, Swift 5, aucune dépendance externe.
 
 ## Récupérer l'IPA
 
-À chaque push sur `main` (et sur chaque pull request), la CI GitHub Actions
-construit un IPA non signé : onglet **Actions** → run **Build IPA** →
-artefact **Assiette-ipa**. À installer avec AltStore, SideStore ou Apple
-Configurator.
+À chaque push sur `main`, la CI GitHub Actions construit un IPA non signé :
+onglet **Actions** → run **Build IPA** → artefact **Assiette-ipa**. À installer
+avec AltStore, SideStore ou Apple Configurator. La CI ne se déclenche pas sur
+les pull requests : pour l'activer, ajouter `on: pull_request` dans
+`.github/workflows/build.yml` via l'éditeur web GitHub (l'app GitHub ne demande
+pas la permission Actions, elle ne peut donc pas modifier ce fichier).
 
 ## Données
 
