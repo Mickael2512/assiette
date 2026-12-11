@@ -1,4 +1,3 @@
-===== AddFoodView.swift =====
 import SwiftUI
 import PhotosUI
 import UIKit
@@ -419,4 +418,5 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
