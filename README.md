@@ -8,6 +8,10 @@ pour le journal et de Mela pour les recettes.
 - **Journal quotidien** : calories et macros (protéines, lipides, glucides) par repas,
   avec anneau de progression et objectifs personnalisables. Si aujourd'hui est vide,
   une carte propose de reprendre les repas d'hier.
+- **Profil personnalisé** : prénom, date de naissance, sexe, taille, poids,
+  activité et objectif, demandés au premier lancement. Vos calories et vos
+  macros sont calculées automatiquement (formule de Mifflin-St Jeor), et l'app
+  vous salue par votre prénom. Tout est modifiable dans Réglages.
 - **Ajouter un aliment** : recherche dynamique, scan de code-barres, photo du plat
   ou description en texte, avec estimation par IA. Les estimations IA se règlent
   par portion (×0,5 / ×1 / ×1,5 / ×2) avant l'ajout.
@@ -52,6 +56,35 @@ recettes manuelles fonctionnent quand même.
 
 Le palier gratuit de Gemini est limité en débit, et Google peut utiliser les
 textes et photos envoyés.
+
+## Profil et objectifs calculés
+
+Au premier lancement, l'app demande votre prénom, votre date de naissance,
+votre sexe, votre taille, votre poids, votre niveau d'activité et votre
+objectif. Tout est modifiable ensuite dans Réglages → « Mon profil », et le
+bouton « Recalculer mes objectifs » applique le nouveau calcul.
+
+**Formule de Mifflin-St Jeor** (métabolisme de base, ce que vous brûlez au repos) :
+
+```
+BMR = (10 × poids en kg) + (6,25 × taille en cm) − (5 × âge) + 5 (homme) ou − 161 (femme)
+```
+
+La dépense totale multiplie ce métabolisme par le facteur d'activité :
+Sédentaire × 1,2 (« je bouge très peu »), Modéré × 1,4 (« je bouge un peu »),
+Très actif × 1,55 (« je suis vraiment actif »).
+
+L'objectif ajuste ensuite la dépense : perdre du poids × 0,80, maintenir × 1,0,
+prendre du poids × 1,10.
+
+**Répartition des macros** : protéines 1,8 g par kg de poids ; lipides 25 % des
+kcal (divisés par 9) ; glucides = les kcal restantes (divisées par 4). Les kcal
+sont arrondies à la dizaine, les macros à l'unité.
+
+Exemple : homme de 30 ans, 180 cm, 80 kg, activité modérée, maintien.
+BMR = 800 + 1125 − 150 + 5 = 1780 ; dépense = 1780 × 1,4 = 2492 → **2490 kcal** ;
+protéines 144 g ; lipides 69 g ; glucides 323 g. Les objectifs calculés restent
+modifiables à la main (page d'objectifs du premier lancement, ou Réglages).
 
 ## Aliments personnalisés et favoris
 
