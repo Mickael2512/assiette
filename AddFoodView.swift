@@ -146,148 +146,16 @@ struct AddFoodView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Repas", selection: $meal) {
-                    ForEach(Meal.allCases) { Text($0.shortTitle).tag($0) }
-                }
-                .pickerStyle(.segmented).listRowBackground(Color.clear)
-                Picker("", selection: $mode) { Text("Recherche").tag(0); Text("Photo").tag(1); Text("Texte").tag(2) }
-                    .pickerStyle(.segmented).listRowBackground(Color.clear)
-                if mode == 1 {
-                    Button { cam = true } label: { Label("Prendre une photo du plat", systemImage: "camera.fill") }
-                    PhotosPicker(selection: $photo, matching: .images) { Label("Choisir dans la photothèque", systemImage: "photo") }
-                } else {
-                    Section {
-                        HStack(spacing: 8) {
-                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                            TextField(mode == 0 ? "Rechercher un aliment…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text)
-                                .font(.system(.body, design: .rounded))
-                                .onSubmit(go)
-                            if !text.isEmpty {
-                                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            }
-                        }
-                        Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
-                        if mode == 0 {
-                            HStack {
-                                Button { scanning = true } label: { Label("Scanner", systemImage: "barcode.viewfinder") }
-                                    .disabled(!DataScannerViewController.isSupported)
-                                Spacer()
-                                Button { cam = true } label: { Label("Photo", systemImage: "camera.fill") }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        }
-                    }
-                }
-                if busy { HStack { ProgressView(); Text("Analyse…").foregroundStyle(.secondary) } }
-                if !err.isEmpty { Text(err).foregroundStyle(.red) }
-                if let p = picked {
-                    Section("Quantité") {
-                        TextField("Grammes", text: $grams).keyboardType(.decimalPad)
-                        Button("Ajouter \(p.name)") {
-                            let q = Double(grams.replacingOccurrences(of: ",", with: ".")) ?? 100
-                            add(Cand(name: p.name, detail: "\(Int(q)) g", m: p.per100.scaled(q / 100), source: p.source))
-                        }
-                    }
-                }
-                if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.favorites.isEmpty {
-                    Section("Favoris") {
-                        ForEach(store.favorites) { f in
-                            HStack {
-                                Button { pickFavorite(f) } label: {
-                                    VStack(alignment: .leading) {
-                                        Text(f.name).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(.primary)
-                                        Text("\(f.detail) · \(f.m.line)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer()
-                                Button { store.removeFavorite(f.id) } label: {
-                                    Image(systemName: "star.fill").foregroundStyle(.yellow)
-                                }.buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-                if mode == 0 {
-                    Section("Mes aliments") {
-                        ForEach(customMatches) { cf in
-                            HStack {
-                                Button {
-                                    picked = OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments")
-                                    grams = "100"
-                                } label: {
-                                    VStack(alignment: .leading) {
-                                        Text(cf.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
-                                        Text("Mes aliments · 100 g : \(cf.per100.line)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer()
-                                starButton(name: cf.name, source: "Mes aliments",
-                                           fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments"))
-                            }
-                        }
-                        .onDelete { offsets in store.removeCustomFood(offsets.map { customMatches[$0].id }) }
-                        if customMatches.isEmpty {
-                            Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                 ? "Aucun aliment personnalisé pour l'instant."
-                                 : "Aucun aliment personnalisé ne correspond.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Button { showingCreateFood = true } label: { Label("Créer un aliment", systemImage: "plus.circle") }
-                    }
-                }
-                if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !recents.isEmpty {
-                    Section("Récents") {
-                        ForEach(recents) { c in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
-                                    Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                starButton(name: c.name, source: c.source,
-                                           fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source))
-                                Button("Ajouter") { add(c) }.buttonStyle(.borderedProminent)
-                            }
-                        }
-                    }
-                }
-                ForEach(hits) { h in
-                    HStack {
-                        Button { picked = h } label: {
-                            VStack(alignment: .leading) {
-                                Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
-                                Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        starButton(name: h.name, source: h.source,
-                                   fav: FavFood(name: h.name, detail: "100 g", m: h.per100, source: h.source))
-                    }
-                }
-                ForEach(cands) { c in
-                    let factor = aiFactors[c.id] ?? 1
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
-                                Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Ajouter") {
-                                add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
-                                         m: c.m.scaled(factor), source: c.source))
-                            }.buttonStyle(.borderedProminent)
-                        }
-                        HStack(spacing: 6) {
-                            Text("Portion").font(.caption).foregroundStyle(.secondary)
-                            Picker("", selection: Binding(get: { aiFactors[c.id] ?? 1 }, set: { aiFactors[c.id] = $0 })) {
-                                Text("×0,5").tag(0.5); Text("×1").tag(1.0); Text("×1,5").tag(1.5); Text("×2").tag(2.0)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                    }
-                }
+                mealPicker
+                modePicker
+                if mode == 1 { photoModeButtons } else { searchSection }
+                statusRows
+                quantitySection
+                favoritesSection
+                customFoodsSection
+                recentsSection
+                hitRows
+                candidateRows
             }
             .navigationTitle(meal.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
@@ -315,6 +183,194 @@ struct AddFoodView: View {
                     Text("Reprise de la fenêtre de repas à \(frDate(resume, "HH:mm")). Ajouter quand même ?")
                 } else {
                     Text("Ajouter quand même ?")
+                }
+            }
+        }
+    }
+
+    // MARK: - Sections extraites du body : le compilateur ne parvenait
+    // plus à inférer le type de ce gros Form en un seul bloc
+    // (« unable to type-check this expression in reasonable time »).
+    // Comportement strictement identique, mêmes sections et même ordre.
+
+    /// Sélecteur du repas (présélectionné par la section d'origine).
+    @ViewBuilder private var mealPicker: some View {
+        Picker("Repas", selection: $meal) {
+            ForEach(Meal.allCases) { Text($0.shortTitle).tag($0) }
+        }
+        .pickerStyle(.segmented).listRowBackground(Color.clear)
+    }
+
+    /// Sélecteur du mode (recherche / photo / texte).
+    @ViewBuilder private var modePicker: some View {
+        Picker("", selection: $mode) { Text("Recherche").tag(0); Text("Photo").tag(1); Text("Texte").tag(2) }
+            .pickerStyle(.segmented).listRowBackground(Color.clear)
+    }
+
+    /// Boutons photo quand le mode Photo est actif.
+    @ViewBuilder private var photoModeButtons: some View {
+        Button { cam = true } label: { Label("Prendre une photo du plat", systemImage: "camera.fill") }
+        PhotosPicker(selection: $photo, matching: .images) { Label("Choisir dans la photothèque", systemImage: "photo") }
+    }
+
+    /// Champ de recherche + boutons Rechercher/Estimer, Scanner et Photo.
+    @ViewBuilder private var searchSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField(mode == 0 ? "Rechercher un aliment…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text)
+                    .font(.system(.body, design: .rounded))
+                    .onSubmit(go)
+                if !text.isEmpty {
+                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                }
+            }
+            Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+            if mode == 0 {
+                HStack {
+                    Button { scanning = true } label: { Label("Scanner", systemImage: "barcode.viewfinder") }
+                        .disabled(!DataScannerViewController.isSupported)
+                    Spacer()
+                    Button { cam = true } label: { Label("Photo", systemImage: "camera.fill") }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+    }
+
+    /// Indicateur de chargement et message d'erreur.
+    @ViewBuilder private var statusRows: some View {
+        if busy { HStack { ProgressView(); Text("Analyse…").foregroundStyle(.secondary) } }
+        if !err.isEmpty { Text(err).foregroundStyle(.red) }
+    }
+
+    /// Sélecteur de quantité pour l'aliment choisi.
+    @ViewBuilder private var quantitySection: some View {
+        if let p = picked {
+            Section("Quantité") {
+                TextField("Grammes", text: $grams).keyboardType(.decimalPad)
+                Button("Ajouter \(p.name)") {
+                    let q = Double(grams.replacingOccurrences(of: ",", with: ".")) ?? 100
+                    add(Cand(name: p.name, detail: "\(Int(q)) g", m: p.per100.scaled(q / 100), source: p.source))
+                }
+            }
+        }
+    }
+
+    /// Favoris (quand aucune recherche n'est en cours).
+    @ViewBuilder private var favoritesSection: some View {
+        if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.favorites.isEmpty {
+            Section("Favoris") {
+                ForEach(store.favorites) { f in
+                    HStack {
+                        Button { pickFavorite(f) } label: {
+                            VStack(alignment: .leading) {
+                                Text(f.name).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(.primary)
+                                Text("\(f.detail) · \(f.m.line)").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Button { store.removeFavorite(f.id) } label: {
+                            Image(systemName: "star.fill").foregroundStyle(.yellow)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Aliments personnalisés + création.
+    @ViewBuilder private var customFoodsSection: some View {
+        if mode == 0 {
+            Section("Mes aliments") {
+                ForEach(customMatches) { cf in
+                    HStack {
+                        Button {
+                            picked = OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments")
+                            grams = "100"
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(cf.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                                Text("Mes aliments · 100 g : \(cf.per100.line)").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        starButton(name: cf.name, source: "Mes aliments",
+                                   fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments"))
+                    }
+                }
+                .onDelete { offsets in store.removeCustomFood(offsets.map { customMatches[$0].id }) }
+                if customMatches.isEmpty {
+                    Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                         ? "Aucun aliment personnalisé pour l'instant."
+                         : "Aucun aliment personnalisé ne correspond.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Button { showingCreateFood = true } label: { Label("Créer un aliment", systemImage: "plus.circle") }
+            }
+        }
+    }
+
+    /// Aliments récents (5 maximum).
+    @ViewBuilder private var recentsSection: some View {
+        if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !recents.isEmpty {
+            Section("Récents") {
+                ForEach(recents) { c in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
+                            Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        starButton(name: c.name, source: c.source,
+                                   fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source))
+                        Button("Ajouter") { add(c) }.buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Résultats de recherche (CIQUAL / Open Food Facts / USDA).
+    @ViewBuilder private var hitRows: some View {
+        ForEach(hits) { h in
+            HStack {
+                Button { picked = h } label: {
+                    VStack(alignment: .leading) {
+                        Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                        Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                starButton(name: h.name, source: h.source,
+                           fav: FavFood(name: h.name, detail: "100 g", m: h.per100, source: h.source))
+            }
+        }
+    }
+
+    /// Candidats IA avec sélecteur de portion.
+    @ViewBuilder private var candidateRows: some View {
+        ForEach(cands) { c in
+            let factor = aiFactors[c.id] ?? 1
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
+                        Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Ajouter") {
+                        add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
+                                 m: c.m.scaled(factor), source: c.source))
+                    }.buttonStyle(.borderedProminent)
+                }
+                HStack(spacing: 6) {
+                    Text("Portion").font(.caption).foregroundStyle(.secondary)
+                    Picker("", selection: Binding(get: { aiFactors[c.id] ?? 1 }, set: { aiFactors[c.id] = $0 })) {
+                        Text("×0,5").tag(0.5); Text("×1").tag(1.0); Text("×1,5").tag(1.5); Text("×2").tag(2.0)
+                    }
+                    .pickerStyle(.segmented)
                 }
             }
         }
