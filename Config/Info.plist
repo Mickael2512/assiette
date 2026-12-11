@@ -7,7 +7,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Pour photographier vos plats, recettes et codes-barres.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Assiette lit vos données Apple Santé pour afficher vos apports à côté de votre activité (optionnel).</string>
+	<string>Assiette écrit vos calories et vos macronutriments dans Apple Santé pour y suivre votre alimentation.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Assiette enregistre vos calories et vos macronutriments dans Apple Santé pour centraliser votre suivi alimentaire.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
