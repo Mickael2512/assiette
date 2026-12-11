@@ -30,6 +30,10 @@ struct TodayView: View {
     @Environment(Store.self) var store
     @State private var day = Date()
     @State private var adding: Meal?
+    @State private var pickingRecipe: Meal?
+    @State private var pickingSavedMeal: Meal?
+    @State private var savingMeal: Meal?
+    @State private var savedMealName = ""
     @State private var showCopyYesterday = false
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
@@ -92,12 +96,111 @@ struct TodayView: View {
         return Section {
             ForEach(items) { e in entryRow(e) }
                 .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
-            // Section vide : ligne discrète « Ajouter un aliment ».
-            Button { adding = m } label: {
+            Menu {
+                Button { adding = m } label: { Label("Aliment…", systemImage: "carrot.fill") }
+                Button { pickingRecipe = m } label: { Label("Recette…", systemImage: "book.pages.fill") }
+                Button { pickingSavedMeal = m } label: { Label("Repas type…", systemImage: "fork.knife") }
+            } label: {
                 Label(items.isEmpty ? "Ajouter un aliment" : "Ajouter", systemImage: "plus.circle.fill")
+            }
+            if !items.isEmpty {
+                Button { savedMealName = m.title; savingMeal = m } label: {
+                    Label("Enregistrer ce repas", systemImage: "square.and.arrow.down")
+                }
+                .font(.subheadline)
+                .alert("Enregistrer ce repas", isPresented: Binding(
+                    get: { savingMeal != nil },
+                    set: { if !$0 { savingMeal = nil } }
+                ), presenting: savingMeal) { meal in
+                    TextField("Nom du repas", text: $savedMealName)
+                    Button("Enregistrer") {
+                        let name = savedMealName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        store.saveMeal(name: name.isEmpty ? meal.title : name, from: store.list(day, meal))
+                        savedMealName = ""
+                        savingMeal = nil
+                    }
+                    Button("Annuler", role: .cancel) { savedMealName = ""; savingMeal = nil }
+                } message: { _ in
+                    Text("Tu pourras ensuite le réajouter en un tap dans n'importe quel créneau.")
+                }
             }
         } header: {
             mealHeader(m)
+        }
+    }
+
+    /// Choix d'une recette à ajouter (1 portion) dans le créneau.
+    @ViewBuilder func recipePicker(_ m: Meal) -> some View {
+        NavigationStack {
+            List {
+                if store.recipes.isEmpty {
+                    Text("Aucune recette pour l'instant. Crée-en une dans l'onglet Recettes.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(store.recipes) { r in
+                    Button {
+                        store.add(Entry(date: day, meal: m, name: r.title, detail: "1 portion", m: r.m, source: "Recette"))
+                        pickingRecipe = nil
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.title).font(.system(.body, design: .rounded).weight(.medium))
+                                Text("\(Int(r.m.kcal)) kcal").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .navigationTitle("Ajouter une recette")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fermer") { pickingRecipe = nil }
+                }
+            }
+        }
+    }
+
+    /// Choix d'un repas type à ajouter dans le créneau (tous ses aliments).
+    @ViewBuilder func savedMealPicker(_ m: Meal) -> some View {
+        NavigationStack {
+            List {
+                if store.savedMeals.isEmpty {
+                    Text("Aucun repas type enregistré. Enregistre un repas depuis un créneau rempli avec « Enregistrer ce repas ».")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(store.savedMeals) { meal in
+                    Button {
+                        store.addSavedMeal(meal, date: day, to: m)
+                        pickingSavedMeal = nil
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(meal.name).font(.system(.body, design: .rounded).weight(.medium))
+                                Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
+                                    .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { store.savedMeals[$0].id }
+                    ids.forEach { store.removeSavedMeal($0) }
+                }
+            }
+            .navigationTitle("Ajouter un repas type")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fermer") { pickingSavedMeal = nil }
+                }
+            }
         }
     }
 
@@ -229,6 +332,8 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $adding) { AddFoodView(meal: $0, day: day) }
+            .sheet(item: $pickingRecipe) { recipePicker($0) }
+            .sheet(item: $pickingSavedMeal) { savedMealPicker($0) }
             .alert("Reprendre les repas d'hier ?", isPresented: $showCopyYesterday) {
                 Button("Reprendre") { copyYesterday() }
                 Button("Annuler", role: .cancel) {}
@@ -238,5 +343,6 @@ struct TodayView: View {
         }
     }
 }
+
 
 

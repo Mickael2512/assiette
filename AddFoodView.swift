@@ -106,10 +106,19 @@ struct AddFoodView: View {
         return store.customFoods.filter { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
-    /// Sous-titre d'un résultat : n'affiche que les parties non vides (« CIQUAL · 100 g : … »).
+    /// Sous-titre d'un résultat (« Open Food Facts · 100 g : … »). La marque,
+    /// quand il y en a une, s'affiche sur sa propre ligne (voir `hitRows`).
     func hitSubtitle(_ h: OFFResult) -> String {
-        let head = [h.source, h.brand].filter { !$0.isEmpty }.joined(separator: " · ")
-        return "\(head) · 100 g : \(h.per100.line)"
+        "\(h.source) · 100 g : \(h.per100.line)"
+    }
+
+    /// Détail de la portion choisie, avec la marque devant quand il y en a
+    /// une (« Andros · 100 g »). Les grammes restent en fin de chaîne pour
+    /// que `gramsIn` continue de les extraire (favoris, récents).
+    func pickedDetail() -> String {
+        guard let p = picked else { return portionDetail(qty: qty, unit: unit, foodName: "") }
+        let d = portionDetail(qty: qty, unit: unit, foodName: p.name)
+        return p.brand.isEmpty ? d : "\(p.brand) · \(d)"
     }
 
     /// Étoile favori (pleine si déjà favori).
@@ -314,6 +323,9 @@ struct AddFoodView: View {
     @ViewBuilder private var quantitySection: some View {
         if let p = picked {
             Section("Quantité") {
+                if !p.brand.isEmpty {
+                    Text(p.brand).font(.footnote).foregroundStyle(.secondary)
+                }
                 HStack {
                     Text("Unité")
                     Spacer()
@@ -338,7 +350,7 @@ struct AddFoodView: View {
                     }
                 }
                 Button("Ajouter \(p.name)") {
-                    add(Cand(name: p.name, detail: portionDetail(qty: qty, unit: unit, foodName: p.name),
+                    add(Cand(name: p.name, detail: pickedDetail(),
                              m: portionMacros, source: p.source))
                 }
             }
@@ -428,12 +440,15 @@ struct AddFoodView: View {
                 Button { picked = h; resetQuantity() } label: {
                     VStack(alignment: .leading) {
                         Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                        if !h.brand.isEmpty {
+                            Text(h.brand).font(.footnote).foregroundStyle(.secondary)
+                        }
                         Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 starButton(name: h.name, source: h.source,
-                           fav: FavFood(name: h.name, detail: "100 g", m: h.per100, source: h.source))
+                           fav: FavFood(name: h.name, detail: h.brand.isEmpty ? "100 g" : "\(h.brand) · 100 g", m: h.per100, source: h.source))
             }
         }
     }
@@ -505,6 +520,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

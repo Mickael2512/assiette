@@ -1,6 +1,5 @@
 import SwiftUI
 import Charts
-import UniformTypeIdentifiers
 
 struct DayKcal: Identifiable { let id: Date; let kcal: Double }
 struct MacroSlice: Identifiable { let id: String; let v: Double }
@@ -180,7 +179,6 @@ struct SettingsView: View {
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
-    @State private var importing = false
     @State private var nCiqual = Ciqual.rows.count
     // MARK: - Mon profil
     @State private var firstName = ""
@@ -383,10 +381,9 @@ struct SettingsView: View {
                 }
                 Section {
                     SecureField("Clé USDA (optionnelle)", text: $usda).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Importer le fichier CIQUAL (.csv)") { importing = true }
-                    Text(nCiqual > 0 ? "CIQUAL 2025 chargé : \(nCiqual) aliments" : "CIQUAL non chargé").font(.footnote).foregroundStyle(.secondary)
+                    Text("CIQUAL 2025 embarquée : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Bases alimentaires") } footer: {
-                    Text("Open Food Facts et USDA sont interrogées en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app ; vous pouvez importer une table plus récente au format CSV, elle remplacera la base embarquée.")
+                    Text("Open Food Facts et USDA sont interrogées en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
                 }
                 Section {
                     Toggle("Synchroniser avec Apple Santé", isOn: $healthSync)
@@ -421,9 +418,6 @@ struct SettingsView: View {
                 }
             }
             .onChange(of: s.goal) { _, _ in store.save() }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { r in
-                if case .success(let u) = r { try? Ciqual.importFile(u); nCiqual = Ciqual.rows.count }
-            }
             .confirmationDialog("Effacer tout le journal ?", isPresented: $wipe, titleVisibility: .visible) {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
             }
@@ -473,4 +467,5 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 

@@ -70,6 +70,7 @@ struct RecipeDetail: View {
     @State private var renaming = false
     @State private var deleting = false
     @State private var name = ""
+    @State private var cooking = false
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -104,6 +105,11 @@ struct RecipeDetail: View {
                         }
                     }
                 }
+                Button { cooking = true } label: {
+                    Label("Cuisiner", systemImage: "chef.hat").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .fullScreenCover(isPresented: $cooking) { CookingModeView(recipe: r) }
                 Menu {
                     ForEach(Meal.allCases) { m in
                         Button(m.title, systemImage: m.icon) { store.add(Entry(date: Date(), meal: m, name: r.title, detail: "1 portion", m: r.m, source: "Recette")) }
@@ -230,3 +236,4 @@ struct ImportView: View {
         }
     }
 }
+

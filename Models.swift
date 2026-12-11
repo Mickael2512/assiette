@@ -447,6 +447,26 @@ struct FavFood: Codable, Identifiable, Hashable {
     var source: String
 }
 
+/// Un aliment d'un repas type : nom, quantité, macros et source, copiés
+/// depuis une entrée du journal au moment de l'enregistrement.
+struct SavedMealItem: Codable {
+    var name: String
+    var detail: String
+    var m: Macros
+    var source: String
+}
+
+/// Un repas type, enregistré depuis un créneau du journal : il se réajoute
+/// en un tap dans n'importe quel créneau (façon Yazio).
+struct SavedMeal: Codable, Identifiable {
+    var id = UUID()
+    var name: String
+    var items: [SavedMealItem]
+
+    /// Calories totales du repas.
+    var totalKcal: Double { items.reduce(0) { $0 + $1.m.kcal } }
+}
+
 /// Une pesée : date + poids en kg.
 struct WeightEntry: Codable, Identifiable {
     var id = UUID()
@@ -460,6 +480,8 @@ struct WeightEntry: Codable, Identifiable {
     var goal = Macros(kcal: 2200, p: 140, l: 70, g: 250)
     var customFoods: [CustomFood] = []
     var favorites: [FavFood] = []
+    /// Repas types enregistrés (réutilisables en un tap).
+    var savedMeals: [SavedMeal] = []
     var profile: UserProfile?
     var fasting = FastingSettings()
     /// Eau bue par jour (ml), clé = jour « yyyy-MM-dd ».
@@ -477,16 +499,17 @@ struct WeightEntry: Codable, Identifiable {
         var goal: Macros
         var customFoods: [CustomFood]
         var favorites: [FavFood]
+        var savedMeals: [SavedMeal]
         var profile: UserProfile?
         var fasting: FastingSettings
         var waterByDay: [String: Int]
         var weightEntries: [WeightEntry]
 
-        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, profile, fasting, waterByDay, weightEntries }
+        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, savedMeals, profile, fasting, waterByDay, weightEntries }
 
-        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings(), waterByDay: [String: Int] = [:], weightEntries: [WeightEntry] = []) {
+        init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], savedMeals: [SavedMeal] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings(), waterByDay: [String: Int] = [:], weightEntries: [WeightEntry] = []) {
             self.entries = entries; self.recipes = recipes; self.goal = goal
-            self.customFoods = customFoods; self.favorites = favorites; self.profile = profile; self.fasting = fasting
+            self.customFoods = customFoods; self.favorites = favorites; self.savedMeals = savedMeals; self.profile = profile; self.fasting = fasting
             self.waterByDay = waterByDay; self.weightEntries = weightEntries
         }
 
@@ -497,6 +520,7 @@ struct WeightEntry: Codable, Identifiable {
             goal = try c.decode(Macros.self, forKey: .goal)
             customFoods = try c.decodeIfPresent([CustomFood].self, forKey: .customFoods) ?? []
             favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
+            savedMeals = try c.decodeIfPresent([SavedMeal].self, forKey: .savedMeals) ?? []
             profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
             fasting = try c.decodeIfPresent(FastingSettings.self, forKey: .fasting) ?? FastingSettings()
             waterByDay = try c.decodeIfPresent([String: Int].self, forKey: .waterByDay) ?? [:]
@@ -511,7 +535,7 @@ struct WeightEntry: Codable, Identifiable {
         Ciqual.load()
         if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
             entries = s.entries; recipes = s.recipes; goal = s.goal
-            customFoods = s.customFoods; favorites = s.favorites; profile = s.profile; fasting = s.fasting
+            customFoods = s.customFoods; favorites = s.favorites; savedMeals = s.savedMeals; profile = s.profile; fasting = s.fasting
             waterByDay = s.waterByDay; weightEntries = s.weightEntries
         }
         migrateRecipeImages()
@@ -541,7 +565,7 @@ struct WeightEntry: Codable, Identifiable {
         if changed { save() }
     }
     func save() {
-        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, profile: profile, fasting: fasting, waterByDay: waterByDay, weightEntries: weightEntries)) {
+        if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, savedMeals: savedMeals, profile: profile, fasting: fasting, waterByDay: waterByDay, weightEntries: weightEntries)) {
             try? d.write(to: Self.url, options: .atomic)
         }
     }
@@ -618,6 +642,24 @@ struct WeightEntry: Codable, Identifiable {
         save()
     }
     func removeFavorite(_ id: UUID) { favorites.removeAll { $0.id == id }; save() }
+
+    // MARK: - Repas types
+
+    /// Enregistre le contenu d'un créneau comme repas type réutilisable.
+    func saveMeal(name: String, from entries: [Entry]) {
+        guard !entries.isEmpty else { return }
+        let items = entries.map { SavedMealItem(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source) }
+        savedMeals.append(SavedMeal(name: name, items: items))
+        save()
+    }
+    /// Ajoute tous les aliments d'un repas type dans un créneau (une entrée par aliment).
+    func addSavedMeal(_ meal: SavedMeal, date: Date, to: Meal) {
+        for item in meal.items {
+            add(Entry(date: date, meal: to, name: item.name, detail: item.detail, m: item.m, source: item.source))
+        }
+    }
+    func removeSavedMeal(_ id: UUID) { savedMeals.removeAll { $0.id == id }; save() }
+
     func list(_ day: Date, _ meal: Meal) -> [Entry] {
         entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) && $0.meal == meal }
     }
@@ -660,4 +702,5 @@ extension View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: r, style: .continuous))
     }
 }
+
 

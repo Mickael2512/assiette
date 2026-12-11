@@ -1,0 +1,276 @@
+import SwiftUI
+import Combine
+
+/// Mode cuisine : une étape à la fois, en gros caractères, avec minuteur
+/// quand l'étape mentionne une durée (ex. « 10 min », « 1 h 30 », « 45 s »).
+/// Page 0 = ingrédients, pages 1...N = étapes. Les minuteurs sont gardés
+/// par index d'étape : ils continuent de tourner quand on change de page.
+struct CookingModeView: View {
+    let recipe: Recipe
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+
+    /// Page 0 = ingrédients, pages 1...N = étapes (étape = page - 1).
+    @State private var page = 0
+    /// Index (0-based) des étapes marquées terminées.
+    @State private var doneSteps: Set<Int> = []
+    /// Minuteurs par index d'étape.
+    @State private var timers: [Int: StepTimer] = []
+    @State private var ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    struct StepTimer {
+        var total: Int
+        var remaining: Int
+        var running: Bool
+    }
+
+    var stepCount: Int { recipe.steps.count }
+    var isLastPage: Bool { page == stepCount }
+    /// Index de l'étape courante (0-based), -1 sur la page ingrédients.
+    var currentStep: Int { page - 1 }
+
+    // MARK: - Détection des durées
+
+    /// Extrait le groupe n d'un match sous forme d'entier, ou nil.
+    func int(_ m: NSTextCheckingResult, _ group: Int, _ text: String) -> Int? {
+        guard m.range(at: group).location != NSNotFound,
+              let r = Range(m.range(at: group), in: text) else { return nil }
+        return Int(text[r])
+    }
+
+    /// Durée en secondes de la première durée mentionnée dans le texte
+    /// (ordre du texte respecté : on garde le motif le plus à gauche).
+    /// Reconnus : « 1 h 30 », « 1h30 », « 2 h », « 1 heure », « 1 heure 30 »,
+    /// « 10 min », « 20 minutes », « 15 mn », « 45 s », « 30 secondes », « 30 sec ».
+    func firstDurationMatch(in text: String) -> Int? {
+        let patterns: [(pattern: String, seconds: (NSTextCheckingResult, String) -> Int?)] = [
+            (#"(\d+)\s*(?:h|heure)s?(?=\s*\d|\s|$|[.,;:!?])(?:\s*(\d+))?"#, { m, s in
+                guard let h = int(m, 1, s) else { return nil }
+                return h * 3600 + (int(m, 2, s) ?? 0) * 60
+            }),
+            (#"(\d+)\s*(?:min(?:ute)?s?|mn)\b"#, { m, s in
+                guard let v = int(m, 1, s) else { return nil }
+                return v * 60
+            }),
+            (#"(\d+)\s*(?:secondes?|sec|s)\b"#, { m, s in
+                int(m, 1, s)
+            }),
+        ]
+        var best: (seconds: Int, location: Int)?
+        for (pattern, compute) in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+                  let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let seconds = compute(m, text), seconds > 0 else { continue }
+            if best == nil || m.range.location < best!.location {
+                best = (seconds, m.range.location)
+            }
+        }
+        return best?.seconds
+    }
+
+    /// Durée (en secondes) de l'étape courante, ou nil.
+    var durationSeconds: Int? {
+        guard currentStep >= 0, currentStep < recipe.steps.count else { return nil }
+        return firstDurationMatch(in: recipe.steps[currentStep])
+    }
+
+    // MARK: - Minuteur
+
+    func startPauseTimer() {
+        let step = currentStep
+        guard let seconds = durationSeconds, seconds > 0 else { return }
+        if var t = timers[step] {
+            t.running.toggle()
+            timers[step] = t
+        } else {
+            timers[step] = StepTimer(total: seconds, remaining: seconds, running: true)
+        }
+    }
+
+    func resetTimer() {
+        let step = currentStep
+        guard let seconds = durationSeconds else { return }
+        timers[step] = StepTimer(total: seconds, remaining: seconds, running: false)
+    }
+
+    /// Décrémente tous les minuteurs en cours (ils survivent au changement de page).
+    func tick() {
+        for key in Array(timers.keys) {
+            guard var t = timers[key], t.running else { continue }
+            if t.remaining > 0 { t.remaining -= 1 }
+            if t.remaining == 0 { t.running = false }
+            timers[key] = t
+        }
+    }
+
+    /// « 1 h 30 », « 20 min », « 45 s ».
+    func durationLabel(_ seconds: Int) -> String {
+        if seconds >= 3600 {
+            let h = seconds / 3600, m = (seconds % 3600) / 60
+            return m > 0 ? "\(h) h \(String(format: "%02d", m))" : "\(h) h"
+        }
+        if seconds >= 60 { return "\(seconds / 60) min" }
+        return "\(seconds) s"
+    }
+
+    /// « 1:05:30 » ou « 09:30 ».
+    func countdown(_ seconds: Int) -> String {
+        if seconds >= 3600 {
+            return String(format: "%d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+        }
+        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    // MARK: - Navigation
+
+    func advance() {
+        if isLastPage { finish() } else { page += 1 }
+    }
+
+    /// Coche l'étape courante puis avance (termine sur la dernière étape).
+    /// Si l'étape est déjà cochée, la décoche sans avancer.
+    func toggleDone() {
+        let step = currentStep
+        guard step >= 0 else { return }
+        if doneSteps.contains(step) {
+            doneSteps.remove(step)
+        } else {
+            doneSteps.insert(step)
+            advance()
+        }
+    }
+
+    func finish() {
+        var r = recipe
+        r.cooked += 1
+        r.lastCooked = Date()
+        store.put(r)
+        dismiss()
+    }
+
+    // MARK: - Vues
+
+    var progressTitle: String {
+        page == 0 ? "Ingrédients" : "Étape \(page) / \(stepCount)"
+    }
+
+    var bottomLabel: String {
+        if page == 0 { return "Commencer" }
+        return isLastPage ? "Terminer" : "Suivant"
+    }
+
+    func timerCard(_ seconds: Int) -> some View {
+        let t = timers[currentStep]
+        let remaining = t?.remaining ?? seconds
+        let running = t?.running ?? false
+        let finished = t != nil && remaining == 0
+        let startLabel = t == nil ? "Démarrer" : (running ? "Pause" : "Reprendre")
+        return VStack(spacing: 14) {
+            HStack {
+                Image(systemName: "timer").font(.title2)
+                Text("Minuteur · \(durationLabel(seconds))").font(.headline)
+                Spacer()
+            }
+            if finished {
+                Label("Temps écoulé !", systemImage: "checkmark.circle.fill")
+                    .font(.system(.title2, design: .rounded).bold())
+                    .foregroundStyle(.green)
+            } else {
+                Text(countdown(remaining))
+                    .font(.system(size: 56, weight: .bold, design: .rounded).monospacedDigit())
+            }
+            HStack(spacing: 12) {
+                Button(startLabel) { startPauseTimer() }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(finished)
+                Button("Réinitialiser") { resetTimer() }
+                    .buttonStyle(.bordered).controlSize(.large)
+            }
+        }
+        .padding(18)
+        .card()
+    }
+
+    var ingredientsPage: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Ingrédients").font(.system(.largeTitle, design: .rounded).bold())
+            Text("Pour \(recipe.servings) portion\(recipe.servings > 1 ? "s" : "")")
+                .font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                if recipe.ingredients.isEmpty {
+                    Text("Aucun ingrédient listé.").foregroundStyle(.secondary)
+                } else {
+                    ForEach(recipe.ingredients, id: \.self) { Text("• \($0)") }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .card()
+        }
+        .padding()
+    }
+
+    var stepPage: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(recipe.steps[currentStep])
+                .font(.system(.title2, design: .rounded).weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let seconds = durationSeconds {
+                timerCard(seconds)
+            }
+            Button { toggleDone() } label: {
+                HStack {
+                    Image(systemName: doneSteps.contains(currentStep) ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(doneSteps.contains(currentStep) ? .green : .secondary)
+                    Text("Étape terminée").font(.headline)
+                    Spacer()
+                }
+                .padding()
+                .card()
+            }
+            .buttonStyle(.plain)
+        }
+        .padding()
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(progressTitle).font(.headline)
+                        Spacer()
+                        Text("\(page) / \(stepCount)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    ProgressView(value: Double(page), total: Double(max(1, stepCount)))
+                }
+                .padding()
+                ScrollView {
+                    if page == 0 { ingredientsPage } else { stepPage }
+                }
+                HStack(spacing: 12) {
+                    Button { if page > 0 { page -= 1 } } label: {
+                        Label("Précédent", systemImage: "chevron.left").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered).controlSize(.large)
+                    .disabled(page == 0)
+                    Button { advance() } label: {
+                        Label(bottomLabel, systemImage: isLastPage ? "checkmark" : "chevron.right")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                }
+                .padding()
+            }
+            .navigationTitle(recipe.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fermer") { dismiss() }
+                }
+            }
+            .onReceive(ticker) { _ in tick() }
+        }
+    }
+}
