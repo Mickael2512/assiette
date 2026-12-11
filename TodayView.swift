@@ -98,9 +98,22 @@ struct TodayView: View {
         }
     }
 
+    /// Salut personnalisé quand le prénom est connu (« Salut, Mickaël »).
+    var greetingName: String? {
+        guard let n = store.profile?.firstName.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty else { return nil }
+        return n
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if let name = greetingName {
+                    Section {
+                        Text("Salut, \(name) !")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
+                    }
+                }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 if canCopyYesterday {
                     Section {
