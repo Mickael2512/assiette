@@ -19,7 +19,7 @@ struct MacroBar: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(name).font(.subheadline.weight(.medium)); Spacer()
-                Text("\(Int(v)) / \(Int(goal)) g").font(.footnote).foregroundStyle(.secondary)
+                Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }
             ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
         }
@@ -30,8 +30,26 @@ struct TodayView: View {
     @Environment(Store.self) var store
     @State private var day = Date()
     @State private var adding: Meal?
+    @State private var showCopyYesterday = false
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
+
+    /// Entrées d'hier (par rapport au jour affiché, qui est aujourd'hui).
+    var yesterdayEntries: [Entry] {
+        let y = Calendar.current.date(byAdding: .day, value: -1, to: day) ?? day
+        return store.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: y) }
+    }
+    /// Proposer de reprendre hier seulement si aujourd'hui est vide et hier non vide.
+    var canCopyYesterday: Bool {
+        Calendar.current.isDateInToday(day)
+            && !store.entries.contains { Calendar.current.isDate($0.date, inSameDayAs: day) }
+            && !yesterdayEntries.isEmpty
+    }
+    func copyYesterday() {
+        for e in yesterdayEntries {
+            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source))
+        }
+    }
 
     @ViewBuilder var summary: some View {
         let t = store.total(day), g = store.goal
@@ -56,7 +74,7 @@ struct TodayView: View {
         HStack {
             Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
             Spacer()
-            Text("\(Int(store.total(day, m).kcal)) kcal").foregroundStyle(.secondary)
+            Text("\(Int(store.total(day, m).kcal)) kcal").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
         }
         .font(.headline)
         .textCase(nil)
@@ -64,8 +82,8 @@ struct TodayView: View {
 
     func entryRow(_ e: Entry) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(e.name).font(.body.weight(.medium))
-            Text(e.detail + "  " + e.m.line).font(.footnote).foregroundStyle(.secondary)
+            Text(e.name).font(.system(.body, design: .rounded).weight(.medium))
+            Text(e.detail + "  " + e.m.line).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
         }
     }
 
@@ -84,9 +102,28 @@ struct TodayView: View {
         NavigationStack {
             List {
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                if canCopyYesterday {
+                    Section {
+                        Button { showCopyYesterday = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.uturn.backward.circle.fill")
+                                    .font(.title2).foregroundStyle(.green)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Reprendre les repas d'hier").font(.system(.body, design: .rounded).weight(.semibold))
+                                    Text("\(yesterdayEntries.count) aliment\(yesterdayEntries.count > 1 ? "s" : "") · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
+                                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 ForEach(Meal.allCases) { m in mealSection(m) }
             }
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { shift(-1) } label: { Image(systemName: "chevron.left") }
@@ -94,7 +131,14 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $adding) { AddFoodView(meal: $0, day: day) }
+            .alert("Reprendre les repas d'hier ?", isPresented: $showCopyYesterday) {
+                Button("Reprendre") { copyYesterday() }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Les \(yesterdayEntries.count) aliments d'hier seront ajoutés à aujourd'hui, avec leurs quantités.")
+            }
         }
     }
 }
+
 
