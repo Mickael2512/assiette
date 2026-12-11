@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Assiette</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Pour photographier vos plats, recettes et codes-barres.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Assiette lit vos données Apple Santé pour afficher vos apports à côté de votre activité (optionnel).</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Assiette enregistre vos calories et vos macronutriments dans Apple Santé pour centraliser votre suivi alimentaire.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pour choisir une photo de plat ou de page de livre.</string>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>
