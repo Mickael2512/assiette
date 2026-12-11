@@ -35,6 +35,7 @@ struct RootView: View {
         TabView {
             TodayView().tabItem { Label("Aujourd’hui", systemImage: "chart.pie.fill") }
             RecipesView().tabItem { Label("Recettes", systemImage: "book.closed.fill") }
+            PlannerView().tabItem { Label("Semaine", systemImage: "calendar") }
             HistoryView().tabItem { Label("Historique", systemImage: "clock.fill") }
             SettingsView().tabItem { Label("Réglages", systemImage: "gearshape.fill") }
         }
@@ -56,3 +57,4 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: text)
     }
 }
+

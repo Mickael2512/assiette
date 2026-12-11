@@ -12,6 +12,8 @@
 	<string>Assiette enregistre vos calories et vos macronutriments dans Apple Santé pour centraliser votre suivi alimentaire.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pour choisir une photo de plat ou de page de livre.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Pour enregistrer votre liste de courses dans l’app Rappels.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
@@ -20,3 +22,4 @@
 	</array>
 </dict>
 </plist>
+
