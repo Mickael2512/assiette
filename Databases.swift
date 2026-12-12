@@ -2,31 +2,7 @@ import SwiftUI
 import VisionKit
 
 extension FoodDB {
-    /// USDA n'est interrogé que si l'utilisateur a saisi sa propre clé dans Réglages.
-    /// La clé de démo DEMO_KEY est inutilisable (quotas minuscules, souvent refusée).
-    static var usdaEnabled: Bool {
-        !(UserDefaults.standard.string(forKey: "usdaKey")?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-    }
-
-    static func usdaIfEnabled(_ q: String) async -> [OFFResult] {
-        guard usdaEnabled else { return [] }
-        return (try? await usda(q)) ?? []
-    }
-
-    static func usda(_ q: String) async throws -> [OFFResult] {
-        guard let key = UserDefaults.standard.string(forKey: "usdaKey")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { return [] }
-        var c = URLComponents(string: "https://api.nal.usda.gov/fdc/v1/foods/search")!
-        c.queryItems = [("query", q), ("pageSize", "12"), ("dataType", "Foundation,SR Legacy"), ("api_key", key)].map { URLQueryItem(name: $0.0, value: $0.1) }
-        let (d, _) = try await URLSession.shared.data(from: c.url!)
-        guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let fs = j["foods"] as? [[String: Any]] else { return [] }
-        return fs.compactMap { f -> OFFResult? in
-            guard let n = f["description"] as? String, let ns = f["foodNutrients"] as? [[String: Any]] else { return nil }
-            func v(_ num: String) -> Double? { ns.first { ($0["nutrientNumber"] as? String) == num }.flatMap { ($0["value"] as? NSNumber)?.doubleValue } }
-            guard let kcal = v("208") else { return nil }
-            return OFFResult(name: n, brand: "", per100: Macros(kcal: kcal, p: v("203") ?? 0, l: v("204") ?? 0, g: v("205") ?? 0), source: "USDA")
-        }
-    }
-
+    /// Recherche d'un produit par code-barres dans Open Food Facts.
     static func barcode(_ code: String) async throws -> OFFResult? {
         var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,brands,nutriments")!)
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
@@ -156,4 +132,5 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+
 

@@ -690,6 +690,14 @@ struct WeightEntry: Codable, Identifiable {
         }
     }
     func remove(_ ids: [UUID]) { entries.removeAll { ids.contains($0.id) }; save() }
+    /// Remplace une entrée du journal (même id, ex. quantité modifiée) et
+    /// sauvegarde. Ne touche pas à Santé (même comportement que la suppression).
+    func update(_ entry: Entry) {
+        if let i = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[i] = entry
+            save()
+        }
+    }
     func put(_ r: Recipe) {
         if let i = recipes.firstIndex(where: { $0.id == r.id }) { recipes[i] = r } else { recipes.insert(r, at: 0) }
         save()
@@ -716,6 +724,15 @@ extension View {
     func card(_ r: CGFloat = 22) -> some View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: r, style: .continuous))
     }
+
+    /// Ranger le clavier en tapant n'importe où dans la vue
+    /// (geste simultané : les boutons et champs restent utilisables).
+    func hideKeyboardOnTap() -> some View {
+        simultaneousGesture(TapGesture().onEnded {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        })
+    }
 }
+
 
 

@@ -35,6 +35,9 @@ struct TodayView: View {
     @State private var savingMeal: Meal?
     @State private var savedMealName = ""
     @State private var showCopyYesterday = false
+    @State private var editingEntry: Entry?
+    @State private var macroMeal: Meal?
+    @State private var showDayMacros = false
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
 
@@ -72,6 +75,13 @@ struct TodayView: View {
         }
         .padding(18)
         .card(24)
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(10)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { showDayMacros = true }
     }
 
     func mealHeader(_ m: Meal) -> some View {
@@ -82,12 +92,15 @@ struct TodayView: View {
                 Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
                 Spacer()
                 Text("\(Int(eaten)) / \(suggested) kcal").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
             .font(.headline)
             ProgressView(value: min(eaten, Double(suggested)), total: Double(max(suggested, 1)))
                 .tint(eaten > Double(suggested) ? .orange : m.color)
         }
         .textCase(nil)
+        .contentShape(Rectangle())
+        .onTapGesture { macroMeal = m }
     }
 
     /// Carte de la répartition suggérée des calories par repas
@@ -119,8 +132,11 @@ struct TodayView: View {
     func mealSection(_ m: Meal) -> some View {
         let items: [Entry] = store.list(day, m)
         return Section {
-            ForEach(items) { e in entryRow(e) }
-                .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
+            ForEach(items) { e in
+                Button { editingEntry = e } label: { entryRow(e) }
+                    .buttonStyle(.plain)
+            }
+            .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
             Menu {
                 Button { adding = m } label: { Label("Aliment…", systemImage: "carrot.fill") }
                 Button { pickingRecipe = m } label: { Label("Recette…", systemImage: "book.pages.fill") }
@@ -349,6 +365,7 @@ struct TodayView: View {
                 }
                 ForEach(Meal.allCases) { m in mealSection(m) }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
@@ -360,6 +377,15 @@ struct TodayView: View {
             .sheet(item: $adding) { AddFoodView(meal: $0, day: day) }
             .sheet(item: $pickingRecipe) { recipePicker($0) }
             .sheet(item: $pickingSavedMeal) { savedMealPicker($0) }
+            .sheet(item: $editingEntry) { EditEntryView(entry: $0) }
+            .sheet(item: $macroMeal) { m in
+                MacroDetailView(title: m.title, macros: store.total(day, m),
+                                goalKcal: Double(m.suggestedKcal(dailyGoal: store.goal.kcal)))
+            }
+            .sheet(isPresented: $showDayMacros) {
+                MacroDetailView(title: Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"),
+                                macros: store.total(day), goal: store.goal)
+            }
             .alert("Reprendre les repas d'hier ?", isPresented: $showCopyYesterday) {
                 Button("Reprendre") { copyYesterday() }
                 Button("Annuler", role: .cancel) {}
@@ -367,8 +393,10 @@ struct TodayView: View {
                 Text("Les \(yesterdayEntries.count) aliments d'hier seront ajoutés à aujourd'hui, avec leurs quantités.")
             }
         }
+        .hideKeyboardOnTap()
     }
 }
+
 
 
 

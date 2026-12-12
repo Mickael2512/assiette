@@ -54,6 +54,8 @@ struct RecipesView: View {
                     }
                 }.padding()
             }
+            .scrollDismissesKeyboard(.interactively)
+            .hideKeyboardOnTap()
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
@@ -122,6 +124,8 @@ struct RecipeDetail: View {
                 if let u = r.url, let link = URL(string: u) { Link("Voir la source", destination: link).font(.footnote) }
             }.padding()
         }
+        .scrollDismissesKeyboard(.interactively)
+        .hideKeyboardOnTap()
         .background(Color(.systemGroupedBackground)).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
@@ -229,6 +233,8 @@ struct ImportView: View {
                 if busy { HStack { ProgressView(); Text("L’IA prépare votre recette…").foregroundStyle(.secondary) } }
                 if !err.isEmpty { Text(err).foregroundStyle(.red) }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .hideKeyboardOnTap()
             .navigationTitle("Nouvelle recette").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onChange(of: photo) { _, item in book(item) }
@@ -236,4 +242,5 @@ struct ImportView: View {
         }
     }
 }
+
 

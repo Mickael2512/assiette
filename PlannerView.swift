@@ -174,6 +174,7 @@ struct PlannerView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Semaine")
             .sheet(item: $picking) { slot in
                 RecipePickerSheet(slot: slot, planner: planner)
@@ -294,10 +295,12 @@ struct RecipePickerSheet: View {
                         }
                     }
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             }
         }
     }
 }
+
 

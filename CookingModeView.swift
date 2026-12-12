@@ -4,7 +4,8 @@ import Combine
 /// Mode cuisine : une étape à la fois, en gros caractères, avec minuteur
 /// quand l'étape mentionne une durée (ex. « 10 min », « 1 h 30 », « 45 s »).
 /// Page 0 = ingrédients, pages 1...N = étapes. Les minuteurs sont gardés
-/// par index d'étape : ils continuent de tourner quand on change de page.
+/// par index d'étape : ils continuent de tourner quand on change de page
+/// et restent visibles dans un bandeau au-dessus des boutons de navigation.
 struct CookingModeView: View {
     let recipe: Recipe
     @Environment(Store.self) var store
@@ -12,8 +13,6 @@ struct CookingModeView: View {
 
     /// Page 0 = ingrédients, pages 1...N = étapes (étape = page - 1).
     @State private var page = 0
-    /// Index (0-based) des étapes marquées terminées.
-    @State private var doneSteps: Set<Int> = []
     /// Minuteurs par index d'étape.
     @State private var timers: [Int: StepTimer] = [:]
     @State private var ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -93,6 +92,13 @@ struct CookingModeView: View {
         timers[step] = StepTimer(total: seconds, remaining: seconds, running: false)
     }
 
+    /// Pause / reprise d'un minuteur depuis le bandeau (n'importe quelle étape).
+    func pauseResumeTimer(_ step: Int) {
+        guard var t = timers[step], t.remaining > 0 else { return }
+        t.running.toggle()
+        timers[step] = t
+    }
+
     /// Décrémente tous les minuteurs en cours (ils survivent au changement de page).
     func tick() {
         for key in Array(timers.keys) {
@@ -125,19 +131,6 @@ struct CookingModeView: View {
 
     func advance() {
         if isLastPage { finish() } else { page += 1 }
-    }
-
-    /// Coche l'étape courante puis avance (termine sur la dernière étape).
-    /// Si l'étape est déjà cochée, la décoche sans avancer.
-    func toggleDone() {
-        let step = currentStep
-        guard step >= 0 else { return }
-        if doneSteps.contains(step) {
-            doneSteps.remove(step)
-        } else {
-            doneSteps.insert(step)
-            advance()
-        }
     }
 
     func finish() {
@@ -218,20 +211,44 @@ struct CookingModeView: View {
             if let seconds = durationSeconds {
                 timerCard(seconds)
             }
-            Button { toggleDone() } label: {
-                HStack {
-                    Image(systemName: doneSteps.contains(currentStep) ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
-                        .foregroundStyle(doneSteps.contains(currentStep) ? .green : .secondary)
-                    Text("Étape terminée").font(.headline)
-                    Spacer()
-                }
-                .padding()
-                .card()
-            }
-            .buttonStyle(.plain)
         }
         .padding()
+    }
+
+    /// Bandeau des minuteurs démarrés, visible sur toutes les pages
+    /// (ingrédients comprise) : une ligne par minuteur, triée par index
+    /// d'étape, avec compte à rebours et pause/reprise. N'apparaît que
+    /// s'il y a au moins un minuteur démarré.
+    @ViewBuilder var activeTimersBanner: some View {
+        if !timers.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(timers.keys.sorted(), id: \.self) { step in
+                    if let t = timers[step] {
+                        HStack(spacing: 10) {
+                            Image(systemName: "timer").font(.headline)
+                            Text("Étape \(step + 1)").font(.headline)
+                            Spacer()
+                            if t.remaining == 0 {
+                                Text("Temps écoulé !")
+                                    .font(.headline)
+                                    .foregroundStyle(.green)
+                            } else {
+                                Text(countdown(t.remaining))
+                                    .font(.headline.monospacedDigit())
+                                Button { pauseResumeTimer(step) } label: {
+                                    Image(systemName: t.running ? "pause.fill" : "play.fill")
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .card()
+            .padding(.horizontal)
+            .padding(.top, 8)
+        }
     }
 
     var body: some View {
@@ -249,6 +266,7 @@ struct CookingModeView: View {
                 ScrollView {
                     if page == 0 { ingredientsPage } else { stepPage }
                 }
+                activeTimersBanner
                 HStack(spacing: 12) {
                     Button { if page > 0 { page -= 1 } } label: {
                         Label("Précédent", systemImage: "chevron.left").frame(maxWidth: .infinity)
@@ -274,3 +292,4 @@ struct CookingModeView: View {
         }
     }
 }
+

@@ -196,6 +196,8 @@ struct OnboardingView: View {
             }
             .padding()
         }
+        .scrollDismissesKeyboard(.interactively)
+        .hideKeyboardOnTap()
     }
 
     @ViewBuilder func stepView(_ step: Step) -> some View {
@@ -329,10 +331,10 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder var basesPage: some View {
-        questionShell(title: basesTitle, subtitle: "La recherche combine trois sources, sans compte :", error: nil) {
+        questionShell(title: basesTitle, subtitle: "La recherche combine deux sources, sans compte :", error: nil) {
             Label("CIQUAL 2025 (ANSES) : \(Ciqual.rows.count) aliments, hors ligne", systemImage: "leaf.fill")
             Label("Open Food Facts : produits du commerce, en ligne", systemImage: "barcode.viewfinder")
-            Label("USDA : base américaine, seulement si vous ajoutez votre clé dans Réglages", systemImage: "globe")
         }
     }
 }
+

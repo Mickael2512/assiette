@@ -175,7 +175,6 @@ struct SettingsView: View {
     @Environment(Store.self) var store
     @State private var gem = Keychain.get() ?? ""
     @AppStorage("geminiModel") private var model = "gemini-3.5-flash-lite"
-    @AppStorage("usdaKey") private var usda = ""
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
@@ -380,10 +379,9 @@ struct SettingsView: View {
                     Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
                 }
                 Section {
-                    SecureField("Clé USDA (optionnelle)", text: $usda).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Text("CIQUAL 2025 embarquée : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Bases alimentaires") } footer: {
-                    Text("Open Food Facts et USDA sont interrogées en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
+                    Text("Open Food Facts est interrogée en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
                 }
                 Section {
                     Toggle("Synchroniser avec Apple Santé", isOn: $healthSync)
@@ -401,6 +399,7 @@ struct SettingsView: View {
                 }
                 Section("Données") { Button("Effacer tout le journal", role: .destructive) { wipe = true } }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Réglages")
             .onAppear {
                 loadProfileFields()
@@ -422,6 +421,7 @@ struct SettingsView: View {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
             }
         }
+        .hideKeyboardOnTap()
     }
 }
 
@@ -467,5 +467,6 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 

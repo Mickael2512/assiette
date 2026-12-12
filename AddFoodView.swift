@@ -74,8 +74,7 @@ struct AddFoodView: View {
         run {
             if mode == 0 {
                 async let off = (try? await FoodDB.search(q)) ?? []
-                let us = await FoodDB.usdaIfEnabled(q)
-                hits = rankedCiqual(q) + (await off) + us; cands = []; picked = nil
+                hits = rankedCiqual(q) + (await off); cands = []; picked = nil
                 if hits.isEmpty { err = "Aucun résultat dans Open Food Facts et CIQUAL." }
             } else { cands = try await AI.estimate(q, nil); hits = [] }
         }
@@ -141,17 +140,46 @@ struct AddFoodView: View {
         }
     }
 
-    /// Extrait les grammes d'une portion du type « 150 g » (nil sinon).
+    /// Extrait les grammes d'une portion : « 150 g », « Andros · 100 g »
+    /// (marque devant) ou « 2 c. à soupe (27 g) » (grammes entre parenthèses).
+    /// Renvoie nil si aucun poids en grammes n'est trouvé.
     func gramsIn(_ s: String) -> Double? {
         let t = s.trimmingCharacters(in: .whitespaces)
+        if t.hasSuffix(")"), let open = t.lastIndex(of: "(") {
+            return gramsIn(String(t[t.index(after: open)..<t.index(before: t.endIndex)]))
+        }
         guard t.hasSuffix("g") else { return nil }
-        return Double(t.dropLast().trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+        // Dernier mot avant le « g » (« Andros · 100 g » → « 100 ») : la
+        // marque éventuelle devant ne gêne plus l'extraction.
+        let before = t.dropLast().trimmingCharacters(in: .whitespaces)
+        guard let last = before.split(separator: " ").last else { return nil }
+        return Double(String(last).replacingOccurrences(of: ",", with: "."))
     }
 
-    /// Détail d'une portion mise à l'échelle (« 150 g » × 1,5 → « 225 g »).
+    /// Détail d'une portion mise à l'échelle, préfixe marque conservé :
+    /// « 150 g » × 1,5 → « 225 g », « Andros · 100 g » × 1,5 → « Andros · 150 g »,
+    /// « 2 c. à soupe (27 g) » × 1,5 → « 3 c. à soupe (41 g) » (le nombre
+    /// d'unités et les grammes sont mis à jour ensemble). Si le format n'est
+    /// pas reconnu, le détail est renvoyé inchangé plutôt que cassé.
     func scaledDetail(_ detail: String, _ f: Double) -> String {
         guard f != 1, let g = gramsIn(detail) else { return detail }
-        return "\(Int((g * f).rounded())) g"
+        let newGrams = Int((g * f).rounded())
+        // Sépare le préfixe marque éventuel (« Andros · … ») de la portion.
+        var prefix = ""
+        var portion = detail
+        if let sep = detail.range(of: " · ", options: .backwards) {
+            prefix = String(detail[..<sep.upperBound])
+            portion = String(detail[sep.upperBound...])
+        }
+        if portion.hasSuffix(")"), let open = portion.lastIndex(of: "(") {
+            // « 2 c. à soupe (27 g) » : quantité en tête + grammes entre parenthèses.
+            let head = String(portion[..<open]).trimmingCharacters(in: .whitespaces)
+            guard let first = head.split(separator: " ").first,
+                  let qty = Double(String(first).replacingOccurrences(of: ",", with: ".")) else { return detail }
+            let rest = String(head.dropFirst(first.count))
+            return "\(prefix)\(formatQty(qty * f))\(rest) (\(newGrams) g)"
+        }
+        return "\(prefix)\(newGrams) g"
     }
 
     /// Normalisation pour la recherche : minuscules, sans accents, œ/æ dépliés.
@@ -228,6 +256,7 @@ struct AddFoodView: View {
                 hitRows
                 candidateRows
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(meal.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onChange(of: photo) { _, item in analyzeItem(item) }
@@ -240,8 +269,7 @@ struct AddFoodView: View {
                     try? await Task.sleep(nanoseconds: 450_000_000)
                     guard !Task.isCancelled else { return }
                     async let off = (try? await FoodDB.search(q)) ?? []
-                    let us = await FoodDB.usdaIfEnabled(q)
-                    if !Task.isCancelled { hits = rankedCiqual(q) + (await off) + us; cands = []; picked = nil }
+                    if !Task.isCancelled { hits = rankedCiqual(q) + (await off); cands = []; picked = nil }
                 }
             }
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
@@ -258,6 +286,7 @@ struct AddFoodView: View {
                 }
             }
         }
+        .hideKeyboardOnTap()
     }
 
     // MARK: - Sections extraites du body : le compilateur ne parvenait
@@ -433,7 +462,7 @@ struct AddFoodView: View {
         }
     }
 
-    /// Résultats de recherche (CIQUAL / Open Food Facts / USDA).
+    /// Résultats de recherche (CIQUAL / Open Food Facts).
     @ViewBuilder private var hitRows: some View {
         ForEach(hits) { h in
             HStack {
@@ -520,6 +549,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
