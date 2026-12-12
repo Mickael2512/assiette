@@ -73,10 +73,91 @@ enum Meal: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Macros d'un aliment (pour 100 g ou pour une portion) : calories,
+/// protéines, lipides, glucides, plus 19 nutriments détaillés façon Yazio.
+/// Les détaillés sont optionnels : nil = inconnu (ancienne entrée, recette
+/// estimée par l'IA, valeur absente de la source) — jamais un faux zéro.
+/// L'ancien `assiette.json`, sans ces clés, se décode avec nil partout
+/// (clé absente + Optional dans le Codable synthétisé).
 struct Macros: Codable, Hashable {
     var kcal = 0.0, p = 0.0, l = 0.0, g = 0.0
-    static func + (a: Macros, b: Macros) -> Macros { Macros(kcal: a.kcal + b.kcal, p: a.p + b.p, l: a.l + b.l, g: a.g + b.g) }
-    func scaled(_ f: Double) -> Macros { Macros(kcal: kcal * f, p: p * f, l: l * f, g: g * f) }
+    // Nutriments détaillés (nil = inconnu), ajoutés après kcal/p/l/g
+    // pour ne casser aucun appel existant.
+    var water: Double? = nil               // g
+    var sugars: Double? = nil              // g
+    var fibers: Double? = nil              // g
+    var alcohol: Double? = nil             // g
+    var saturatedFat: Double? = nil        // g
+    var monounsaturatedFat: Double? = nil  // g
+    var polyunsaturatedFat: Double? = nil  // g
+    var cholesterol: Double? = nil         // mg
+    var salt: Double? = nil                // g
+    var sodium: Double? = nil              // mg
+    var calcium: Double? = nil             // mg
+    var iron: Double? = nil                // mg
+    var magnesium: Double? = nil           // mg
+    var potassium: Double? = nil           // mg
+    var zinc: Double? = nil                // mg
+    var vitaminC: Double? = nil            // mg
+    var vitaminD: Double? = nil            // µg
+    var vitaminE: Double? = nil            // mg
+    var vitaminK: Double? = nil            // µg
+
+    /// Somme de deux valeurs détaillées : le total ne compte que les
+    /// valeurs connues ; inconnu + inconnu reste inconnu.
+    private static func add(_ a: Double?, _ b: Double?) -> Double? {
+        switch (a, b) {
+        case let (x?, y?): return x + y
+        case let (x?, nil): return x
+        case let (nil, y?): return y
+        case (nil, nil): return nil
+        }
+    }
+
+    static func + (a: Macros, b: Macros) -> Macros {
+        Macros(kcal: a.kcal + b.kcal, p: a.p + b.p, l: a.l + b.l, g: a.g + b.g,
+               water: add(a.water, b.water),
+               sugars: add(a.sugars, b.sugars),
+               fibers: add(a.fibers, b.fibers),
+               alcohol: add(a.alcohol, b.alcohol),
+               saturatedFat: add(a.saturatedFat, b.saturatedFat),
+               monounsaturatedFat: add(a.monounsaturatedFat, b.monounsaturatedFat),
+               polyunsaturatedFat: add(a.polyunsaturatedFat, b.polyunsaturatedFat),
+               cholesterol: add(a.cholesterol, b.cholesterol),
+               salt: add(a.salt, b.salt),
+               sodium: add(a.sodium, b.sodium),
+               calcium: add(a.calcium, b.calcium),
+               iron: add(a.iron, b.iron),
+               magnesium: add(a.magnesium, b.magnesium),
+               potassium: add(a.potassium, b.potassium),
+               zinc: add(a.zinc, b.zinc),
+               vitaminC: add(a.vitaminC, b.vitaminC),
+               vitaminD: add(a.vitaminD, b.vitaminD),
+               vitaminE: add(a.vitaminE, b.vitaminE),
+               vitaminK: add(a.vitaminK, b.vitaminK))
+    }
+    func scaled(_ f: Double) -> Macros {
+        Macros(kcal: kcal * f, p: p * f, l: l * f, g: g * f,
+               water: water.map { $0 * f },
+               sugars: sugars.map { $0 * f },
+               fibers: fibers.map { $0 * f },
+               alcohol: alcohol.map { $0 * f },
+               saturatedFat: saturatedFat.map { $0 * f },
+               monounsaturatedFat: monounsaturatedFat.map { $0 * f },
+               polyunsaturatedFat: polyunsaturatedFat.map { $0 * f },
+               cholesterol: cholesterol.map { $0 * f },
+               salt: salt.map { $0 * f },
+               sodium: sodium.map { $0 * f },
+               calcium: calcium.map { $0 * f },
+               iron: iron.map { $0 * f },
+               magnesium: magnesium.map { $0 * f },
+               potassium: potassium.map { $0 * f },
+               zinc: zinc.map { $0 * f },
+               vitaminC: vitaminC.map { $0 * f },
+               vitaminD: vitaminD.map { $0 * f },
+               vitaminE: vitaminE.map { $0 * f },
+               vitaminK: vitaminK.map { $0 * f })
+    }
     var line: String { "\(Int(kcal.rounded())) kcal · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
 }
 
@@ -733,6 +814,7 @@ extension View {
         })
     }
 }
+
 
 
 

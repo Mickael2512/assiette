@@ -89,7 +89,31 @@ enum FoodDB {
             if let b = p["brands"] as? [String] { brands = b.joined(separator: ", ") }
             else if let b = p["brands"] as? String { brands = b }
             else { brands = "" }
-            return OFFResult(name: n, brand: brands, per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0))
+            var m = Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0)
+            // Nutriments détaillés (pour 100 g) : OFF les donne en grammes.
+            // Champ absent ou non numérique → nil (inconnu), jamais un faux zéro.
+            // L'eau n'est pas fournie par OFF : elle reste nil.
+            m.fibers = v("fiber_100g")
+            m.sugars = v("sugars_100g")
+            m.saturatedFat = v("saturated-fat_100g")
+            m.monounsaturatedFat = v("monounsaturated-fat_100g")
+            m.polyunsaturatedFat = v("polyunsaturated-fat_100g")
+            m.alcohol = v("alcohol_100g")
+            m.salt = v("salt_100g")
+            // Grammes → milligrammes.
+            m.cholesterol = v("cholesterol_100g").map { $0 * 1000 }
+            m.sodium = v("sodium_100g").map { $0 * 1000 }
+            m.calcium = v("calcium_100g").map { $0 * 1000 }
+            m.iron = v("iron_100g").map { $0 * 1000 }
+            m.magnesium = v("magnesium_100g").map { $0 * 1000 }
+            m.potassium = v("potassium_100g").map { $0 * 1000 }
+            m.zinc = v("zinc_100g").map { $0 * 1000 }
+            m.vitaminC = v("vitamin-c_100g").map { $0 * 1000 }
+            m.vitaminE = v("vitamin-e_100g").map { $0 * 1000 }
+            // Grammes → microgrammes.
+            m.vitaminD = v("vitamin-d_100g").map { $0 * 1_000_000 }
+            m.vitaminK = v("vitamin-k_100g").map { $0 * 1_000_000 }
+            return OFFResult(name: n, brand: brands, per100: m)
         }
     }
 }
@@ -135,4 +159,5 @@ enum Importer {
         return (dto, data)
     }
 }
+
 

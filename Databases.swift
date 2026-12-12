@@ -12,8 +12,26 @@ extension FoodDB {
         func v(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
         // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
         guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
+        // Nutriments détaillés (batch 9) : Open Food Facts les donne en g/100 g ;
+        // conversion en mg (× 1 000) ou µg (× 1 000 000) selon le champ Macros.
+        // Champ absent = inconnu (nil). L'eau n'est pas fournie par OFF.
         return OFFResult(name: p["product_name"] as? String ?? "Produit", brand: p["brands"] as? String ?? "",
-                         per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0))
+                         per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
+                                        water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
+                                        alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
+                                        monounsaturatedFat: v("monounsaturated-fat_100g"),
+                                        polyunsaturatedFat: v("polyunsaturated-fat_100g"),
+                                        cholesterol: v("cholesterol_100g").map { $0 * 1000 },
+                                        salt: v("salt_100g"), sodium: v("sodium_100g").map { $0 * 1000 },
+                                        calcium: v("calcium_100g").map { $0 * 1000 },
+                                        iron: v("iron_100g").map { $0 * 1000 },
+                                        magnesium: v("magnesium_100g").map { $0 * 1000 },
+                                        potassium: v("potassium_100g").map { $0 * 1000 },
+                                        zinc: v("zinc_100g").map { $0 * 1000 },
+                                        vitaminC: v("vitamin-c_100g").map { $0 * 1000 },
+                                        vitaminD: v("vitamin-d_100g").map { $0 * 1_000_000 },
+                                        vitaminE: v("vitamin-e_100g").map { $0 * 1000 },
+                                        vitaminK: v("vitamin-k_100g").map { $0 * 1_000_000 }))
     }
 }
 
@@ -31,12 +49,41 @@ enum Ciqual {
     static func num(_ s: String) -> Double {
         Double(s.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "<", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
     }
+    /// Champ optionnel de l'extrait embarqué : vide = inconnu (nil), sinon nombre.
+    static func optNum(_ s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        if t.isEmpty { return nil }
+        return Double(t.replacingOccurrences(of: ",", with: "."))
+    }
     /// Vrai quand les lignes viennent d'un fichier importé manuellement (il prime sur la base embarquée).
     static var manualLoaded = false
 
     static func parse(_ t: String) -> [OFFResult] {
         let lines = t.split(whereSeparator: \.isNewline).map(String.init)
         guard let h = lines.first else { return [] }
+        // Base embarquée (batch 9) : 24 colonnes positionnelles
+        // nom;kcal;p;g;l;eau;sucres;fibres;alcool;ags;agmi;agpi;cholesterol;
+        // sel;sodium;calcium;fer;magnesium;potassium;zinc;vitC;vitD;vitE;vitK
+        // (champ vide = inconnu ; 0 = traces ou sous le seuil).
+        // Attention : p;g;l dans le fichier, Macros(kcal:p:l:g:) dans le code.
+        if h.hasPrefix("nom;kcal;p;g;l;") {
+            return lines.dropFirst().compactMap { ln -> OFFResult? in
+                let c = split(ln, ";")
+                guard c.count >= 24 else { return nil }
+                return OFFResult(name: c[0], brand: "", per100: Macros(
+                    kcal: num(c[1]), p: num(c[2]), l: num(c[4]), g: num(c[3]),
+                    water: optNum(c[5]), sugars: optNum(c[6]), fibers: optNum(c[7]),
+                    alcohol: optNum(c[8]), saturatedFat: optNum(c[9]),
+                    monounsaturatedFat: optNum(c[10]), polyunsaturatedFat: optNum(c[11]),
+                    cholesterol: optNum(c[12]), salt: optNum(c[13]), sodium: optNum(c[14]),
+                    calcium: optNum(c[15]), iron: optNum(c[16]), magnesium: optNum(c[17]),
+                    potassium: optNum(c[18]), zinc: optNum(c[19]), vitaminC: optNum(c[20]),
+                    vitaminD: optNum(c[21]), vitaminE: optNum(c[22]), vitaminK: optNum(c[23])),
+                    source: "CIQUAL")
+            }
+        }
+        // Fichier importé manuellement (ancien format) : colonnes repérées par
+        // l'en-tête, nutriments détaillés inconnus (nil).
         let sep: Character = h.contains(";") ? ";" : (h.contains("\t") ? "\t" : ",")
         let cols = split(h, sep).map { $0.lowercased() }
         func idx(_ f: (String) -> Bool) -> Int? { cols.firstIndex(where: f) }
@@ -54,10 +101,13 @@ enum Ciqual {
         rows = []
         manualLoaded = false
         // 1. Base embarquée : table CIQUAL 2025 (ANSES), 3 341 aliments, hors ligne,
-        //    embarquée en dur dans le code (CiqualData) : les fichiers CSV n'étaient
-        //    pas retrouvés dans le bundle à l'exécution (0 aliments affichés).
+        //    embarquée en dur dans le code (CiqualData, 4 fichiers, 23 valeurs par
+        //    aliment depuis le batch 9) : les fichiers CSV n'étaient pas retrouvés
+        //    dans le bundle à l'exécution (0 aliments affichés).
         rows += parse(CiqualData.csv1)
         rows += parse(CiqualData.csv2)
+        rows += parse(CiqualData.csv3)
+        rows += parse(CiqualData.csv4)
         // 2. Fichier importé manuellement : il prime et remplace la base embarquée.
         if let d = try? Data(contentsOf: file),
            let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
@@ -132,5 +182,6 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+
 
 
