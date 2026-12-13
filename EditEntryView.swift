@@ -216,7 +216,7 @@ struct EditEntryView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .hideKeyboardOnTap()
+            .keyboardDismissToolbar()
             .navigationTitle("Modifier la quantité")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -264,3 +264,4 @@ struct EditEntryView: View {
         dismiss()
     }
 }
+

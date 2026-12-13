@@ -876,14 +876,23 @@ extension View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: r, style: .continuous))
     }
 
-    /// Ranger le clavier en tapant n'importe où dans la vue
-    /// (geste simultané : les boutons et champs restent utilisables).
-    func hideKeyboardOnTap() -> some View {
-        simultaneousGesture(TapGesture().onEnded {
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        })
+    /// Bouton « Terminé » au-dessus du clavier pour le ranger.
+    /// Remplace l'ancien geste « taper n'importe où » : malgré le geste
+    /// simultané, il empêchait les touches sur les boutons, les lignes
+    /// des listes et les jours du calendrier de date de naissance.
+    /// Le défilement range aussi le clavier (scrollDismissesKeyboard).
+    func keyboardDismissToolbar() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Terminé") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
     }
 }
+
 
 
 

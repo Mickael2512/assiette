@@ -396,9 +396,10 @@ struct TodayView: View {
                 Text("Les \(yesterdayEntries.count) aliments d'hier seront ajoutés à aujourd'hui, avec leurs quantités.")
             }
         }
-        .hideKeyboardOnTap()
+        .keyboardDismissToolbar()
     }
 }
+
 
 
 

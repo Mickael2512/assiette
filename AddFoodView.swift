@@ -340,7 +340,7 @@ struct AddFoodView: View {
                 }
             }
         }
-        .hideKeyboardOnTap()
+        .keyboardDismissToolbar()
     }
 
     // MARK: - Sections extraites du body : le compilateur ne parvenait
@@ -603,6 +603,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

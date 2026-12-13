@@ -433,7 +433,7 @@ struct SettingsView: View {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
             }
         }
-        .hideKeyboardOnTap()
+        .keyboardDismissToolbar()
     }
 }
 
@@ -479,6 +479,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

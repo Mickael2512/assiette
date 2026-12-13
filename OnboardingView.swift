@@ -197,7 +197,7 @@ struct OnboardingView: View {
             .padding()
         }
         .scrollDismissesKeyboard(.interactively)
-        .hideKeyboardOnTap()
+        .keyboardDismissToolbar()
     }
 
     @ViewBuilder func stepView(_ step: Step) -> some View {
@@ -337,4 +337,5 @@ struct OnboardingView: View {
         }
     }
 }
+
 

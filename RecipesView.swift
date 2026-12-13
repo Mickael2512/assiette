@@ -55,7 +55,7 @@ struct RecipesView: View {
                 }.padding()
             }
             .scrollDismissesKeyboard(.interactively)
-            .hideKeyboardOnTap()
+            .keyboardDismissToolbar()
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
@@ -125,7 +125,7 @@ struct RecipeDetail: View {
             }.padding()
         }
         .scrollDismissesKeyboard(.interactively)
-        .hideKeyboardOnTap()
+        .keyboardDismissToolbar()
         .background(Color(.systemGroupedBackground)).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
@@ -234,7 +234,7 @@ struct ImportView: View {
                 if !err.isEmpty { Text(err).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
-            .hideKeyboardOnTap()
+            .keyboardDismissToolbar()
             .navigationTitle("Nouvelle recette").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onChange(of: photo) { _, item in book(item) }
@@ -242,5 +242,6 @@ struct ImportView: View {
         }
     }
 }
+
 
 
