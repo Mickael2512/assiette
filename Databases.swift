@@ -15,7 +15,8 @@ extension FoodDB {
         // Nutriments détaillés (batch 9) : Open Food Facts les donne en g/100 g ;
         // conversion en mg (× 1 000) ou µg (× 1 000 000) selon le champ Macros.
         // Champ absent = inconnu (nil). L'eau n'est pas fournie par OFF.
-        return OFFResult(name: p["product_name"] as? String ?? "Produit", brand: p["brands"] as? String ?? "",
+        let name = p["product_name"] as? String ?? "Produit"
+        return OFFResult(name: name, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
                                         alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
@@ -182,6 +183,7 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+
 
 
 

@@ -74,6 +74,18 @@ enum AI {
 struct OFFResult: Identifiable { let id = UUID(); var name: String; var brand: String; var per100: Macros; var source = "Open Food Facts" }
 
 enum FoodDB {
+    /// Nettoie une marque Open Food Facts : retire le préfixe de langue
+    /// (« xx: », « fr: »…) renvoyé par l'API de recherche, et la marque
+    /// elle-même si elle ne fait que répéter le nom du produit.
+    static func cleanBrand(_ brand: String, productName: String) -> String {
+        var b = brand.trimmingCharacters(in: .whitespaces)
+        if b.count > 3, b[b.index(b.startIndex, offsetBy: 2)] == ":",
+           b.prefix(2).allSatisfy({ $0.isLetter && $0.isLowercase }) {
+            b = String(b.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+        }
+        return b.caseInsensitiveCompare(productName) == .orderedSame ? "" : b
+    }
+
     static func search(_ q: String) async throws -> [OFFResult] {
         var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
         c.queryItems = [("q", q), ("page_size", "20"), ("fields", "product_name,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
@@ -86,9 +98,17 @@ enum FoodDB {
             // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
             guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
             let brands: String
-            if let b = p["brands"] as? [String] { brands = b.joined(separator: ", ") }
-            else if let b = p["brands"] as? String { brands = b }
+            if let b = p["brands"] as? [String] { brands = b.map { cleanBrand($0, productName: n) }.filter { !$0.isEmpty }.joined(separator: ", ") }
+            else if let b = p["brands"] as? String { brands = cleanBrand(b, productName: n) }
             else { brands = "" }
+            // Cohérence énergie/macros : Open Food Facts contient des fiches
+            // fausses (kJ saisis en kcal, valeurs par portion…). Si les trois
+            // macros sont connues et que l'énergie déclarée s'écarte très loin
+            // de 4P + 9L + 4G (+ fibres et alcool), la fiche est écartée.
+            if let p100 = v("proteins_100g"), let l100 = v("fat_100g"), let g100 = v("carbohydrates_100g") {
+                let macroKcal = 4 * p100 + 9 * l100 + 4 * g100 + 2 * (v("fiber_100g") ?? 0) + 7 * (v("alcohol_100g") ?? 0)
+                if kcal > 60, kcal > macroKcal * 1.6 + 30 || kcal < macroKcal * 0.5 { return nil }
+            }
             var m = Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0)
             // Nutriments détaillés (pour 100 g) : OFF les donne en grammes.
             // Champ absent ou non numérique → nil (inconnu), jamais un faux zéro.
@@ -159,5 +179,6 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
