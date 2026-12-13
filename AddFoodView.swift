@@ -39,7 +39,12 @@ struct AddFoodView: View {
         var dict: [String: R] = [:]
         for e in store.entries {
             if var r = dict[e.name] {
-                r.count += 1; r.last = max(r.last, e.date); dict[e.name] = r
+                r.count += 1
+                // Quantité/macros/source de la DERNIÈRE occurrence, pas de la première.
+                if e.date >= r.last {
+                    r.last = e.date; r.detail = e.detail; r.m = e.m; r.source = e.source
+                }
+                dict[e.name] = r
             } else {
                 dict[e.name] = R(name: e.name, count: 1, last: e.date, detail: e.detail, m: e.m, source: e.source)
             }
@@ -68,14 +73,41 @@ struct AddFoodView: View {
         busy = true; err = ""
         Task { do { try await job() } catch { err = error.localizedDescription }; busy = false }
     }
+    /// Vrai si l'erreur vient du réseau (hors-ligne, délai dépassé…) plutôt
+    /// que du service Open Food Facts lui-même.
+    static func isNetworkError(_ error: Error) -> Bool {
+        guard let e = error as? URLError else { return false }
+        switch e.code {
+        case .notConnectedToInternet, .networkConnectionLost, .timedOut,
+             .cannotFindHost, .cannotConnectToHost, .dataNotAllowed:
+            return true
+        default:
+            return false
+        }
+    }
     func go() {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         run {
             if mode == 0 {
-                async let off = (try? await FoodDB.search(q)) ?? []
-                hits = rankedCiqual(q) + (await off); cands = []; picked = nil
-                if hits.isEmpty { err = "Aucun résultat dans Open Food Facts et CIQUAL." }
+                // CIQUAL est local : ses résultats s'affichent même hors-ligne.
+                // L'erreur Open Food Facts est capturée pour distinguer
+                // « pas de connexion » de « aucun résultat ».
+                let ciqual = rankedCiqual(q)
+                var off: [OFFResult] = []
+                var offError: Error?
+                do { off = try await FoodDB.search(q) } catch { offError = error }
+                hits = ciqual + off; cands = []; picked = nil
+                if let offError {
+                    let cause = Self.isNetworkError(offError)
+                        ? "Pas de connexion internet"
+                        : "Open Food Facts injoignable pour le moment"
+                    err = hits.isEmpty
+                        ? "\(cause), et aucun résultat CIQUAL pour cette recherche."
+                        : "\(cause) : seuls les résultats CIQUAL sont affichés."
+                } else if hits.isEmpty {
+                    err = "Aucun résultat dans Open Food Facts et CIQUAL."
+                }
             } else { cands = try await AI.estimate(q, nil); hits = [] }
         }
     }
@@ -91,8 +123,14 @@ struct AddFoodView: View {
     }
     func lookup(_ code: String) {
         run {
-            if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; cands = [] }
-            else { err = "Produit introuvable dans Open Food Facts." }
+            do {
+                if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; cands = [] }
+                else { err = "Produit introuvable dans Open Food Facts." }
+            } catch {
+                err = Self.isNetworkError(error)
+                    ? "Pas de connexion internet : impossible de vérifier ce code-barres."
+                    : error.localizedDescription
+            }
         }
     }
 
@@ -123,8 +161,8 @@ struct AddFoodView: View {
     /// Étoile favori (pleine si déjà favori).
     func starButton(name: String, source: String, fav: FavFood) -> some View {
         Button { store.toggleFavorite(fav) } label: {
-            Image(systemName: store.isFavorite(name: name, source: source) ? "star.fill" : "star")
-                .foregroundStyle(store.isFavorite(name: name, source: source) ? .yellow : .secondary)
+            Image(systemName: store.isFavorite(name: name, source: source, detail: fav.detail) ? "star.fill" : "star")
+                .foregroundStyle(store.isFavorite(name: name, source: source, detail: fav.detail) ? .yellow : .secondary)
         }
         .buttonStyle(.plain)
     }
@@ -264,12 +302,28 @@ struct AddFoodView: View {
                 guard mode == 0 else { return }
                 searchTask?.cancel()
                 let q = v.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard q.count >= 3 else { hits = []; return }
+                guard q.count >= 3 else { hits = []; err = ""; return }
                 searchTask = Task {
                     try? await Task.sleep(nanoseconds: 450_000_000)
                     guard !Task.isCancelled else { return }
-                    async let off = (try? await FoodDB.search(q)) ?? []
-                    if !Task.isCancelled { hits = rankedCiqual(q) + (await off); cands = []; picked = nil }
+                    // Même logique que go() : l'erreur Open Food Facts est
+                    // capturée pour signaler le hors-ligne pendant la frappe.
+                    let ciqual = rankedCiqual(q)
+                    var off: [OFFResult] = []
+                    var offError: Error?
+                    do { off = try await FoodDB.search(q) } catch { offError = error }
+                    guard !Task.isCancelled else { return }
+                    hits = ciqual + off; cands = []; picked = nil
+                    if let offError {
+                        let cause = Self.isNetworkError(offError)
+                            ? "Pas de connexion internet"
+                            : "Open Food Facts injoignable pour le moment"
+                        err = hits.isEmpty
+                            ? "\(cause), et aucun résultat CIQUAL pour cette recherche."
+                            : "\(cause) : seuls les résultats CIQUAL sont affichés."
+                    } else {
+                        err = ""
+                    }
                 }
             }
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
@@ -549,6 +603,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

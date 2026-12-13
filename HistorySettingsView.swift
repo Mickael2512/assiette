@@ -261,20 +261,22 @@ struct SettingsView: View {
         let f = store.fasting
         fastingMode = f.mode
         customFastingHours = f.customFastingHours
-        windowStartDate = Calendar.current.date(bySettingHour: f.windowStartHour, minute: 0, second: 0, of: Date()) ?? Date()
+        windowStartDate = Calendar.current.date(bySettingHour: f.windowStartHour, minute: f.windowStartMinute, second: 0, of: Date()) ?? Date()
     }
     /// Enregistre les réglages de jeûne.
     func syncFasting() {
         let hour = Calendar.current.component(.hour, from: windowStartDate)
-        store.updateFasting(FastingSettings(mode: fastingMode, windowStartHour: hour, customFastingHours: customFastingHours))
+        let minute = Calendar.current.component(.minute, from: windowStartDate)
+        store.updateFasting(FastingSettings(mode: fastingMode, windowStartHour: hour, windowStartMinute: minute, customFastingHours: customFastingHours))
     }
-    /// Résumé de la fenêtre de repas (« Fenêtre de repas : 12:00 – 20:00 (8 h) · jeûne 16 h »).
+    /// Résumé de la fenêtre de repas (« Fenêtre de repas : 12:30 – 20:30 (8 h) · jeûne 16 h »).
     var fastingSummary: String {
         let hour = Calendar.current.component(.hour, from: windowStartDate)
-        let f = FastingSettings(mode: fastingMode, windowStartHour: hour, customFastingHours: customFastingHours)
+        let minute = Calendar.current.component(.minute, from: windowStartDate)
+        let f = FastingSettings(mode: fastingMode, windowStartHour: hour, windowStartMinute: minute, customFastingHours: customFastingHours)
         guard let eat = f.eatingHours, let fast = f.fastingHours else { return "" }
         let end = (f.windowStartHour + eat) % 24
-        return "Fenêtre de repas : \(String(format: "%02d:00", f.windowStartHour)) – \(String(format: "%02d:00", end)) (\(eat) h) · jeûne \(fast) h."
+        return "Fenêtre de repas : \(String(format: "%02d:%02d", f.windowStartHour, f.windowStartMinute)) – \(String(format: "%02d:%02d", end, f.windowStartMinute)) (\(eat) h) · jeûne \(fast) h."
     }
     var healthStatusText: String {
         switch healthStatus {
@@ -390,6 +392,11 @@ struct SettingsView: View {
                                 Task { @MainActor in
                                     await HealthKitManager.shared.requestAuthorization()
                                     healthStatus = HealthKitManager.shared.status
+                                    // Refusé ou Santé indisponible : le toggle ne doit
+                                    // pas rester activé alors que rien ne se synchronise.
+                                    if healthStatus == .denied || healthStatus == .unavailable {
+                                        healthSync = false
+                                    }
                                 }
                             }
                         }
@@ -407,6 +414,11 @@ struct SettingsView: View {
                 Task { @MainActor in
                     HealthKitManager.shared.refreshStatus()
                     healthStatus = HealthKitManager.shared.status
+                    // Même cohérence à l'ouverture : si l'autorisation a été
+                    // retirée entre-temps, le toggle repasse à désactivé.
+                    if healthSync && (healthStatus == .denied || healthStatus == .unavailable) {
+                        healthSync = false
+                    }
                 }
             }
             .alert("Objectifs recalculés", isPresented: $showRecalc) {
@@ -467,6 +479,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

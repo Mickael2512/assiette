@@ -273,13 +273,16 @@ enum FastingMode: String, Codable, CaseIterable, Identifiable {
 }
 
 /// Réglages du jeûne intermittent. La fenêtre de repas commence à
-/// `windowStartHour` (défaut 12 h) et dure `24 − heures de jeûne`
-/// (8 h pour 16:8, 1 h pour OMAD). Le jeûne ne modifie pas le calcul
-/// des calories (TDEE inchangé) : il organise seulement les repas.
+/// `windowStartHour`:`windowStartMinute` (défaut 12:00) et dure
+/// `24 − heures de jeûne` (8 h pour 16:8, 1 h pour OMAD). Le jeûne ne
+/// modifie pas le calcul des calories (TDEE inchangé) : il organise
+/// seulement les repas.
 struct FastingSettings: Codable {
     var mode: FastingMode = .off
     /// Heure de début de la fenêtre de repas (0–23), défaut 12.
     var windowStartHour: Int = 12
+    /// Minutes de début de la fenêtre de repas (0–59), défaut 0.
+    var windowStartMinute: Int = 0
     /// Heures de jeûne du mode personnalisé (12–23), défaut 16.
     var customFastingHours: Int = 16
 
@@ -298,7 +301,7 @@ struct FastingSettings: Codable {
         guard let eat = eatingHours else { return nil }
         let cal = Calendar.current
         let startOfDay = cal.startOfDay(for: now)
-        guard let windowStart = cal.date(byAdding: .hour, value: windowStartHour, to: startOfDay) else { return nil }
+        guard let windowStart = cal.date(byAdding: .minute, value: windowStartHour * 60 + windowStartMinute, to: startOfDay) else { return nil }
         let windowEnd = windowStart.addingTimeInterval(TimeInterval(eat * 3600))
         if now >= windowStart && now < windowEnd { return .eating(endsAt: windowEnd) }
         if now < windowStart {
@@ -309,6 +312,22 @@ struct FastingSettings: Codable {
         }
         let nextStart = cal.date(byAdding: .day, value: 1, to: windowStart)!
         return .fasting(resumesAt: nextStart)
+    }
+}
+
+extension FastingSettings {
+    enum CodingKeys: String, CodingKey { case mode, windowStartHour, windowStartMinute, customFastingHours }
+
+    /// Décodage rétrocompatible : un ancien `assiette.json` sans
+    /// `windowStartMinute` se charge avec minute = 0, sans réinitialiser
+    /// les réglages de jeûne. Dans une extension pour conserver
+    /// l'initialiseur memberwise.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decode(FastingMode.self, forKey: .mode)
+        windowStartHour = try c.decode(Int.self, forKey: .windowStartHour)
+        windowStartMinute = try c.decodeIfPresent(Int.self, forKey: .windowStartMinute) ?? 0
+        customFastingHours = try c.decode(Int.self, forKey: .customFastingHours)
     }
 }
 
@@ -775,11 +794,13 @@ private struct LossyArray<Element: Decodable>: Decodable {
 
     // MARK: - Favoris
 
-    func isFavorite(name: String, source: String) -> Bool {
-        favorites.contains { $0.name == name && $0.source == source }
+    /// Un favori est identifié par nom + source + détail (la portion) :
+    /// deux portions du même aliment sont deux favoris distincts.
+    func isFavorite(name: String, source: String, detail: String) -> Bool {
+        favorites.contains { $0.name == name && $0.source == source && $0.detail == detail }
     }
     func toggleFavorite(_ f: FavFood) {
-        if let i = favorites.firstIndex(where: { $0.name == f.name && $0.source == f.source }) {
+        if let i = favorites.firstIndex(where: { $0.name == f.name && $0.source == f.source && $0.detail == f.detail }) {
             favorites.remove(at: i)
         } else {
             favorites.append(f)
@@ -863,6 +884,7 @@ extension View {
         })
     }
 }
+
 
 
 

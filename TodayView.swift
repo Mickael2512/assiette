@@ -310,7 +310,10 @@ struct TodayView: View {
                 Spacer()
                 Text("\(total) / \(goal) ml").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
             }
-            HStack(spacing: 4) {
+            // Grille qui passe à la ligne : à ~100 kg (objectif 3 500 ml =
+            // 14 verres), un HStack débordait de l'écran.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 28), spacing: 4)],
+                      alignment: .leading, spacing: 6) {
                 ForEach(0..<glassCount, id: \.self) { i in
                     Button {
                         if i < filled { store.addWaterMl(-250, day: day) }
@@ -396,6 +399,7 @@ struct TodayView: View {
         .hideKeyboardOnTap()
     }
 }
+
 
 
 
