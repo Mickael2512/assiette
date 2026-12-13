@@ -189,5 +189,6 @@ pas la permission Actions, elle ne peut donc pas modifier ce fichier).
 Le journal et les recettes sont stockés localement sur l'iPhone
 (`assiette.json` dans Documents, images des recettes dans
 `Documents/recipe-images/`). Aucun compte, aucune donnée envoyée ailleurs que
-vers Open Food Facts, USDA et Gemini selon les fonctions utilisées.
+vers Open Food Facts et Gemini selon les fonctions utilisées.
+
 
