@@ -171,6 +171,7 @@ struct HistoryView: View {
     }
 }
 
+
 struct SettingsView: View {
     @Environment(Store.self) var store
     @State private var gem = Keychain.get() ?? ""
@@ -286,154 +287,333 @@ struct SettingsView: View {
         case .denied: return "Refusé : autorisez Assiette dans Réglages > Santé > Accès aux données."
         }
     }
+    /// Relit le statut Santé et garde le toggle cohérent avec l'autorisation.
+    func refreshHealthStatus() {
+        Task { @MainActor in
+            HealthKitManager.shared.refreshStatus()
+            healthStatus = HealthKitManager.shared.status
+            // Si l'autorisation a été retirée entre-temps, le toggle ne doit
+            // pas rester activé alors que rien ne se synchronise.
+            if healthSync && (healthStatus == .denied || healthStatus == .unavailable) {
+                healthSync = false
+            }
+        }
+    }
+
+    // MARK: - Accueil des réglages (catégories)
+
     var body: some View {
-        @Bindable var s = store
         NavigationStack {
             Form {
                 Section {
-                    TextField("Prénom", text: $firstName).autocorrectionDisabled()
-                        .onChange(of: firstName) { _, _ in syncProfileIfValid() }
-                    DatePicker("Date de naissance", selection: $birthDate, in: ...Date(), displayedComponents: .date)
-                        .datePickerStyle(.compact)
-                        .onChange(of: birthDate) { _, _ in syncProfileIfValid() }
-                    Picker("Sexe", selection: $sex) {
-                        ForEach(Sexe.allCases) { Text($0.title).tag($0) }
-                    }.pickerStyle(.segmented)
-                        .onChange(of: sex) { _, _ in syncProfileIfValid() }
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Taille (cm)").font(.footnote).foregroundStyle(.secondary)
-                            TextField("180", text: $heightText).keyboardType(.decimalPad)
-                                .onChange(of: heightText) { _, _ in syncProfileIfValid() }
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Poids (kg)").font(.footnote).foregroundStyle(.secondary)
-                            TextField("80", text: $weightText).keyboardType(.decimalPad)
-                                .onChange(of: weightText) { _, _ in syncProfileIfValid() }
-                        }
+                    NavigationLink { profilPage } label: {
+                        settingsRow("Profil", icon: "person.fill",
+                                    value: store.profile?.firstName ?? "À compléter")
                     }
-                    ActivityCardPicker(selection: $activity)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .onChange(of: activity) { _, _ in syncProfileIfValid() }
-                    GoalCardPicker(selection: $goal)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .onChange(of: goal) { _, _ in syncProfileIfValid() }
-                    if goal.needsPace {
-                        Picker("Rythme", selection: $pace) {
-                            Text("0,25 kg / sem.").tag(0.25)
-                            Text("0,5 kg / sem.").tag(0.5)
-                            Text("0,75 kg / sem.").tag(0.75)
-                        }.pickerStyle(.segmented)
-                            .onChange(of: pace) { _, _ in syncProfileIfValid() }
-                        TextField("Poids cible (kg, facultatif)", text: $targetWeightText)
-                            .keyboardType(.decimalPad)
-                            .onChange(of: targetWeightText) { _, _ in syncProfileIfValid() }
+                    NavigationLink { objectifsPage } label: {
+                        settingsRow("Mes objectifs", icon: "target",
+                                    value: "\(Int(store.goal.kcal)) kcal · P \(Int(store.goal.p)) · L \(Int(store.goal.l)) · G \(Int(store.goal.g))")
                     }
-                    if let msg = profileValidationMessage {
-                        Text(msg).font(.footnote).foregroundStyle(.red)
-                    }
-                    Button("Recalculer mes objectifs") { recalculateGoals() }
-                        .disabled(!profileValid)
-                    if let r = recalcResult {
-                        Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
-                            .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                    }
-                    if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
-                        Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                } header: { Text("Mon profil") } footer: {
-                    Text("Vos objectifs sont calculés d'après votre profil (formule de Mifflin-St Jeor). Le prénom sert à vous saluer dans l'app. Modifiez un champ puis touchez « Recalculer mes objectifs » pour appliquer le nouveau calcul.")
                 }
-                Section {
-                    Picker("Mode", selection: $fastingMode) {
-                        ForEach(FastingMode.allCases) { Text($0.title).tag($0) }
+                Section("Préférences") {
+                    NavigationLink { jeunePage } label: {
+                        settingsRow("Jeûne intermittent", icon: "timer",
+                                    value: fastingMode == .off ? "Désactivé" : fastingMode.title)
                     }
-                    .onChange(of: fastingMode) { _, _ in syncFasting() }
-                    if fastingMode != .off {
-                        DatePicker("Début de la fenêtre de repas", selection: $windowStartDate, displayedComponents: .hourAndMinute)
-                            .onChange(of: windowStartDate) { _, _ in syncFasting() }
-                        if fastingMode == .custom {
-                            Stepper("Jeûne : \(customFastingHours) h (repas : \(24 - customFastingHours) h)", value: $customFastingHours, in: 12...23)
-                                .onChange(of: customFastingHours) { _, _ in syncFasting() }
-                        }
-                        Text(fastingSummary).font(.footnote).foregroundStyle(.secondary)
+                    NavigationLink { santePage } label: {
+                        settingsRow("Apple Santé", icon: "heart.fill",
+                                    value: healthSync ? "Activée" : "Désactivée")
                     }
-                } header: { Text("Jeûne intermittent") } footer: {
-                    Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
+                    NavigationLink { iaPage } label: {
+                        settingsRow("Intelligence artificielle", icon: "sparkles",
+                                    value: gem.isEmpty ? "Clé non définie" : "Clé définie")
+                    }
                 }
-                Section("Objectifs quotidiens") {
-                    Stepper("Calories : \(Int(s.goal.kcal)) kcal", value: $s.goal.kcal, in: 1000...5000, step: 50)
-                    Stepper("Protéines : \(Int(s.goal.p)) g", value: $s.goal.p, in: 20...400, step: 5)
-                    Stepper("Lipides : \(Int(s.goal.l)) g", value: $s.goal.l, in: 20...300, step: 5)
-                    Stepper("Glucides : \(Int(s.goal.g)) g", value: $s.goal.g, in: 20...600, step: 5)
+                Section("Autre") {
+                    NavigationLink { basesPage } label: {
+                        settingsRow("Bases alimentaires", icon: "book.fill",
+                                    value: "CIQUAL · \(nCiqual) aliments")
+                    }
+                    Button(role: .destructive) { wipe = true } label: {
+                        Label("Effacer tout le journal", systemImage: "trash")
+                    }
                 }
-                Section {
-                    SecureField("Clé API Gemini (gratuite)", text: $gem).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .onChange(of: gem) { _, v in
-                            let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if k.isEmpty { Keychain.delete() } else { _ = Keychain.set(k) }
-                        }
-                    TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { Text("Intelligence artificielle") } footer: {
-                    Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
-                }
-                Section {
-                    Text("CIQUAL 2025 embarquée : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
-                } header: { Text("Bases alimentaires") } footer: {
-                    Text("Open Food Facts est interrogée en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
-                }
-                Section {
-                    Toggle("Synchroniser avec Apple Santé", isOn: $healthSync)
-                        .onChange(of: healthSync) { _, on in
-                            if on {
-                                Task { @MainActor in
-                                    await HealthKitManager.shared.requestAuthorization()
-                                    healthStatus = HealthKitManager.shared.status
-                                    // Refusé ou Santé indisponible : le toggle ne doit
-                                    // pas rester activé alors que rien ne se synchronise.
-                                    if healthStatus == .denied || healthStatus == .unavailable {
-                                        healthSync = false
-                                    }
-                                }
-                            }
-                        }
-                    Text(healthStatusText).font(.footnote).foregroundStyle(.secondary)
-                } header: { Text("Apple Santé") } footer: {
-                    Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
-                }
-                Section("Données") { Button("Effacer tout le journal", role: .destructive) { wipe = true } }
             }
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Réglages")
             .onAppear {
                 loadProfileFields()
                 loadFastingFields()
-                Task { @MainActor in
-                    HealthKitManager.shared.refreshStatus()
-                    healthStatus = HealthKitManager.shared.status
-                    // Même cohérence à l'ouverture : si l'autorisation a été
-                    // retirée entre-temps, le toggle repasse à désactivé.
-                    if healthSync && (healthStatus == .denied || healthStatus == .unavailable) {
-                        healthSync = false
-                    }
-                }
+                refreshHealthStatus()
             }
-            .alert("Objectifs recalculés", isPresented: $showRecalc) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                if let r = recalcResult {
-                    Text("\(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster à la main avec les curseurs ci-dessus.")
-                }
-            }
-            .onChange(of: s.goal) { _, _ in store.save() }
             .confirmationDialog("Effacer tout le journal ?", isPresented: $wipe, titleVisibility: .visible) {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
             }
         }
         .keyboardDismissToolbar()
+    }
+
+    /// Ligne de catégorie : icône + titre à gauche, valeur actuelle à droite.
+    func settingsRow(_ title: String, icon: String, value: String) -> some View {
+        HStack {
+            Label(title, systemImage: icon)
+            Spacer()
+            Text(value).font(.footnote).foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    // MARK: - Profil
+
+    var profilPage: some View {
+        Form {
+            Section {
+                TextField("Prénom", text: $firstName).autocorrectionDisabled()
+                    .onChange(of: firstName) { _, _ in syncProfileIfValid() }
+                DatePicker("Date de naissance", selection: $birthDate, in: ...Date(), displayedComponents: .date)
+                    .datePickerStyle(.compact)
+                    .onChange(of: birthDate) { _, _ in syncProfileIfValid() }
+                Picker("Sexe", selection: $sex) {
+                    ForEach(Sexe.allCases) { Text($0.title).tag($0) }
+                }.pickerStyle(.segmented)
+                    .onChange(of: sex) { _, _ in syncProfileIfValid() }
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Taille (cm)").font(.footnote).foregroundStyle(.secondary)
+                        TextField("180", text: $heightText).keyboardType(.decimalPad)
+                            .onChange(of: heightText) { _, _ in syncProfileIfValid() }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Poids (kg)").font(.footnote).foregroundStyle(.secondary)
+                        TextField("80", text: $weightText).keyboardType(.decimalPad)
+                            .onChange(of: weightText) { _, _ in syncProfileIfValid() }
+                    }
+                }
+                if let msg = profileValidationMessage {
+                    Text(msg).font(.footnote).foregroundStyle(.red)
+                }
+            } header: { Text("Mon profil") } footer: {
+                Text("Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs ».")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Profil")
+        .keyboardDismissToolbar()
+    }
+
+    // MARK: - Mes objectifs
+
+    /// Liaison vers un champ des objectifs quotidiens, enregistrée à chaque changement.
+    func goalBinding(_ keyPath: WritableKeyPath<Macros, Double>) -> Binding<Double> {
+        Binding(get: { store.goal[keyPath: keyPath] },
+                set: { store.goal[keyPath: keyPath] = $0; store.save() })
+    }
+    /// Part d'un macro dans l'objectif calorique, en pourcentage entier.
+    func macroPercent(_ macroKcal: Double) -> Int {
+        store.goal.kcal > 0 ? Int((macroKcal / store.goal.kcal * 100).rounded()) : 0
+    }
+    /// Calories que représentent les trois macros (4P + 9L + 4G).
+    var macrosKcal: Double { 4 * store.goal.p + 9 * store.goal.l + 4 * store.goal.g }
+
+    /// Ligne d'objectif nutritionnel : grammes précis au clavier, pas de 1 g
+    /// au stepper, et part en pourcentage de l'objectif calorique.
+    func macroGoalRow(_ title: String, _ keyPath: WritableKeyPath<Macros, Double>,
+                      kcalPerGram: Double, range: ClosedRange<Double>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text("\(macroPercent(store.goal[keyPath: keyPath] * kcalPerGram)) %")
+                .font(.subheadline).foregroundStyle(.secondary)
+            TextField("g", value: goalBinding(keyPath), format: .number.precision(.fractionLength(0)))
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 52)
+            Text("g").foregroundStyle(.secondary)
+            Stepper("", value: goalBinding(keyPath), in: range, step: 1).labelsHidden()
+        }
+    }
+
+    var objectifsPage: some View {
+        Form {
+            Section {
+                GoalCardPicker(selection: $goal)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .onChange(of: goal) { _, _ in syncProfileIfValid() }
+                if goal.needsPace {
+                    Picker("Rythme", selection: $pace) {
+                        Text("0,25 kg / sem.").tag(0.25)
+                        Text("0,5 kg / sem.").tag(0.5)
+                        Text("0,75 kg / sem.").tag(0.75)
+                    }.pickerStyle(.segmented)
+                        .onChange(of: pace) { _, _ in syncProfileIfValid() }
+                    TextField("Poids cible (kg, facultatif)", text: $targetWeightText)
+                        .keyboardType(.decimalPad)
+                        .onChange(of: targetWeightText) { _, _ in syncProfileIfValid() }
+                }
+            } header: { Text("Objectif") }
+            Section {
+                ActivityCardPicker(selection: $activity)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .onChange(of: activity) { _, _ in syncProfileIfValid() }
+            } header: { Text("Niveau d'activité") }
+            Section {
+                HStack {
+                    Text("Calories")
+                    Spacer()
+                    TextField("kcal", value: goalBinding(\.kcal), format: .number.precision(.fractionLength(0)))
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 70)
+                    Text("kcal").foregroundStyle(.secondary)
+                    Stepper("", value: goalBinding(\.kcal), in: 1000...5000, step: 10).labelsHidden()
+                }
+            } header: { Text("Objectif calorique") } footer: {
+                Text("Saisissez le nombre exact au clavier, ou ajustez par pas de 10 kcal.")
+            }
+            Section {
+                macroGoalRow("Protéines", \.p, kcalPerGram: 4, range: 0...400)
+                macroGoalRow("Lipides", \.l, kcalPerGram: 9, range: 0...300)
+                macroGoalRow("Glucides", \.g, kcalPerGram: 4, range: 0...600)
+                HStack {
+                    Text("Total des macros")
+                    Spacer()
+                    Text("\(Int(macrosKcal)) kcal · \(macroPercent(macrosKcal)) %")
+                        .foregroundStyle(.secondary)
+                }
+                if abs(macrosKcal - store.goal.kcal) > max(50, store.goal.kcal * 0.05) {
+                    Text("Écart de \(Int(abs(macrosKcal - store.goal.kcal))) kcal avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre.")
+                        .font(.footnote).foregroundStyle(.orange)
+                }
+            } header: { Text("Objectifs nutritionnels") } footer: {
+                Text("Grammes précis au clavier ou par pas de 1 g. Le pourcentage est la part de chaque macro dans l'objectif calorique.")
+            }
+            Section {
+                if let msg = profileValidationMessage {
+                    Text(msg).font(.footnote).foregroundStyle(.red)
+                }
+                Button("Recalculer mes objectifs") { recalculateGoals() }
+                    .disabled(!profileValid)
+                if let r = recalcResult {
+                    Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
+                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
+                    Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text("Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus) et remplace les valeurs saisies à la main.")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Mes objectifs")
+        .keyboardDismissToolbar()
+        .onChange(of: store.goal) { _, g in
+            // Bornes des saisies manuelles : une valeur hors plage est ramenée dedans.
+            var c = g
+            c.kcal = min(max(c.kcal, 1000), 5000)
+            c.p = min(max(c.p, 0), 400)
+            c.l = min(max(c.l, 0), 300)
+            c.g = min(max(c.g, 0), 600)
+            if c != g { store.goal = c }
+            store.save()
+        }
+        .alert("Objectifs recalculés", isPresented: $showRecalc) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let r = recalcResult {
+                Text("\(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus.")
+            }
+        }
+    }
+
+    // MARK: - Jeûne intermittent
+
+    var jeunePage: some View {
+        Form {
+            Section {
+                Picker("Mode", selection: $fastingMode) {
+                    ForEach(FastingMode.allCases) { Text($0.title).tag($0) }
+                }
+                .onChange(of: fastingMode) { _, _ in syncFasting() }
+                if fastingMode != .off {
+                    DatePicker("Début de la fenêtre de repas", selection: $windowStartDate, displayedComponents: .hourAndMinute)
+                        .onChange(of: windowStartDate) { _, _ in syncFasting() }
+                    if fastingMode == .custom {
+                        Stepper("Jeûne : \(customFastingHours) h (repas : \(24 - customFastingHours) h)", value: $customFastingHours, in: 12...23)
+                            .onChange(of: customFastingHours) { _, _ in syncFasting() }
+                    }
+                    Text(fastingSummary).font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: { Text("Jeûne intermittent") } footer: {
+                Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Jeûne intermittent")
+        .keyboardDismissToolbar()
+    }
+
+    // MARK: - Apple Santé
+
+    var santePage: some View {
+        Form {
+            Section {
+                Toggle("Synchroniser avec Apple Santé", isOn: $healthSync)
+                    .onChange(of: healthSync) { _, on in
+                        if on {
+                            Task { @MainActor in
+                                await HealthKitManager.shared.requestAuthorization()
+                                healthStatus = HealthKitManager.shared.status
+                                // Refusé ou Santé indisponible : le toggle ne doit
+                                // pas rester activé alors que rien ne se synchronise.
+                                if healthStatus == .denied || healthStatus == .unavailable {
+                                    healthSync = false
+                                }
+                            }
+                        }
+                    }
+                Text(healthStatusText).font(.footnote).foregroundStyle(.secondary)
+            } header: { Text("Apple Santé") } footer: {
+                Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
+            }
+        }
+        .navigationTitle("Apple Santé")
+        .onAppear { refreshHealthStatus() }
+    }
+
+    // MARK: - Intelligence artificielle
+
+    var iaPage: some View {
+        Form {
+            Section {
+                SecureField("Clé API Gemini (gratuite)", text: $gem).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onChange(of: gem) { _, v in
+                        let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if k.isEmpty { Keychain.delete() } else { _ = Keychain.set(k) }
+                    }
+                TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: { Text("Intelligence artificielle") } footer: {
+                Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Intelligence artificielle")
+        .keyboardDismissToolbar()
+    }
+
+    // MARK: - Bases alimentaires
+
+    var basesPage: some View {
+        Form {
+            Section {
+                Text("CIQUAL 2025 embarquée : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
+            } header: { Text("Bases alimentaires") } footer: {
+                Text("Open Food Facts est interrogée en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
+            }
+        }
+        .navigationTitle("Bases alimentaires")
     }
 }
 
@@ -479,6 +659,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 
