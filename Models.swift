@@ -570,6 +570,25 @@ struct WeightEntry: Codable, Identifiable {
     var kg: Double
 }
 
+/// Tableau décodé élément par élément : un élément corrompu est ignoré au
+/// lieu de faire échouer tout le décodage (et perdre le journal entier).
+private struct LossyArray<Element: Decodable>: Decodable {
+    var elements: [Element] = []
+    init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        while !container.isAtEnd {
+            let before = container.currentIndex
+            if let element = try? container.decode(Element.self) {
+                elements.append(element)
+            } else {
+                _ = try? container.decode(Skip.self)
+            }
+            if container.currentIndex == before { break }
+        }
+    }
+    private struct Skip: Decodable {}
+}
+
 @Observable final class Store {
     var entries: [Entry] = []
     var recipes: [Recipe] = []
@@ -611,25 +630,50 @@ struct WeightEntry: Codable, Identifiable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            entries = try c.decode([Entry].self, forKey: .entries)
-            recipes = try c.decode([Recipe].self, forKey: .recipes)
-            goal = try c.decode(Macros.self, forKey: .goal)
-            customFoods = try c.decodeIfPresent([CustomFood].self, forKey: .customFoods) ?? []
-            favorites = try c.decodeIfPresent([FavFood].self, forKey: .favorites) ?? []
-            savedMeals = try c.decodeIfPresent([SavedMeal].self, forKey: .savedMeals) ?? []
-            profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
-            fasting = try c.decodeIfPresent(FastingSettings.self, forKey: .fasting) ?? FastingSettings()
-            waterByDay = try c.decodeIfPresent([String: Int].self, forKey: .waterByDay) ?? [:]
-            weightEntries = try c.decodeIfPresent([WeightEntry].self, forKey: .weightEntries) ?? []
+            // Décodage tolérant : un élément corrompu dans une liste est ignoré,
+            // un champ illisible repart sur sa valeur par défaut. Le journal
+            // entier ne doit jamais être perdu pour un seul élément abîmé.
+            entries = (try? c.decode(LossyArray<Entry>.self, forKey: .entries))?.elements ?? []
+            recipes = (try? c.decode(LossyArray<Recipe>.self, forKey: .recipes))?.elements ?? []
+            goal = (try? c.decode(Macros.self, forKey: .goal)) ?? Macros(kcal: 2200, p: 140, l: 70, g: 250)
+            customFoods = (try? c.decode(LossyArray<CustomFood>.self, forKey: .customFoods))?.elements ?? []
+            favorites = (try? c.decode(LossyArray<FavFood>.self, forKey: .favorites))?.elements ?? []
+            savedMeals = (try? c.decode(LossyArray<SavedMeal>.self, forKey: .savedMeals))?.elements ?? []
+            profile = (try? c.decodeIfPresent(UserProfile.self, forKey: .profile)) ?? nil
+            fasting = (try? c.decode(FastingSettings.self, forKey: .fasting)) ?? FastingSettings()
+            waterByDay = (try? c.decode([String: Int].self, forKey: .waterByDay)) ?? [:]
+            weightEntries = (try? c.decode(LossyArray<WeightEntry>.self, forKey: .weightEntries))?.elements ?? []
         }
     }
     private static let url = URL.documentsDirectory.appending(path: "assiette.json")
+    /// Copie du dernier état connu bon, écrite avant chaque sauvegarde.
+    private static let backupURL = URL.documentsDirectory.appending(path: "assiette-backup.json")
     static let recipeImagesDir = URL.documentsDirectory.appending(path: "recipe-images")
+
+    private static func loadSnap(from url: URL) -> Snap? {
+        guard let d = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Snap.self, from: d)
+    }
+
+    /// Met de côté un fichier illisible au lieu de le laisser écraser par la
+    /// sauvegarde suivante : il reste récupérable à la main dans Documents.
+    private static func quarantine(_ url: URL) {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
+        let dest = URL.documentsDirectory.appending(path: "assiette-corrompu-\(f.string(from: Date())).json")
+        try? FileManager.default.copyItem(at: url, to: dest)
+    }
 
     init() {
         Keychain.migrateFromUserDefaultsIfNeeded()
         Ciqual.load()
-        if let d = try? Data(contentsOf: Self.url), let s = try? JSONDecoder().decode(Snap.self, from: d) {
+        var snap = Self.loadSnap(from: Self.url)
+        if snap == nil, FileManager.default.fileExists(atPath: Self.url.path) {
+            // Fichier présent mais illisible : on le met en quarantaine et on
+            // repart de la sauvegarde plutôt que d'un journal vide.
+            Self.quarantine(Self.url)
+            snap = Self.loadSnap(from: Self.backupURL)
+        }
+        if let s = snap {
             entries = s.entries; recipes = s.recipes; goal = s.goal
             customFoods = s.customFoods; favorites = s.favorites; savedMeals = s.savedMeals; profile = s.profile; fasting = s.fasting
             waterByDay = s.waterByDay; weightEntries = s.weightEntries
@@ -662,6 +706,11 @@ struct WeightEntry: Codable, Identifiable {
     }
     func save() {
         if let d = try? JSONEncoder().encode(Snap(entries: entries, recipes: recipes, goal: goal, customFoods: customFoods, favorites: favorites, savedMeals: savedMeals, profile: profile, fasting: fasting, waterByDay: waterByDay, weightEntries: weightEntries)) {
+            // L'état actuel, s'il est encore lisible, devient la sauvegarde :
+            // un encodage ou une écriture qui tourne mal ne détruit pas tout.
+            if Self.loadSnap(from: Self.url) != nil, let old = try? Data(contentsOf: Self.url) {
+                try? old.write(to: Self.backupURL, options: .atomic)
+            }
             try? d.write(to: Self.url, options: .atomic)
         }
     }
