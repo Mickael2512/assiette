@@ -124,7 +124,7 @@ struct AddFoodView: View {
     func lookup(_ code: String) {
         run {
             do {
-                if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; cands = [] }
+                if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; cands = []; resetQuantity() }
                 else { err = "Produit introuvable dans Open Food Facts." }
             } catch {
                 err = Self.isNetworkError(error)
@@ -143,10 +143,26 @@ struct AddFoodView: View {
         return store.customFoods.filter { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
-    /// Sous-titre d'un résultat (« Open Food Facts · 100 g : … »). La marque,
-    /// quand il y en a une, s'affiche sur sa propre ligne (voir `hitRows`).
+    /// Sous-titre d'un résultat, façon Yazio : portion par défaut plutôt que
+    /// 100 g quand l'aliment se compte (« CIQUAL · 1 unité (120 g) : … »).
+    /// La marque, quand il y en a une, s'affiche sur sa propre ligne.
     func hitSubtitle(_ h: OFFResult) -> String {
-        "\(h.source) · 100 g : \(h.per100.line)"
+        if let w = unitWeight(for: h.name) {
+            return "\(h.source) · 1 unité (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
+        }
+        return "\(h.source) · 100 g : \(h.per100.line)"
+    }
+
+    /// Ajout rapide depuis un résultat (bouton +) : 1 pièce si l'aliment
+    /// se compte, sinon 100 g, sans passer par le sélecteur de quantité.
+    func quickAdd(_ h: OFFResult) {
+        let w = unitWeight(for: h.name)
+        let detail = portionDetail(qty: w != nil ? 1 : 100,
+                                   unit: w != nil ? .unite : .gramme,
+                                   foodName: h.name)
+        add(Cand(name: h.name,
+                 detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
+                 m: h.per100.scaled((w ?? 100) / 100), source: h.source))
     }
 
     /// Nom court + précision : « Banane, chair sans peau, crue » donne
@@ -279,8 +295,15 @@ struct AddFoodView: View {
         return p.per100.scaled(portionGrams / 100)
     }
 
-    /// Remet la quantité à 100 g quand on choisit un nouvel aliment.
-    func resetQuantity() { qty = 100; unit = .gramme }
+    /// Quantité par défaut quand on choisit un nouvel aliment : 1 pièce
+    /// pour les aliments qui se comptent (banane, œuf, pomme…), sinon 100 g.
+    func resetQuantity() {
+        if let p = picked, unitWeight(for: p.name) != nil {
+            qty = 1; unit = .unite
+        } else {
+            qty = 100; unit = .gramme
+        }
+    }
 
     /// Quantité convertie quand on change d'unité : même poids total,
     /// arrondi au pas de la nouvelle unité et borné à sa plage.
@@ -555,6 +578,12 @@ struct AddFoodView: View {
                 Spacer()
                 starButton(name: h.name, source: h.source,
                            fav: FavFood(name: h.name, detail: h.brand.isEmpty ? "100 g" : "\(h.brand) · 100 g", m: h.per100, source: h.source))
+                Button { quickAdd(h) } label: {
+                    Image(systemName: "plus.circle")
+                        .font(.title3)
+                        .foregroundStyle(.green)
+                }
+                .buttonStyle(.plain)
             }
         }
     }

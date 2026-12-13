@@ -57,14 +57,18 @@ enum PortionUnit: String, CaseIterable, Identifiable {
 // MARK: - Normalisation des noms d'aliments
 
 /// Nom normalisé pour les comparaisons : minuscules, sans accents,
-/// ligatures œ/æ dépliées, espaces simples, entouré d'espaces pour
-/// tester des mots entiers (« oeuf » ne doit pas correspondre à « boeuf »).
+/// ligatures œ/æ dépliées, ponctuation remplacée par des espaces
+/// (« Banane, chair sans peau, crue » → « banane chair sans peau crue »,
+/// sinon la virgule empêche de reconnaître le mot « banane »),
+/// espaces simples, entouré d'espaces pour tester des mots entiers
+/// (« oeuf » ne doit pas correspondre à « boeuf »).
 func normalizeFoodName(_ s: String) -> String {
     let folded = s.lowercased()
         .folding(options: .diacriticInsensitive, locale: nil)
         .replacingOccurrences(of: "œ", with: "oe")
         .replacingOccurrences(of: "æ", with: "ae")
-    return " " + folded.split(separator: " ").joined(separator: " ") + " "
+    let cleaned = String(folded.map { $0.isLetter || $0.isNumber ? $0 : " " })
+    return " " + cleaned.split(separator: " ").joined(separator: " ") + " "
 }
 
 /// Vrai si le mot ou l'expression `keyword` apparaît dans le nom
@@ -232,3 +236,4 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String) -> String {
     }
     return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
 }
+
