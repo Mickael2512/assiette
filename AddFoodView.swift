@@ -149,6 +149,17 @@ struct AddFoodView: View {
         "\(h.source) · 100 g : \(h.per100.line)"
     }
 
+    /// Nom court + précision : « Banane, chair sans peau, crue » donne
+    /// (« Banane », « chair sans peau, crue »). Sans virgule : (nom, nil).
+    /// Le nom complet reste celui enregistré au journal.
+    func splitName(_ name: String) -> (short: String, qualifier: String?) {
+        guard let i = name.firstIndex(of: ",") else { return (name, nil) }
+        let short = String(name[..<i]).trimmingCharacters(in: .whitespaces)
+        let qualifier = String(name[name.index(after: i)...]).trimmingCharacters(in: .whitespaces)
+        guard !short.isEmpty, !qualifier.isEmpty else { return (name, nil) }
+        return (short, qualifier)
+    }
+
     /// Détail de la portion choisie, avec la marque devant quand il y en a
     /// une (« Andros · 100 g »). Les grammes restent en fin de chaîne pour
     /// que `gramsIn` continue de les extraire (favoris, récents).
@@ -241,8 +252,11 @@ struct AddFoodView: View {
         func rank(of n: String) -> Int? {
             for query in [nq, nqSingular] {
                 if n == query { return 0 }
-                if n.hasPrefix(query) { return 1 }
-                if n.contains(" \(query)") { return 2 }
+                // Aliment de base avec précisions (« Banane, chair sans
+                // peau, crue ») avant les noms composés (« Banane plantain »).
+                if n.hasPrefix(query + ",") { return 1 }
+                if n.hasPrefix(query) { return 2 }
+                if n.contains(" \(query)") { return 3 }
             }
             return nil
         }
@@ -406,8 +420,13 @@ struct AddFoodView: View {
     @ViewBuilder private var quantitySection: some View {
         if let p = picked {
             Section("Quantité") {
+                let parts = splitName(p.name)
+                Text(parts.short).font(.system(.body, design: .rounded))
+                if let qualifier = parts.qualifier {
+                    Text(qualifier).font(.footnote).foregroundStyle(.secondary)
+                }
                 if !p.brand.isEmpty {
-                    Text(p.brand).font(.footnote).foregroundStyle(.secondary)
+                    Text(p.brand).font(.footnote.bold()).foregroundStyle(.green)
                 }
                 HStack {
                     Text("Unité")
@@ -432,7 +451,7 @@ struct AddFoodView: View {
                         Text(portionMacros.line).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Button("Ajouter \(p.name)") {
+                Button("Ajouter \(splitName(p.name).short)") {
                     add(Cand(name: p.name, detail: pickedDetail(),
                              m: portionMacros, source: p.source))
                 }
@@ -521,10 +540,14 @@ struct AddFoodView: View {
         ForEach(hits) { h in
             HStack {
                 Button { picked = h; resetQuantity() } label: {
+                    let parts = splitName(h.name)
                     VStack(alignment: .leading) {
-                        Text(h.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                        Text(parts.short).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                        if let qualifier = parts.qualifier {
+                            Text(qualifier).font(.footnote).foregroundStyle(.secondary)
+                        }
                         if !h.brand.isEmpty {
-                            Text(h.brand).font(.footnote).foregroundStyle(.secondary)
+                            Text(h.brand).font(.footnote.bold()).foregroundStyle(.green)
                         }
                         Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
                     }
@@ -603,6 +626,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
