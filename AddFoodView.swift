@@ -27,6 +27,9 @@ struct AddFoodView: View {
     @State private var showingCreateFood = false
     @State private var pendingAdd: Cand?
     @State private var showFastingAlert = false
+    /// Nombre d'aliments ajoutés depuis l'ouverture (ajout multiple façon
+    /// Yazio : l'écran reste ouvert, « Terminé » le referme).
+    @State private var addedCount = 0
 
     init(meal: Meal, day: Date) {
         self.day = day
@@ -67,7 +70,11 @@ struct AddFoodView: View {
     }
     func confirmAdd(_ c: Cand) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source)); dismiss()
+        store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source))
+        // Ajout multiple : l'écran reste ouvert pour enchaîner les aliments,
+        // le bouton « Terminé (n) » le referme.
+        addedCount += 1
+        picked = nil
     }
     func run(_ job: @escaping () async throws -> Void) {
         busy = true; err = ""
@@ -321,7 +328,7 @@ struct AddFoodView: View {
         NavigationStack {
             Form {
                 mealPicker
-                modePicker
+                actionTiles
                 if mode == 1 { photoModeButtons } else { searchSection }
                 statusRows
                 quantitySection
@@ -333,7 +340,11 @@ struct AddFoodView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(meal.title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(addedCount > 0 ? "Terminé (\(addedCount))" : "Fermer") { dismiss() }
+                }
+            }
             .onChange(of: photo) { _, item in analyzeItem(item) }
             .onChange(of: text) { _, v in
                 guard mode == 0 else { return }
@@ -393,10 +404,37 @@ struct AddFoodView: View {
         .pickerStyle(.segmented).listRowBackground(Color.clear)
     }
 
-    /// Sélecteur du mode (recherche / photo / texte).
-    @ViewBuilder private var modePicker: some View {
-        Picker("", selection: $mode) { Text("Recherche").tag(0); Text("Photo").tag(1); Text("Texte").tag(2) }
-            .pickerStyle(.segmented).listRowBackground(Color.clear)
+    /// Tuiles d'action façon Yazio : recherche, caméra, code-barres, texte IA.
+    @ViewBuilder private var actionTiles: some View {
+        HStack(spacing: 10) {
+            actionTile("Recherche", icon: "magnifyingglass", selected: mode == 0) { mode = 0 }
+            actionTile("Caméra", icon: "camera.fill", selected: mode == 1) { mode = 1 }
+            actionTile("Code-barres", icon: "barcode.viewfinder", selected: false) { scanning = true }
+                .disabled(!DataScannerViewController.isSupported)
+            actionTile("Texte IA", icon: "text.bubble", selected: mode == 2) { mode = 2 }
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+    }
+
+    func actionTile(_ label: String, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(selected ? .green : .primary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(selected ? Color.green : Color.clear, lineWidth: 2)
+                    }
+                Text(label).font(.caption).foregroundStyle(.primary)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     /// Boutons photo quand le mode Photo est actif.
@@ -405,12 +443,23 @@ struct AddFoodView: View {
         PhotosPicker(selection: $photo, matching: .images) { Label("Choisir dans la photothèque", systemImage: "photo") }
     }
 
-    /// Champ de recherche + boutons Rechercher/Estimer, Scanner et Photo.
+    /// Question du champ de recherche, selon le repas (façon Yazio).
+    var searchPlaceholder: String {
+        if mode == 2 { return "Ex. 2 œufs, 1 tranche de pain complet" }
+        switch meal {
+        case .breakfast: return "Qu'avez-vous mangé ce matin ?"
+        case .lunch: return "Qu'avez-vous mangé ce midi ?"
+        case .dinner: return "Qu'avez-vous mangé ce soir ?"
+        case .snack: return "Qu'avez-vous mangé en collation ?"
+        }
+    }
+
+    /// Champ de recherche + bouton Rechercher/Estimer.
     @ViewBuilder private var searchSection: some View {
         Section {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(mode == 0 ? "Rechercher un aliment…" : "Ex. 2 œufs, 1 tranche de pain complet", text: $text)
+                TextField(searchPlaceholder, text: $text)
                     .font(.system(.body, design: .rounded))
                     .onSubmit(go)
                 if !text.isEmpty {
@@ -418,16 +467,6 @@ struct AddFoodView: View {
                 }
             }
             Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
-            if mode == 0 {
-                HStack {
-                    Button { scanning = true } label: { Label("Scanner", systemImage: "barcode.viewfinder") }
-                        .disabled(!DataScannerViewController.isSupported)
-                    Spacer()
-                    Button { cam = true } label: { Label("Photo", systemImage: "camera.fill") }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
         }
     }
 
@@ -482,7 +521,15 @@ struct AddFoodView: View {
         }
     }
 
-    /// Favoris (quand aucune recherche n'est en cours).
+    /// Bouton + d'ajout rapide, façon Yazio.
+    func plusButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.green)
+        }.buttonStyle(.plain)
+    }
+
+    /// Favoris (quand aucune recherche n'est en cours) : toucher la ligne
+    /// ouvre la quantité, le + ajoute la portion favorite directement.
     @ViewBuilder private var favoritesSection: some View {
         if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.favorites.isEmpty {
             Section("Favoris") {
@@ -491,13 +538,15 @@ struct AddFoodView: View {
                         Button { pickFavorite(f) } label: {
                             VStack(alignment: .leading) {
                                 Text(f.name).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(.primary)
-                                Text("\(f.detail) · \(f.m.line)").font(.caption).foregroundStyle(.secondary)
+                                Text(f.detail).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
+                        Text("\(Int(f.m.kcal.rounded())) kcal").foregroundStyle(.secondary)
                         Button { store.removeFavorite(f.id) } label: {
                             Image(systemName: "star.fill").foregroundStyle(.yellow)
                         }.buttonStyle(.plain)
+                        plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source)) }
                     }
                 }
             }
@@ -522,6 +571,9 @@ struct AddFoodView: View {
                         Spacer()
                         starButton(name: cf.name, source: "Mes aliments",
                                    fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments"))
+                        plusButton {
+                            quickAdd(OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments"))
+                        }
                     }
                 }
                 .onDelete { offsets in
@@ -538,20 +590,22 @@ struct AddFoodView: View {
         }
     }
 
-    /// Aliments récents (5 maximum).
+    /// Aliments fréquents (5 maximum, triés par fréquence puis récence) :
+    /// portion habituelle, calories à droite, + pour ajouter directement.
     @ViewBuilder private var recentsSection: some View {
         if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !recents.isEmpty {
-            Section("Récents") {
+            Section("Fréquents") {
                 ForEach(recents) { c in
                     HStack {
                         VStack(alignment: .leading) {
                             Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
-                            Text("\(c.detail) · \(c.m.line)").font(.caption).foregroundStyle(.secondary)
+                            Text(c.detail).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
+                        Text("\(Int(c.m.kcal.rounded())) kcal").foregroundStyle(.secondary)
                         starButton(name: c.name, source: c.source,
                                    fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source))
-                        Button("Ajouter") { add(c) }.buttonStyle(.borderedProminent)
+                        plusButton { add(c) }
                     }
                 }
             }
@@ -578,12 +632,7 @@ struct AddFoodView: View {
                 Spacer()
                 starButton(name: h.name, source: h.source,
                            fav: FavFood(name: h.name, detail: h.brand.isEmpty ? "100 g" : "\(h.brand) · 100 g", m: h.per100, source: h.source))
-                Button { quickAdd(h) } label: {
-                    Image(systemName: "plus.circle")
-                        .font(.title3)
-                        .foregroundStyle(.green)
-                }
-                .buttonStyle(.plain)
+                plusButton { quickAdd(h) }
             }
         }
     }
