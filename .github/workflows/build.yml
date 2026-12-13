@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: macos-15
@@ -19,3 +21,9 @@ jobs:
         with:
           name: Assiette-ipa
           path: Assiette.ipa
+      - name: Publier l'IPA en release (telechargement direct, sans decompression)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Assiette.ipa --title "Assiette - build ${{ github.run_number }}" --notes "Dernier build, a importer dans LiveContainer." --prerelease
