@@ -37,6 +37,11 @@ struct RecipesView: View {
     @Environment(Store.self) var store
     @State private var filter = 0
     @State private var category = "Toutes"
+    @State private var kcalRange = "Toutes calories"
+    static let kcalRanges: [(label: String, range: ClosedRange<Double>)] = [
+        ("Toutes calories", 0...100000), ("< 200 kcal", 0...200), ("200-300 kcal", 200...300),
+        ("300-400 kcal", 300...400), ("400-500 kcal", 400...500), ("500 kcal et +", 500...100000),
+    ]
     @State private var q = ""
     @State private var importing = false
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
@@ -44,6 +49,7 @@ struct RecipesView: View {
         store.recipes.filter {
             (filter == 0 || (filter == 1 && $0.isFavorite == true) || (filter == 2 && $0.cooked > 0))
                 && (category == "Toutes" || $0.category == category)
+                && (Self.kcalRanges.first { $0.label == kcalRange }?.range.contains($0.m.kcal) ?? true)
                 && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q))
         }
         .sorted { filter == 2 ? ($0.lastCooked ?? .distantPast) > ($1.lastCooked ?? .distantPast) : $0.created > $1.created }
@@ -66,6 +72,17 @@ struct RecipesView: View {
                                 .padding(.horizontal, 14).padding(.vertical, 7)
                                 .background(category == c ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
                                 .foregroundStyle(category == c ? .white : .primary)
+                        }
+                    }.padding(.horizontal)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.kcalRanges, id: \.label) { r in
+                            Button(r.label) { kcalRange = r.label }
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 14).padding(.vertical, 7)
+                                .background(kcalRange == r.label ? Color.orange : Color(.secondarySystemGroupedBackground), in: Capsule())
+                                .foregroundStyle(kcalRange == r.label ? .white : .primary)
                         }
                     }.padding(.horizontal)
                 }
@@ -110,6 +127,8 @@ struct RecipeDetail: View {
     @State private var name = ""
     @State private var cooking = false
     @State private var servingsShown: Int?
+    @State private var shoppingMessage: String?
+    @State private var sendingShopping = false
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -151,6 +170,24 @@ struct RecipeDetail: View {
                         }
                     }
                 }
+                Button {
+                    sendingShopping = true
+                    let lines = r.ingredients.map { scaledIngredient($0, from: r.servings, to: servingsShown ?? r.servings) }
+                    Task {
+                        shoppingMessage = await ShoppingList.sendToReminders(lines: lines)
+                        sendingShopping = false
+                    }
+                } label: {
+                    HStack {
+                        if sendingShopping { ProgressView() }
+                        Label("Ajouter à la liste de courses", systemImage: "basket.fill")
+                    }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered).controlSize(.large).disabled(sendingShopping)
+                .alert("Liste de courses", isPresented: Binding(
+                    get: { shoppingMessage != nil }, set: { if !$0 { shoppingMessage = nil } })) {
+                    Button("OK", role: .cancel) {}
+                } message: { Text(shoppingMessage ?? "") }
                 Button { cooking = true } label: {
                     Label("Cuisiner", systemImage: "chef.hat").frame(maxWidth: .infinity)
                 }

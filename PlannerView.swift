@@ -1,6 +1,46 @@
 import SwiftUI
 import EventKit
 
+/// Envoi d'une liste de courses vers l'app Rappels (liste « Courses
+/// Assiette », créée si besoin). Utilisé par l'onglet Semaine et par le
+/// bouton « Ajouter à la liste de courses » d'une recette.
+enum ShoppingList {
+    static func sendToReminders(lines: [String]) async -> String {
+        guard !lines.isEmpty else { return "Rien à envoyer : la liste est vide." }
+        let eventStore = EKEventStore()
+        let status = EKEventStore.authorizationStatus(for: .reminder)
+        if status == .denied || status == .restricted {
+            return "Autorisez l'accès aux rappels dans Réglages de l'iPhone."
+        }
+        do {
+            let granted = try await eventStore.requestFullAccessToReminders()
+            guard granted else { return "Autorisez l'accès aux rappels dans Réglages de l'iPhone." }
+            var list = eventStore.calendars(for: .reminder).first { $0.title == "Courses Assiette" }
+            if list == nil {
+                guard let source = eventStore.defaultCalendarForNewReminders()?.source ?? eventStore.sources.first else {
+                    return "Envoi impossible, réessayez."
+                }
+                let cal = EKCalendar(for: .reminder, eventStore: eventStore)
+                cal.title = "Courses Assiette"
+                cal.source = source
+                try eventStore.saveCalendar(cal, commit: true)
+                list = cal
+            }
+            guard let list else { return "Envoi impossible, réessayez." }
+            for line in lines {
+                let reminder = EKReminder(eventStore: eventStore)
+                reminder.title = line
+                reminder.calendar = list
+                try eventStore.save(reminder, commit: false)
+            }
+            try eventStore.commit()
+            return "Liste envoyée dans Rappels (\(lines.count) article\(lines.count > 1 ? "s" : ""))."
+        } catch {
+            return "Envoi impossible, réessayez."
+        }
+    }
+}
+
 /// Plan de la semaine (lundi-dimanche) : une recette au déjeuner et au dîner
 /// par jour, plus la liste de courses qui en découle.
 /// Persisté dans Documents/planner.json (indépendant de assiette.json).
@@ -207,8 +247,7 @@ struct PlannerView: View {
         }.buttonStyle(.plain)
     }
 
-    /// Envoie les ingrédients non cochés dans une liste « Courses Assiette »
-    /// de l’app Rappels (liste créée si elle n’existe pas).
+    /// Envoie les ingrédients non cochés dans Rappels.
     func sendToReminders() async {
         sending = true
         defer { sending = false }
@@ -217,45 +256,8 @@ struct PlannerView: View {
             sendMessage = "Rien à envoyer : la liste est vide ou tout est déjà coché."
             return
         }
-        let eventStore = EKEventStore()
-        let status = EKEventStore.authorizationStatus(for: .reminder)
-        if status == .denied || status == .restricted {
-            sendMessage = "Autorisez l’accès aux rappels dans Réglages de l’iPhone."
-            return
-        }
-        do {
-            let granted = try await eventStore.requestFullAccessToReminders()
-            guard granted else {
-                sendMessage = "Autorisez l’accès aux rappels dans Réglages de l’iPhone."
-                return
-            }
-            var list = eventStore.calendars(for: .reminder).first { $0.title == "Courses Assiette" }
-            if list == nil {
-                guard let source = eventStore.defaultCalendarForNewReminders()?.source ?? eventStore.sources.first else {
-                    sendMessage = "Envoi impossible, réessayez."
-                    return
-                }
-                let cal = EKCalendar(for: .reminder, eventStore: eventStore)
-                cal.title = "Courses Assiette"
-                cal.source = source
-                try eventStore.saveCalendar(cal, commit: true)
-                list = cal
-            }
-            guard let list else {
-                sendMessage = "Envoi impossible, réessayez."
-                return
-            }
-            for item in items {
-                let reminder = EKReminder(eventStore: eventStore)
-                reminder.title = item.count > 1 ? "\(item.display) ×\(item.count)" : item.display
-                reminder.calendar = list
-                try eventStore.save(reminder, commit: false)
-            }
-            try eventStore.commit()
-            sendMessage = "Liste envoyée dans Rappels."
-        } catch {
-            sendMessage = "Envoi impossible, réessayez."
-        }
+        sendMessage = await ShoppingList.sendToReminders(
+            lines: items.map { $0.count > 1 ? "\($0.display) ×\($0.count)" : $0.display })
     }
 }
 
@@ -302,5 +304,6 @@ struct RecipePickerSheet: View {
         }
     }
 }
+
 
 
