@@ -526,6 +526,9 @@ struct Recipe: Codable, Identifiable {
     /// Catégorie (Petit déjeuner, Plats, Salades, Desserts, Snacks) ; nil pour les anciennes recettes.
     var category: String?
     var isFavorite: Bool?
+    /// Temps en minutes (nil = inconnu, jamais inventé).
+    var prepMinutes: Int?
+    var cookMinutes: Int?
 
     /// Données de l'image : lue depuis le fichier si présent, sinon depuis l'ancien champ embarqué.
     var imageData: Data? {

@@ -133,6 +133,9 @@ struct RecipeDetail: View {
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
     }
+    func durationLabel(_ min: Int) -> String {
+        min >= 60 ? "\(min / 60) h\(min % 60 > 0 ? " \(min % 60) min" : "")" : "\(min) min"
+    }
     func chip(_ v: String, _ l: String, _ c: Color) -> some View {
         VStack(spacing: 2) { Text(v).font(.system(.headline, design: .rounded).monospacedDigit()); Text(l).font(.caption2).foregroundStyle(.secondary) }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -157,6 +160,12 @@ struct RecipeDetail: View {
                     chip("\(Int(r.m.l)) g", "lipides", .orange); chip("\(Int(r.m.g)) g", "glucides", .blue)
                 }
                 Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.footnote).foregroundStyle(.secondary)
+                if (r.prepMinutes ?? 0) > 0 || (r.cookMinutes ?? 0) > 0 {
+                    HStack(spacing: 16) {
+                        if let p = r.prepMinutes, p > 0 { Label("Préparation \(durationLabel(p))", systemImage: "timer") }
+                        if let c = r.cookMinutes, c > 0 { Label("Cuisson \(durationLabel(c))", systemImage: "flame") }
+                    }.font(.subheadline.weight(.medium))
+                }
                 block("Ingrédients") {
                     Stepper(value: Binding(get: { servingsShown ?? r.servings },
                                            set: { servingsShown = $0 }), in: 1...20) {
@@ -259,6 +268,8 @@ struct RecipeEditorView: View {
     @State private var prot = ""
     @State private var lip = ""
     @State private var gluc = ""
+    @State private var prep = ""
+    @State private var cook = ""
     @State private var photo: PhotosPickerItem?
     @State private var imageData: Data?
     @State private var loaded = false
@@ -284,6 +295,8 @@ struct RecipeEditorView: View {
                     Picker("Catégorie", selection: $category) {
                         ForEach(Self.cats, id: \.self) { Text($0) }
                     }
+                    HStack { Text("Préparation (min)"); Spacer(); TextField("0", text: $prep).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90) }
+                    HStack { Text("Cuisson (min)"); Spacer(); TextField("0", text: $cook).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90) }
                 }
                 Section("Macros par portion") {
                     HStack { Text("Calories (kcal)"); Spacer(); TextField("0", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
@@ -322,6 +335,8 @@ struct RecipeEditorView: View {
                 ingredients = recipe.ingredients; steps = recipe.steps
                 kcal = "\(Int(recipe.m.kcal))"; prot = "\(Int(recipe.m.p))"
                 lip = "\(Int(recipe.m.l))"; gluc = "\(Int(recipe.m.g))"
+                prep = recipe.prepMinutes.map { "\($0)" } ?? ""
+                cook = recipe.cookMinutes.map { "\($0)" } ?? ""
             }
             .onChange(of: photo) { _, item in
                 Task {
@@ -343,6 +358,8 @@ struct RecipeEditorView: View {
         x.ingredients = ingredients.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         x.steps = steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         x.m = Macros(kcal: num(kcal), p: num(prot), l: num(lip), g: num(gluc))
+        x.prepMinutes = Int(prep).flatMap { $0 > 0 ? $0 : nil }
+        x.cookMinutes = Int(cook).flatMap { $0 > 0 ? $0 : nil }
         if let d = imageData {
             x.image = d.isEmpty ? nil : d
             x.imageFile = nil
@@ -384,7 +401,9 @@ struct ImportView: View {
         }
         guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? "Recette introuvable. Collez la description du lien.") }
         var recipe = Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
-                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url)
+                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url,
+                            prepMinutes: (d.prepMinutes ?? 0) > 0 ? d.prepMinutes : nil,
+                            cookMinutes: (d.cookMinutes ?? 0) > 0 ? d.cookMinutes : nil)
         // L'image est stockée en fichier, pas dans le journal JSON.
         if let img { recipe.imageFile = Store.saveRecipeImage(img, for: recipe.id) }
         store.put(recipe)

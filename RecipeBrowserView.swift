@@ -113,7 +113,9 @@ struct RecipeBrowserView: View {
             let r = Recipe(title: title, servings: max(1, dto.servings ?? 2),
                            ingredients: dto.ingredients ?? [], steps: dto.steps ?? [],
                            m: Macros(kcal: dto.kcal ?? 0, p: dto.p ?? 0, l: dto.l ?? 0, g: dto.g ?? 0),
-                           image: img, url: u.absoluteString, category: "Plats")
+                           image: img, url: u.absoluteString, category: "Plats",
+                           prepMinutes: (dto.prepMinutes ?? 0) > 0 ? dto.prepMinutes : nil,
+                           cookMinutes: (dto.cookMinutes ?? 0) > 0 ? dto.cookMinutes : nil)
             store.put(r)
             message = "Recette importée : \(title)"
         } catch {
