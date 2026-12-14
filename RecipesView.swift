@@ -82,7 +82,7 @@ struct RecipesView: View {
                         }
                     }.padding(.horizontal)
                 }
-                Button { browsingWeb = true } label: {
+                NavigationLink { RecipeBrowserView() } label: {
                     HStack {
                         Image(systemName: "safari.fill")
                         VStack(alignment: .leading, spacing: 2) {
@@ -112,7 +112,6 @@ struct RecipesView: View {
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
-            .sheet(isPresented: $browsingWeb) { RecipeBrowserView() }
             .sheet(isPresented: $importing) { ImportView() }
         }
     }
