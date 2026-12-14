@@ -143,6 +143,7 @@ struct RecipeDetail: View {
     @State private var servingsShown: Int?
     @State private var shoppingMessage: String?
     @State private var sendingShopping = false
+    @State private var editing = false
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -221,9 +222,6 @@ struct RecipeDetail: View {
                     }
                 } label: { Label("Ajouter au journal", systemImage: "plus.circle.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                Button { var x = r; x.cooked += 1; x.lastCooked = Date(); store.put(x) } label: {
-                    Label(r.cooked > 0 ? "Cuisinée \(r.cooked) fois" : "Je l’ai cuisinée", systemImage: "checkmark.circle").frame(maxWidth: .infinity)
-                }.buttonStyle(.bordered).controlSize(.large)
                 if let u = r.url, let link = URL(string: u) { Link("Voir la source", destination: link).font(.footnote) }
             }.padding()
         }
@@ -241,11 +239,12 @@ struct RecipeDetail: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button("Renommer", systemImage: "pencil") { name = r.title; renaming = true }
+                Button("Modifier", systemImage: "pencil") { editing = true }
                 Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = true }
             } label: { Image(systemName: "ellipsis.circle") }
             }
         }
+        .sheet(isPresented: $editing) { RecipeEditorView(recipe: r) }
         .alert("Renommer", isPresented: $renaming) {
             TextField("Nom", text: $name)
             Button("OK") { var x = r; x.title = name; store.put(x) }
@@ -254,6 +253,114 @@ struct RecipeDetail: View {
         .confirmationDialog("Supprimer cette recette ?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { store.drop(id) }
         }
+    }
+}
+
+/// Édition complète d'une recette : titre, photo, portions, catégorie,
+/// ingrédients, étapes et macros par portion.
+struct RecipeEditorView: View {
+    let recipe: Recipe
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+    @State private var title = ""
+    @State private var servings = 2
+    @State private var category = "Plats"
+    @State private var ingredients: [String] = []
+    @State private var steps: [String] = []
+    @State private var kcal = ""
+    @State private var prot = ""
+    @State private var lip = ""
+    @State private var gluc = ""
+    @State private var photo: PhotosPickerItem?
+    @State private var imageData: Data?
+    @State private var loaded = false
+    static let cats = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Photo") {
+                    RecipeImage(data: imageData ?? recipe.imageData)
+                        .frame(maxWidth: .infinity).frame(height: 180).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    PhotosPicker(selection: $photo, matching: .images) {
+                        Label("Changer la photo", systemImage: "photo")
+                    }
+                    if imageData != nil || recipe.imageData != nil {
+                        Button("Retirer la photo", role: .destructive) { imageData = Data() }
+                    }
+                }
+                Section("Recette") {
+                    TextField("Titre", text: $title)
+                    Stepper("Portions : \(servings)", value: $servings, in: 1...50)
+                    Picker("Catégorie", selection: $category) {
+                        ForEach(Self.cats, id: \.self) { Text($0) }
+                    }
+                }
+                Section("Macros par portion") {
+                    HStack { Text("Calories (kcal)"); Spacer(); TextField("0", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
+                    HStack { Text("Protéines (g)"); Spacer(); TextField("0", text: $prot).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
+                    HStack { Text("Lipides (g)"); Spacer(); TextField("0", text: $lip).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
+                    HStack { Text("Glucides (g)"); Spacer(); TextField("0", text: $gluc).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
+                }
+                Section("Ingrédients") {
+                    ForEach(ingredients.indices, id: \.self) { i in
+                        TextField("Ingrédient", text: $ingredients[i], axis: .vertical)
+                    }
+                    .onDelete { ingredients.remove(atOffsets: $0) }
+                    .onMove { ingredients.move(fromOffsets: $0, toOffset: $1) }
+                    Button { ingredients.append("") } label: { Label("Ajouter un ingrédient", systemImage: "plus") }
+                }
+                Section("Préparation") {
+                    ForEach(steps.indices, id: \.self) { i in
+                        TextField("Étape \(i + 1)", text: $steps[i], axis: .vertical)
+                    }
+                    .onDelete { steps.remove(atOffsets: $0) }
+                    .onMove { steps.move(fromOffsets: $0, toOffset: $1) }
+                    Button { steps.append("") } label: { Label("Ajouter une étape", systemImage: "plus") }
+                }
+            }
+            .navigationTitle("Modifier la recette").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Enregistrer") { save() }.bold() }
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                title = recipe.title; servings = recipe.servings
+                category = recipe.category ?? "Plats"
+                ingredients = recipe.ingredients; steps = recipe.steps
+                kcal = "\(Int(recipe.m.kcal))"; prot = "\(Int(recipe.m.p))"
+                lip = "\(Int(recipe.m.l))"; gluc = "\(Int(recipe.m.g))"
+            }
+            .onChange(of: photo) { _, item in
+                Task {
+                    if let d = try? await item?.loadTransferable(type: Data.self),
+                       let img = UIImage(data: d) {
+                        imageData = img.resized(900).jpegData(compressionQuality: 0.8)
+                    }
+                }
+            }
+        }
+    }
+
+    func num(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    func save() {
+        var x = recipe
+        x.title = title.trimmingCharacters(in: .whitespaces).isEmpty ? recipe.title : title
+        x.servings = servings
+        x.category = category
+        x.ingredients = ingredients.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        x.steps = steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        x.m = Macros(kcal: num(kcal), p: num(prot), l: num(lip), g: num(gluc))
+        if let d = imageData {
+            x.image = d.isEmpty ? nil : d
+            x.imageFile = nil
+        }
+        store.put(x)
+        dismiss()
     }
 }
 
