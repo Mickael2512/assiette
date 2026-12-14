@@ -107,7 +107,6 @@ struct RecipesView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDismissToolbar()
-            .background(Color(.systemGroupedBackground))
             .background(Palette.cream)
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }

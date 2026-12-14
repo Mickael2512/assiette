@@ -37,7 +37,7 @@ struct MacroBar: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(name).font(.subheadline.weight(.medium)); Spacer()
-                Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink).foregroundStyle(.secondary)
             }
             ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
         }
@@ -123,9 +123,9 @@ struct TodayView: View {
                 }
             }
             HStack(spacing: 10) {
-                macroPill("Protéines", t.p, g.p, .pink)
-                macroPill("Lipides", t.l, g.l, .orange)
-                macroPill("Glucides", t.g, g.g, .blue)
+                macroPill("Protéines", t.p, g.p, Color(red: 1.0, green: 0.36, blue: 0.55))
+                macroPill("Lipides", t.l, g.l, Color(red: 1.0, green: 0.62, blue: 0.25))
+                macroPill("Glucides", t.g, g.g, Color(red: 0.30, green: 0.70, blue: 1.0))
             }
             Button { showDayAnalysis = true } label: {
                 Label("Analyser ma journée", systemImage: "sparkles")
@@ -152,12 +152,12 @@ struct TodayView: View {
     func macroPill(_ name: String, _ v: Double, _ goal: Double, _ color: Color) -> some View {
         VStack(spacing: 4) {
             Text(name).font(.caption.weight(.semibold)).foregroundStyle(color)
-            Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.monospacedDigit())
+            Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
             ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .background(color.opacity(0.20), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Résumé des aliments d'un repas, façon Yazio (« Myrtille, Skyr… »).
