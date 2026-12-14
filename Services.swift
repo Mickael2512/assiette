@@ -33,7 +33,7 @@ enum AI {
                 return r
             } catch let e as AIError {
                 lastError = e
-                if case .bad(let m) = e, m.contains("modèle d'IA") { continue }
+                if case .bad(let m) = e, !m.contains("Clé Gemini") && !m.contains("Quota") && !m.contains("connexion") { continue }
                 throw e
             }
         }
@@ -78,9 +78,9 @@ enum AI {
             return "Quota Gemini atteint, réessayez plus tard."
         }
         if hay.contains("no longer available") || hay.contains("not found") || hay.contains("model") {
-            return "Le modèle d'IA a changé. Mettez à jour l'app ou choisissez un autre modèle dans Réglages."
+            return "Le modèle d'IA a changé. Mettez à jour l'app ou choisissez un autre modèle dans Réglages. (\(code) \(status))"
         }
-        return "L'IA n'a pas répondu, réessayez."
+        return "L'IA n'a pas répondu, réessayez. (\(code) \(status))"
     }
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {

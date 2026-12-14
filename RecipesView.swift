@@ -146,9 +146,12 @@ struct RecipeDetail: View {
     func content(_ r: Recipe) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 240).clipped()
+                Color.clear.frame(height: 240)
+                    .overlay { RecipeImage(data: r.imageData) }
+                    .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 Text(r.title).font(.system(.largeTitle, design: .rounded).bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 10) {
                     chip("\(Int(r.m.kcal))", "kcal", .green); chip("\(Int(r.m.p)) g", "protéines", .pink)
                     chip("\(Int(r.m.l)) g", "lipides", .orange); chip("\(Int(r.m.g)) g", "glucides", .blue)
@@ -208,7 +211,7 @@ struct RecipeDetail: View {
                 } label: { Label("Ajouter au journal", systemImage: "plus.circle.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                 if let u = r.url, let link = URL(string: u) { Link("Voir la source", destination: link).font(.footnote) }
-            }.padding()
+            }.padding().frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .keyboardDismissToolbar()
