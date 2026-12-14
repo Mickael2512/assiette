@@ -64,20 +64,28 @@ struct TodayView: View {
 
     @ViewBuilder var summary: some View {
         let t = store.total(day), g = store.goal
-        HStack(spacing: 22) {
-            Ring(value: t.kcal, goal: g.kcal).frame(width: 128, height: 128).overlay {
-                VStack(spacing: 0) {
-                    Text("\(Int(abs(g.kcal - t.kcal)))").font(.system(size: 30, weight: .bold, design: .rounded))
-                    Text(g.kcal >= t.kcal ? "kcal restantes" : "kcal en trop").font(.caption2).foregroundStyle(.secondary)
+        VStack(spacing: 16) {
+            ZStack {
+                Ring(value: t.kcal, goal: g.kcal, lineWidth: 16)
+                    .frame(width: 168, height: 168)
+                VStack(spacing: 2) {
+                    Text("\(Int(abs(g.kcal - t.kcal)))")
+                        .font(.system(size: 42, weight: .bold, design: .rounded))
+                        .contentTransition(.numericText())
+                    Text(g.kcal >= t.kcal ? "kcal restantes" : "kcal en trop")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("\(Int(t.kcal)) / \(Int(g.kcal)) kcal")
+                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
-            VStack(spacing: 12) {
-                MacroBar(name: "Protéines", v: t.p, goal: g.p, color: .pink)
-                MacroBar(name: "Lipides", v: t.l, goal: g.l, color: .orange)
-                MacroBar(name: "Glucides", v: t.g, goal: g.g, color: .blue)
+            HStack(spacing: 10) {
+                macroPill("Protéines", t.p, g.p, .pink)
+                macroPill("Lipides", t.l, g.l, .orange)
+                macroPill("Glucides", t.g, g.g, .blue)
             }
         }
-        .padding(18)
+        .padding(20)
+        .frame(maxWidth: .infinity)
         .card(24)
         .overlay(alignment: .topTrailing) {
             Image(systemName: "chevron.right")
@@ -86,6 +94,17 @@ struct TodayView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { showDayMacros = true }
+    }
+
+    func macroPill(_ name: String, _ v: Double, _ goal: Double, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(name).font(.caption.weight(.semibold)).foregroundStyle(color)
+            Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.monospacedDigit())
+            ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
     }
 
     /// Résumé des aliments d'un repas, façon Yazio (« Myrtille, Skyr… »).
@@ -103,6 +122,7 @@ struct TodayView: View {
         let eaten = store.total(day, m).kcal
         let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal)
         let expanded = expandedMeals.contains(m)
+        let inTarget = !items.isEmpty && eaten >= Double(suggested) * 0.7 && eaten <= Double(suggested) * 1.1
         return HStack(spacing: 14) {
             ZStack {
                 Ring(value: eaten, goal: Double(suggested), lineWidth: 5)
@@ -127,6 +147,7 @@ struct TodayView: View {
                 .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+        .listRowBackground(inTarget ? Color.green.opacity(0.10) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
             withAnimation {
@@ -155,9 +176,18 @@ struct TodayView: View {
     }
 
     func entryRow(_ e: Entry) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(e.name).font(.system(.body, design: .rounded).weight(.medium))
-            Text(e.detail + "  " + e.m.line).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(e.meal.color.opacity(0.15)).frame(width: 40, height: 40)
+                Image(systemName: e.source == "Recette" ? "book.closed.fill" : "fork.knife")
+                    .font(.footnote).foregroundStyle(e.meal.color)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.name).font(.system(.body, design: .rounded).weight(.medium))
+                Text(e.detail + "  " + e.m.line).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text("\(Int(e.m.kcal)) kcal").font(.subheadline.monospacedDigit().weight(.semibold))
         }
     }
 
@@ -446,6 +476,7 @@ struct TodayView: View {
         .keyboardDismissToolbar()
     }
 }
+
 
 
 
