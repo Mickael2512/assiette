@@ -659,3 +659,5 @@ struct AnalysisView: View {
         }
     }
 }
+
+// Relance build (échec infra GitHub, aucun runner macOS attribué).
