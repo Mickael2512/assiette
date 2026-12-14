@@ -19,6 +19,7 @@ struct MealDBMeal: Decodable, Identifiable {
         parsedIngredients
     }
     var parsedIngredients: [String] = []
+    var pairs: [(measure: String, ingredient: String)] = []
     enum CodingKeys: String, CodingKey {
         case idMeal, strMeal, strMealThumb, strCategory, strArea, strInstructions, strSource
     }
@@ -57,12 +58,14 @@ enum MealDB {
                                   strInstructions: m["strInstructions"] as? String,
                                   strSource: m["strSource"] as? String)
             var ings: [String] = []
+            var pairs: [(measure: String, ingredient: String)] = []
             for i in 1...20 {
                 let ing = (m["strIngredient\(i)"] as? String ?? "").trimmingCharacters(in: .whitespaces)
                 let mea = (m["strMeasure\(i)"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-                if !ing.isEmpty { ings.append(mea.isEmpty ? ing : "\(mea) \(ing)") }
+                if !ing.isEmpty { ings.append(mea.isEmpty ? ing : "\(mea) \(ing)"); pairs.append((mea, ing)) }
             }
             meal.parsedIngredients = ings
+            meal.pairs = pairs
             return meal
         }
     }
@@ -85,6 +88,7 @@ struct DiscoverView: View {
     @State private var meals: [MealDBMeal] = []
     @State private var loading = false
     @State private var selected: MealDBMeal?
+    @State private var titlesFR: [String: String] = [:]
     let cols = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
     var body: some View {
@@ -106,7 +110,7 @@ struct DiscoverView: View {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     } else if meals.isEmpty {
                         ContentUnavailableView("Aucune recette trouvée", systemImage: "magnifyingglass",
-                            description: Text("La recherche se fait en anglais : essayez « chicken », « pasta », « cake »…"))
+                            description: Text("Essayez « poulet », « pâtes », « gâteau »…"))
                             .padding(.top, 30)
                     } else {
                         LazyVGrid(columns: cols, spacing: 14) {
@@ -121,7 +125,7 @@ struct DiscoverView: View {
                 }.padding(.vertical)
             }
             .navigationTitle("Découverte")
-            .searchable(text: $q, prompt: "Rechercher (en anglais) : chicken, pasta…")
+            .searchable(text: $q, prompt: "Rechercher : poulet, pâtes, gâteau…")
             .onSubmit(of: .search) { Task { await runSearch() } }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .task(id: category) { if q.isEmpty { await loadCategory() } }
@@ -136,7 +140,7 @@ struct DiscoverView: View {
                 else { LinearGradient(colors: [.green.opacity(0.35), .mint.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
                     .overlay { Image(systemName: "fork.knife").foregroundStyle(.white.opacity(0.85)) } }
             }.frame(maxWidth: .infinity).frame(height: 120).clipped()
-            Text(meal.strMeal).font(.system(.subheadline, design: .rounded).weight(.semibold))
+            Text(titlesFR[meal.strMeal] ?? meal.strMeal).font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .lineLimit(2).multilineTextAlignment(.leading).padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -149,12 +153,16 @@ struct DiscoverView: View {
         loading = true
         meals = await MealDB.byCategory(category)
         loading = false
+        titlesFR.merge(await Translator.translateList(meals.map(\.strMeal))) { _, new in new }
     }
     func runSearch() async {
         guard !q.trimmingCharacters(in: .whitespaces).isEmpty else { await loadCategory(); return }
         loading = true
-        meals = await MealDB.search(q)
+        let en = await Translator.translate(q, from: "fr", to: "en")
+        meals = await MealDB.search(en)
+        if meals.isEmpty { meals = await MealDB.search(q) }
         loading = false
+        titlesFR.merge(await Translator.translateList(meals.map(\.strMeal))) { _, new in new }
     }
 }
 
@@ -163,10 +171,19 @@ struct DiscoverDetail: View {
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
     @State private var full: MealDBMeal?
+    @State private var titleFR = ""
+    @State private var ingredientsFR: [String] = []
+    @State private var stepsFR: [String] = []
+    @State private var servings = 4
     @State private var importing = false
     @State private var message: String?
 
     var shown: MealDBMeal { full ?? meal }
+    var macrosTotal: Macros { MacroEstimator.total(pairs: shown.pairs) }
+    var perServing: Macros {
+        let t = macrosTotal, n = Double(max(1, servings))
+        return Macros(kcal: t.kcal / n, p: t.p / n, l: t.l / n, g: t.g / n)
+    }
 
     var body: some View {
         NavigationStack {
@@ -177,71 +194,86 @@ struct DiscoverDetail: View {
                         else { Color(.secondarySystemGroupedBackground) }
                     }.frame(maxWidth: .infinity).frame(height: 240).clipped()
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(shown.strMeal).font(.title2.bold())
-                        if let area = shown.strArea, let cat = shown.strCategory {
-                            Text("\(cat) · \(area)").font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if shown.ingredients.isEmpty {
-                            ProgressView()
+                        Text(titleFR.isEmpty ? shown.strMeal : titleFR).font(.title2.bold())
+                        if ingredientsFR.isEmpty {
+                            HStack { ProgressView(); Text("Traduction en français…").foregroundStyle(.secondary) }
                         } else {
+                            // Macros estimées localement (CIQUAL), sans IA.
+                            VStack(alignment: .leading, spacing: 8) {
+                                Stepper("Pour \(servings) personne\(servings > 1 ? "s" : "")", value: $servings, in: 1...12)
+                                HStack(spacing: 16) {
+                                    macroCol("Calories", "\(Int(perServing.kcal)) kcal")
+                                    macroCol("Protéines", "\(Int(perServing.p)) g")
+                                    macroCol("Lipides", "\(Int(perServing.l)) g")
+                                    macroCol("Glucides", "\(Int(perServing.g)) g")
+                                }
+                                Text("Macros estimées par portion, calculées depuis les ingrédients (base CIQUAL).")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(14)
+                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             Text("Ingrédients").font(.headline)
-                            ForEach(shown.ingredients, id: \.self) { Text("• \($0)") }
+                            ForEach(ingredientsFR, id: \.self) { Text("• \($0)") }
                             Text("Préparation").font(.headline).padding(.top, 4)
-                            Text(shown.strInstructions ?? "").font(.body)
+                            ForEach(Array(stepsFR.enumerated()), id: \.offset) { i, s in
+                                Text("\(i + 1). \(s)")
+                            }
                         }
                         Button { Task { await importRecipe() } } label: {
                             HStack {
                                 if importing { ProgressView() }
-                                Label("Traduire et ajouter à mes recettes", systemImage: "plus.circle.fill")
+                                Label("Ajouter à mes recettes", systemImage: "plus.circle.fill")
                             }.frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent).controlSize(.large)
-                        .disabled(importing || shown.ingredients.isEmpty)
-                        Text("Recette et photo : TheMealDB. La traduction et les macros sont estimées par l'IA.")
+                        .disabled(importing || ingredientsFR.isEmpty)
+                        Text("Recette et photo : TheMealDB. Traduction automatique, macros estimées.")
                             .font(.caption).foregroundStyle(.secondary)
                     }.padding(.horizontal)
                 }.padding(.bottom)
             }
             .navigationTitle("Recette").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
-            .task { if full == nil { full = await MealDB.lookup(meal.idMeal) } }
+            .task { await loadAndTranslate() }
             .alert("Découverte", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { if message?.hasPrefix("Recette ajoutée") == true { dismiss() } }
             } message: { Text(message ?? "") }
         }
     }
 
+    func macroCol(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.headline.monospacedDigit())
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity)
+    }
+
+    func loadAndTranslate() async {
+        if full == nil { full = await MealDB.lookup(meal.idMeal) }
+        titleFR = await Translator.translate(shown.strMeal)
+        ingredientsFR = await Translator.translateList(shown.ingredients).values.isEmpty
+            ? shown.ingredients
+            : shown.ingredients.map { Translator.cached($0) ?? $0 }
+        let instr = shown.strInstructions ?? ""
+        let translated = await Translator.translate(instr)
+        stepsFR = translated.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if stepsFR.isEmpty { stepsFR = [translated] }
+    }
+
     func importRecipe() async {
         importing = true
         defer { importing = false }
-        let src = """
-        Titre : \(shown.strMeal)
-        Ingrédients :
-        \(shown.ingredients.joined(separator: "\n"))
-        Préparation :
-        \(shown.strInstructions ?? "")
-        """
-        let prompt = "Traduis cette recette en français, convertis toutes les quantités en unités métriques (g, ml, c. à café, c. à soupe), sans rien inventer. " + Importer.fmt + "\n\n" + src
-        do {
-            let dto = try await AI.json(RecipeDTO.self, prompt: prompt)
-            guard dto.error == nil, let title = dto.title, !(dto.ingredients ?? []).isEmpty else {
-                message = dto.error ?? "Traduction impossible, réessayez."
-                return
-            }
-            var imgData: Data?
-            if let u = URL(string: shown.strMealThumb ?? ""),
-               let raw = try? await URLSession.shared.data(from: u).0 {
-                imgData = UIImage(data: raw)?.resized(900).jpegData(compressionQuality: 0.8)
-            }
-            let r = Recipe(title: title, servings: max(1, dto.servings ?? 2),
-                           ingredients: dto.ingredients ?? [], steps: dto.steps ?? [],
-                           m: Macros(kcal: dto.kcal ?? 0, p: dto.p ?? 0, l: dto.l ?? 0, g: dto.g ?? 0),
-                           image: imgData, url: shown.strSource,
-                           category: MealDB.frCategory(shown.strCategory))
-            store.put(r)
-            message = "Recette ajoutée à vos recettes : \(title)"
-        } catch {
-            message = (error as? LocalizedError)?.errorDescription ?? "Traduction impossible, réessayez."
+        var imgData: Data?
+        if let u = URL(string: shown.strMealThumb ?? ""),
+           let raw = try? await URLSession.shared.data(from: u).0 {
+            imgData = UIImage(data: raw)?.resized(900).jpegData(compressionQuality: 0.8)
         }
+        let r = Recipe(title: titleFR.isEmpty ? shown.strMeal : titleFR,
+                       servings: servings,
+                       ingredients: ingredientsFR, steps: stepsFR,
+                       m: perServing, image: imgData, url: shown.strSource,
+                       category: MealDB.frCategory(shown.strCategory))
+        store.put(r)
+        message = "Recette ajoutée à vos recettes : \(r.title)"
     }
 }
