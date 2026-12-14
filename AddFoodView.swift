@@ -424,14 +424,14 @@ struct AddFoodView: View {
             VStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundStyle(selected ? .green : .primary)
+                    .foregroundStyle(selected ? Palette.primary : .primary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(Color(uiColor: .secondarySystemGroupedBackground),
                                 in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(selected ? Color.green : Color.clear, lineWidth: 2)
+                            .stroke(selected ? Palette.primary : Color.clear, lineWidth: 2)
                     }
                 Text(label).font(.caption).foregroundStyle(.primary)
             }
@@ -490,7 +490,7 @@ struct AddFoodView: View {
                     Text(qualifier).font(.footnote).foregroundStyle(.secondary)
                 }
                 if !p.brand.isEmpty {
-                    Text(p.brand).font(.footnote.bold()).foregroundStyle(.green)
+                    Text(p.brand).font(.footnote.bold()).foregroundStyle(Palette.primary)
                 }
                 HStack {
                     Text("Unité")
@@ -533,7 +533,7 @@ struct AddFoodView: View {
     /// Bouton + d'ajout rapide, façon Yazio.
     func plusButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.green)
+            Image(systemName: "plus.circle").font(.title3).foregroundStyle(Palette.primary)
         }.buttonStyle(.plain)
     }
 
@@ -588,8 +588,8 @@ struct AddFoodView: View {
                 }
                 Button { browsingRecipes = true } label: {
                     HStack {
-                        Image(systemName: "plus.circle").font(.title3).foregroundStyle(.green)
-                        Text("Créer ou importer une recette").foregroundStyle(.green)
+                        Image(systemName: "plus.circle").font(.title3).foregroundStyle(Palette.primary)
+                        Text("Créer ou importer une recette").foregroundStyle(Palette.primary)
                     }
                 }
             }
@@ -693,7 +693,7 @@ struct AddFoodView: View {
                             Text(qualifier).font(.footnote).foregroundStyle(.secondary)
                         }
                         if !h.brand.isEmpty {
-                            Text(h.brand).font(.footnote.bold()).foregroundStyle(.green)
+                            Text(h.brand).font(.footnote.bold()).foregroundStyle(Palette.primary)
                         }
                         Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
                     }

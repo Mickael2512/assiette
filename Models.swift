@@ -23,10 +23,10 @@ enum Meal: String, Codable, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .breakfast: return .orange
-        case .lunch: return .yellow
-        case .dinner: return .indigo
-        case .snack: return .green
+        case .breakfast: return Palette.amber
+        case .lunch: return Palette.primary
+        case .dinner: return Palette.lavender
+        case .snack: return Palette.coral
         }
     }
     /// Libellé court pour le sélecteur de repas de l'écran d'ajout.
@@ -889,7 +889,7 @@ extension UIImage {
 
 extension View {
     func card(_ r: CGFloat = 22) -> some View {
-        background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: r, style: .continuous))
+        background(Color.white, in: RoundedRectangle(cornerRadius: r, style: .continuous))
     }
 
     /// Bouton « Terminé » au-dessus du clavier pour le ranger.
@@ -908,6 +908,7 @@ extension View {
         }
     }
 }
+
 
 
 

@@ -75,7 +75,7 @@ struct HistoryView: View {
                 Spacer()
                 if streak >= 2 {
                     Label("\(streak) jours d'affilée", systemImage: "flame.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                        .font(.caption.weight(.semibold)).foregroundStyle(Palette.amber)
                 }
             }
             HStack(spacing: 0) {
@@ -100,7 +100,7 @@ struct HistoryView: View {
                         Chart {
                             ForEach(week) { w in
                                 BarMark(x: .value("Jour", w.id, unit: .day), y: .value("kcal", w.kcal))
-                                    .foregroundStyle(w.kcal > store.goal.kcal ? Color.orange : Color.green).cornerRadius(5)
+                                    .foregroundStyle(w.kcal > store.goal.kcal ? Palette.amber : Palette.primary).cornerRadius(5)
                             }
                             RuleMark(y: .value("Objectif", store.goal.kcal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(.secondary)
                         }
@@ -111,7 +111,7 @@ struct HistoryView: View {
                         Chart(split) { s in
                             SectorMark(angle: .value("g", s.v), innerRadius: .ratio(0.62), angularInset: 2).foregroundStyle(by: .value("Macro", s.id)).cornerRadius(4)
                         }
-                        .chartForegroundStyleScale(["Protéines": Color.pink, "Lipides": Color.orange, "Glucides": Color.blue])
+                        .chartForegroundStyleScale(["Protéines": Palette.coral, "Lipides": Palette.amber, "Glucides": Palette.teal])
                         .frame(height: 170)
                     }
                 }
@@ -137,9 +137,9 @@ struct HistoryView: View {
                         Chart(recentWeights) { w in
                             LineMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
                                 .interpolationMethod(.catmullRom)
-                                .foregroundStyle(.blue)
+                                .foregroundStyle(Palette.teal)
                             PointMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
-                                .foregroundStyle(.blue)
+                                .foregroundStyle(Palette.teal)
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
                         .frame(height: 140)
@@ -360,7 +360,7 @@ struct SettingsView: View {
         HStack(spacing: 12) {
             Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                 .frame(width: 32, height: 32)
-                .background([Color(red: 1.0, green: 0.36, blue: 0.55), Color(red: 0.55, green: 0.85, blue: 0.42), Color(red: 1.0, green: 0.82, blue: 0.35), Color(red: 0.70, green: 0.70, blue: 1.0), Color(red: 0.30, green: 0.70, blue: 1.0)][abs(title.hashValue) % 5], in: Circle())
+                .background([Palette.coral, Palette.primary, Palette.amber, Palette.lavender, Palette.teal][abs(title.hashValue) % 5], in: Circle())
             Text(title).foregroundStyle(Palette.ink)
             Spacer()
             Text(value).font(.footnote).foregroundStyle(.secondary)
@@ -489,7 +489,7 @@ struct SettingsView: View {
                 }
                 if abs(macrosKcal - store.goal.kcal) > max(50, store.goal.kcal * 0.05) {
                     Text("Écart de \(Int(abs(macrosKcal - store.goal.kcal))) kcal avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre.")
-                        .font(.footnote).foregroundStyle(.orange)
+                        .font(.footnote).foregroundStyle(Palette.amber)
                 }
             } header: { Text("Objectifs nutritionnels") } footer: {
                 Text("Grammes précis au clavier ou par pas de 1 g. Le pourcentage est la part de chaque macro dans l'objectif calorique.")

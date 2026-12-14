@@ -195,7 +195,7 @@ struct PlannerView: View {
                             Button { planner.toggleChecked(item.key) } label: {
                                 HStack {
                                     Image(systemName: item.checked ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(item.checked ? .green : .secondary)
+                                        .foregroundStyle(item.checked ? Palette.primary : .secondary)
                                     Text(item.count > 1 ? "\(item.display) ×\(item.count)" : item.display)
                                         .strikethrough(item.checked)
                                         .foregroundStyle(item.checked ? .secondary : .primary)

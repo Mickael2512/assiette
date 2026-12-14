@@ -8,12 +8,17 @@ enum Palette {
     static let ink = Color(red: 0.10, green: 0.10, blue: 0.10)
     static let citron = Color(red: 0.42, green: 0.65, blue: 0.10)
     static let soleil = Color(red: 1.0, green: 0.79, blue: 0.23)
+    static let primary = Color(red: 0.38, green: 0.62, blue: 0.32)   // vert citron doux
+    static let coral = Color(red: 0.93, green: 0.42, blue: 0.30)     // corail (protéines, dépassement)
+    static let amber = Color(red: 0.91, green: 0.63, blue: 0.23)     // ambre (lipides)
+    static let teal = Color(red: 0.16, green: 0.62, blue: 0.56)      // sarcelle (glucides, eau)
+    static let lavender = Color(red: 0.61, green: 0.56, blue: 0.77)  // lavande douce
     static func mealTint(_ m: Meal) -> Color {
         switch m {
-        case .breakfast: return Color(red: 1.0, green: 0.82, blue: 0.35)
-        case .lunch: return Color(red: 0.55, green: 0.85, blue: 0.42)
-        case .dinner: return Color(red: 0.70, green: 0.70, blue: 1.0)
-        case .snack: return Color(red: 1.0, green: 0.65, blue: 0.80)
+        case .breakfast: return Color(red: 0.95, green: 0.76, blue: 0.31)
+        case .lunch: return Color(red: 0.50, green: 0.69, blue: 0.41)
+        case .dinner: return Color(red: 0.61, green: 0.56, blue: 0.77)
+        case .snack: return Color(red: 0.93, green: 0.42, blue: 0.30)
         }
     }
 }
@@ -25,7 +30,7 @@ struct Ring: View {
         ZStack {
             Circle().stroke(Color.primary.opacity(0.08), lineWidth: lineWidth)
             Circle().trim(from: 0, to: min(1, value / max(goal, 1)))
-                .stroke(value > goal ? Color(red: 1.0, green: 0.36, blue: 0.55) : Palette.ink, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(value > goal ? Palette.coral : Palette.primary, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90)).animation(.spring, value: value)
         }
     }
@@ -39,7 +44,7 @@ struct MacroBar: View {
                 Text(name).font(.subheadline.weight(.medium)); Spacer()
                 Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink).foregroundStyle(.secondary)
             }
-            ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
+            ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color).padding(.horizontal, 10)
         }
     }
 }
@@ -123,9 +128,9 @@ struct TodayView: View {
                 }
             }
             HStack(spacing: 10) {
-                macroPill("Protéines", t.p, g.p, Color(red: 1.0, green: 0.36, blue: 0.55))
-                macroPill("Lipides", t.l, g.l, Color(red: 1.0, green: 0.62, blue: 0.25))
-                macroPill("Glucides", t.g, g.g, Color(red: 0.30, green: 0.70, blue: 1.0))
+                macroPill("Protéines", t.p, g.p, Palette.coral)
+                macroPill("Lipides", t.l, g.l, Palette.amber)
+                macroPill("Glucides", t.g, g.g, Palette.teal)
             }
             Button { showDayAnalysis = true } label: {
                 Label("Analyser ma journée", systemImage: "sparkles")
@@ -153,7 +158,7 @@ struct TodayView: View {
         VStack(spacing: 4) {
             Text(name).font(.caption.weight(.semibold)).foregroundStyle(color)
             Text("\(Int(v)) / \(Int(goal)) g").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
-            ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color)
+            ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color).padding(.horizontal, 10)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -256,7 +261,7 @@ struct TodayView: View {
                         Button {
                             store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source))
                         } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
-                        .tint(.green)
+                        .tint(Palette.primary)
                     }
             }
             .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
@@ -451,7 +456,7 @@ struct TodayView: View {
                             Spacer()
                             Text(status.isEating ? "Fenêtre ouverte" : "Jeûne en cours")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(status.isEating ? .green : .orange)
+                                .foregroundStyle(status.isEating ? Palette.primary : Palette.amber)
                         }
                         Text(fastingStatusLine(status, at: context.date))
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -490,12 +495,12 @@ struct TodayView: View {
                     } label: {
                         Image(systemName: i < filled ? "drop.fill" : "drop")
                             .font(.title3)
-                            .foregroundStyle(i < filled ? .blue : .secondary.opacity(0.5))
+                            .foregroundStyle(i < filled ? Palette.teal : .secondary.opacity(0.5))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            ProgressView(value: Double(min(total, goal)), total: Double(max(goal, 1))).tint(.blue)
+            ProgressView(value: Double(min(total, goal)), total: Double(max(goal, 1))).tint(Palette.teal)
         }
         .padding(18)
         .card(24)
@@ -525,7 +530,7 @@ struct TodayView: View {
                         Button { showCopyYesterday = true } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "arrow.uturn.backward.circle.fill")
-                                    .font(.title2).foregroundStyle(.green)
+                                    .font(.title2).foregroundStyle(Palette.primary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Reprendre les repas d'hier").font(.system(.body, design: .rounded).weight(.semibold))
                                     Text("\(yesterdayEntries.count) aliment\(yesterdayEntries.count > 1 ? "s" : "") · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
@@ -604,9 +609,9 @@ struct AnalysisView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let r = result {
-                        block("Points forts", "checkmark.circle.fill", .green, r.points_forts)
-                        block("À surveiller", "exclamationmark.triangle.fill", .orange, r.desequilibres)
-                        block("Pour rééquilibrer", "scale.3d", .blue, r.conseils)
+                        block("Points forts", "checkmark.circle.fill", Palette.primary, r.points_forts)
+                        block("À surveiller", "exclamationmark.triangle.fill", Palette.amber, r.desequilibres)
+                        block("Pour rééquilibrer", "scale.3d", Palette.teal, r.conseils)
                     } else if let error {
                         Label(error, systemImage: "wifi.exclamationmark")
                             .foregroundStyle(.secondary)

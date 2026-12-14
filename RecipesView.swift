@@ -7,7 +7,7 @@ struct RecipeImage: View {
         if let d = data, let i = UIImage(data: d) {
             Image(uiImage: i).resizable().scaledToFill()
         } else {
-            LinearGradient(colors: [.green.opacity(0.35), .mint.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [Palette.primary.opacity(0.35), Palette.teal.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .overlay { Image(systemName: "fork.knife").font(.largeTitle).foregroundStyle(.white.opacity(0.85)) }
         }
     }
@@ -23,7 +23,7 @@ struct RecipeCard: View {
                 HStack {
                     Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Spacer()
-                    if r.isFavorite == true { Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink) }
+                    if r.isFavorite == true { Image(systemName: "heart.fill").font(.caption).foregroundStyle(Palette.coral) }
                 }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -66,7 +66,7 @@ struct RecipesView: View {
                             Button(c) { category = c }
                                 .font(.subheadline.weight(.medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(category == c ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
+                                .background(category == c ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                                 .foregroundStyle(category == c ? .white : .primary)
                         }
                     }.padding(.horizontal)
@@ -77,7 +77,7 @@ struct RecipesView: View {
                             Button(r.label) { kcalRange = r.label }
                                 .font(.subheadline.weight(.medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(kcalRange == r.label ? Color.orange : Color(.secondarySystemGroupedBackground), in: Capsule())
+                                .background(kcalRange == r.label ? Palette.amber : Color(.secondarySystemGroupedBackground), in: Capsule())
                                 .foregroundStyle(kcalRange == r.label ? .white : .primary)
                         }
                     }.padding(.horizontal)
@@ -92,8 +92,9 @@ struct RecipesView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }.padding(.vertical, 4)
+                    }.padding(.horizontal).padding(.vertical, 10).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 if shown.isEmpty {
                     ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
                         .padding(.top, 60)
@@ -108,7 +109,7 @@ struct RecipesView: View {
             .scrollDismissesKeyboard(.interactively)
             .keyboardDismissToolbar()
             .background(Palette.cream)
-            .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
+            .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
             .sheet(isPresented: $browsingWeb) { RecipeBrowserView() }
@@ -156,8 +157,8 @@ struct RecipeDetail: View {
                 Text(r.title).font(.system(.largeTitle, design: .rounded).bold())
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 10) {
-                    chip("\(Int(r.m.kcal))", "kcal", .green); chip("\(Int(r.m.p)) g", "protéines", .pink)
-                    chip("\(Int(r.m.l)) g", "lipides", .orange); chip("\(Int(r.m.g)) g", "glucides", .blue)
+                    chip("\(Int(r.m.kcal))", "kcal", Palette.primary); chip("\(Int(r.m.p)) g", "protéines", Palette.coral)
+                    chip("\(Int(r.m.l)) g", "lipides", Palette.amber); chip("\(Int(r.m.g)) g", "glucides", Palette.teal)
                 }
                 Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.footnote).foregroundStyle(.secondary)
                 if (r.prepMinutes ?? 0) > 0 || (r.cookMinutes ?? 0) > 0 {
@@ -177,7 +178,7 @@ struct RecipeDetail: View {
                 block("Préparation") {
                     ForEach(Array(r.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 12) {
-                            Text("\(i + 1)").font(.footnote.bold()).frame(width: 24, height: 24).background(Color.green.opacity(0.2), in: Circle())
+                            Text("\(i + 1)").font(.footnote.bold()).frame(width: 24, height: 24).background(Palette.primary.opacity(0.2), in: Circle())
                             Text(s)
                         }
                     }
@@ -231,7 +232,7 @@ struct RecipeDetail: View {
                     var x = r; x.isFavorite = !(x.isFavorite ?? false); store.put(x)
                 } label: {
                     Image(systemName: r.isFavorite == true ? "heart.fill" : "heart")
-                        .foregroundStyle(r.isFavorite == true ? .pink : .primary)
+                        .foregroundStyle(r.isFavorite == true ? Palette.coral : .primary)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
