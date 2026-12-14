@@ -25,11 +25,20 @@ struct RecipeBrowserView: View {
          "https://www.cuisineaz.com/recettes/recherche.aspx?search="),
         ("Chefclub", "https://www.chefclub.tv/fr/recettes",
          "https://www.chefclub.tv/fr/recettes?search="),
+        ("Ptitchef", "https://www.ptitchef.com/recettes",
+         "https://www.ptitchef.com/recettes/recherche?query="),
+        ("Hervé Cuisine", "https://www.hervecuisine.com/recettes/",
+         "https://www.hervecuisine.com/?s="),
+        ("Yumelise", "https://yumelise.fr/recettes/",
+         "https://yumelise.fr/?s="),
+        ("Jow", "https://jow.fr/recettes",
+         "https://jow.fr/recettes/recherche?query="),
     ]
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Self.sites.indices, id: \.self) { i in
                         Button(Self.sites[i].name) {
@@ -41,8 +50,13 @@ struct RecipeBrowserView: View {
                         .background(site == i ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(site == i ? .white : .primary)
                     }
-                    Spacer()
-                }.padding(.horizontal).padding(.vertical, 10)
+                    Button("Tout le web") { site = -1 }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(site == -1 ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
+                        .foregroundStyle(site == -1 ? .white : .primary)
+                }.padding(.horizontal)
+                }.padding(.vertical, 10)
                 if let url {
                     WebView(url: url, currentURL: $currentURL)
                 } else {
@@ -52,10 +66,19 @@ struct RecipeBrowserView: View {
                 }
             }
             .navigationTitle("Recettes du web").navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Rechercher un plat : poulet rôti, tiramisu…")
+            .searchable(text: $query, prompt: "Un plat, ou l'adresse d'un autre site…")
             .onSubmit(of: .search) {
-                let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
-                url = URL(string: Self.sites[site].search + q)
+                let t = query.trimmingCharacters(in: .whitespaces)
+                if t.contains(".") && !t.contains(" ") {
+                    // Adresse directe d'un autre site (ex. www.exemple.fr/recette)
+                    url = URL(string: t.hasPrefix("http") ? t : "https://" + t)
+                } else if site < 0 {
+                    let q = ("recette " + t).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
+                    url = URL(string: "https://www.google.com/search?q=" + q)
+                } else {
+                    let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
+                    url = URL(string: Self.sites[site].search + q)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }

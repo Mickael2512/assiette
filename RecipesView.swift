@@ -44,7 +44,6 @@ struct RecipesView: View {
     ]
     @State private var q = ""
     @State private var importing = false
-    @State private var discovering = false
     @State private var browsingWeb = false
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
     var shown: [Recipe] {
@@ -55,11 +54,6 @@ struct RecipesView: View {
                 && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q))
         }
         .sorted { filter == 2 ? ($0.lastCooked ?? .distantPast) > ($1.lastCooked ?? .distantPast) : $0.created > $1.created }
-    }
-    /// Recettes de départ pas encore présentes (comparaison par titre).
-    var missingStarters: [Recipe] {
-        let titles = Set(store.recipes.map(\.title))
-        return StarterRecipes.all.filter { !titles.contains($0.title) }
     }
     var body: some View {
         NavigationStack {
@@ -88,39 +82,17 @@ struct RecipesView: View {
                         }
                     }.padding(.horizontal)
                 }
-                Button { discovering = true } label: {
-                    HStack {
-                        Image(systemName: "globe.europe.africa.fill")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Découverte").font(.headline)
-                            Text("Des centaines de recettes avec photos, traduites en français à l'ajout")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }.padding(.vertical, 4)
-                }
                 Button { browsingWeb = true } label: {
                     HStack {
                         Image(systemName: "safari.fill")
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Recettes du web").font(.headline)
-                            Text("Marmiton, 750g, CuisineAZ… cherchez et importez en un tap")
+                            Text("Les meilleurs sites de recettes, import en un tap")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
                     }.padding(.vertical, 4)
-                }
-                if !missingStarters.isEmpty {
-                    Button {
-                        for r in missingStarters { store.put(r) }
-                    } label: {
-                        Label("Ajouter les \(missingStarters.count) recettes de départ", systemImage: "sparkles")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .padding(.horizontal)
                 }
                 if shown.isEmpty {
                     ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
@@ -139,7 +111,6 @@ struct RecipesView: View {
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
-            .sheet(isPresented: $discovering) { DiscoverView() }
             .sheet(isPresented: $browsingWeb) { RecipeBrowserView() }
             .sheet(isPresented: $importing) { ImportView() }
         }
