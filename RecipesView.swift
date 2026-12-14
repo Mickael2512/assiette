@@ -45,6 +45,7 @@ struct RecipesView: View {
     @State private var q = ""
     @State private var importing = false
     @State private var discovering = false
+    @State private var browsingWeb = false
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
     var shown: [Recipe] {
         store.recipes.filter {
@@ -99,6 +100,18 @@ struct RecipesView: View {
                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
                     }.padding(.vertical, 4)
                 }
+                Button { browsingWeb = true } label: {
+                    HStack {
+                        Image(systemName: "safari.fill")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Recettes du web").font(.headline)
+                            Text("Marmiton, 750g, CuisineAZ… cherchez et importez en un tap")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }.padding(.vertical, 4)
+                }
                 if !missingStarters.isEmpty {
                     Button {
                         for r in missingStarters { store.put(r) }
@@ -127,6 +140,7 @@ struct RecipesView: View {
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
             .sheet(isPresented: $discovering) { DiscoverView() }
+            .sheet(isPresented: $browsingWeb) { RecipeBrowserView() }
             .sheet(isPresented: $importing) { ImportView() }
         }
     }
