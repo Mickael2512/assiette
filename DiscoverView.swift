@@ -89,6 +89,13 @@ struct DiscoverView: View {
     @State private var loading = false
     @State private var selected: MealDBMeal?
     @State private var titlesFR: [String: String] = [:]
+    @State private var area = ""
+    static let areas: [(en: String, fr: String)] = [
+        ("", "Toutes cuisines"), ("French", "Française"), ("Italian", "Italienne"),
+        ("Mexican", "Mexicaine"), ("Indian", "Indienne"), ("Japanese", "Japonaise"),
+        ("Chinese", "Chinoise"), ("American", "Américaine"), ("Thai", "Thaïlandaise"),
+        ("Spanish", "Espagnole"), ("Greek", "Grecque"), ("Moroccan", "Marocaine"),
+    ]
     let cols = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
     var body: some View {
@@ -103,6 +110,23 @@ struct DiscoverView: View {
                                     .padding(.horizontal, 14).padding(.vertical, 7)
                                     .background(category == c.en && q.isEmpty ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
                                     .foregroundStyle(category == c.en && q.isEmpty ? .white : .primary)
+                            }
+                        }.padding(.horizontal)
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Self.areas, id: \.en) { a in
+                                Button(a.fr) { area = a.en; q = "" }
+                                    .font(.subheadline.weight(.medium))
+                                    .padding(.horizontal, 14).padding(.vertical, 7)
+                                    .background(area == a.en && q.isEmpty ? Color.orange : Color(.secondarySystemGroupedBackground), in: Capsule())
+                                    .foregroundStyle(area == a.en && q.isEmpty ? .white : .primary)
+                            }
+                            Button { meals.shuffle() } label: {
+                                Label("Mélanger", systemImage: "shuffle")
+                                    .font(.subheadline.weight(.medium))
+                                    .padding(.horizontal, 14).padding(.vertical, 7)
+                                    .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                             }
                         }.padding(.horizontal)
                     }
@@ -128,7 +152,7 @@ struct DiscoverView: View {
             .searchable(text: $q, prompt: "Rechercher : poulet, pâtes, gâteau…")
             .onSubmit(of: .search) { Task { await runSearch() } }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
-            .task(id: category) { if q.isEmpty { await loadCategory() } }
+            .task(id: category + area) { if q.isEmpty { await loadCategory() } }
             .sheet(item: $selected) { meal in DiscoverDetail(meal: meal) }
         }
     }
@@ -151,7 +175,8 @@ struct DiscoverView: View {
 
     func loadCategory() async {
         loading = true
-        meals = await MealDB.byCategory(category)
+        meals = area.isEmpty ? await MealDB.byCategory(category)
+                             : await MealDB.fetch("/filter.php?a=\(area)")
         loading = false
         titlesFR.merge(await Translator.translateList(meals.map(\.strMeal))) { _, new in new }
     }
@@ -250,6 +275,7 @@ struct DiscoverDetail: View {
 
     func loadAndTranslate() async {
         if full == nil { full = await MealDB.lookup(meal.idMeal) }
+        servings = MacroEstimator.estimatedServings(pairs: shown.pairs)
         titleFR = await Translator.translate(shown.strMeal)
         ingredientsFR = await Translator.translateList(shown.ingredients).values.isEmpty
             ? shown.ingredients

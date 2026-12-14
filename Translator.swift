@@ -3,7 +3,7 @@ import Foundation
 /// Traduction EN -> FR sans crédits IA, via MyMemory (gratuit, sans clé),
 /// avec cache persistant : chaque texte n'est traduit qu'une seule fois.
 enum Translator {
-    private static let file = URL.documentsDirectory.appending(path: "translations.json")
+    private static let file = URL.documentsDirectory.appending(path: "translations-v2.json")
     private static var cache: [String: String] = {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
     }()
@@ -21,10 +21,10 @@ enum Translator {
         var cur = ""
         for part in t.split(separator: "\n", omittingEmptySubsequences: false) {
             let line = String(part)
-            if cur.count + line.count > 420, !cur.isEmpty { chunks.append(cur); cur = "" }
+            if cur.count + line.count > 1400, !cur.isEmpty { chunks.append(cur); cur = "" }
             cur += (cur.isEmpty ? "" : "\n") + line
-            while cur.count > 450 {
-                let cut = cur.index(cur.startIndex, offsetBy: 450)
+            while cur.count > 1500 {
+                let cut = cur.index(cur.startIndex, offsetBy: 1500)
                 chunks.append(String(cur[..<cut])); cur = String(cur[cut...])
             }
         }
@@ -39,6 +39,7 @@ enum Translator {
     }
 
     private static func translateChunk(_ s: String, from: String, to: String) async -> String? {
+        if let g = await googleChunk(s, from: from, to: to) { return g }
         var comps = URLComponents(string: "https://api.mymemory.translated.net/get")!
         comps.queryItems = [URLQueryItem(name: "q", value: s),
                             URLQueryItem(name: "langpair", value: "\(from)|\(to)")]
@@ -52,14 +53,49 @@ enum Translator {
         return text
     }
 
-    /// Traduit une liste (titres) en respectant le cache, par petits lots.
+    /// Google Traduction via son endpoint public : qualité nettement
+    /// supérieure à MyMemory, gratuit, sans clé.
+    private static func googleChunk(_ s: String, from: String, to: String) async -> String? {
+        var comps = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
+        comps.queryItems = [URLQueryItem(name: "client", value: "gtx"),
+                            URLQueryItem(name: "sl", value: from),
+                            URLQueryItem(name: "tl", value: to),
+                            URLQueryItem(name: "dt", value: "t"),
+                            URLQueryItem(name: "q", value: s)]
+        guard let url = comps.url,
+              let data = try? await URLSession.shared.data(from: url).0,
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
+              let segments = arr.first as? [[Any]] else { return nil }
+        let text = segments.compactMap { $0.first as? String }.joined()
+        return text.isEmpty ? nil : text
+    }
+
+    /// Traduit une liste en appels groupés (séparateur « ||| ») : beaucoup
+    /// plus rapide qu'un appel par texte. Cache respecté.
     static func translateList(_ items: [String]) async -> [String: String] {
         var out: [String: String] = [:]
+        var missing: [String] = []
         for item in items {
-            if let c = cache[item] { out[item] = c }
+            if let c = cache[item] { out[item] = c } else { missing.append(item) }
         }
-        for item in items where out[item] == nil {
-            out[item] = await translate(item)
+        var i = 0
+        while i < missing.count {
+            var batch: [String] = []
+            var size = 0
+            while i < missing.count, size + missing[i].count < 1200 {
+                batch.append(missing[i]); size += missing[i].count + 5; i += 1
+            }
+            let joined = batch.joined(separator: "\n|||\n")
+            let translated = await translate(joined)
+            let parts = translated.components(separatedBy: "|||").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if parts.count == batch.count {
+                for (orig, fr) in zip(batch, parts) {
+                    out[orig] = fr; cache[orig] = fr
+                }
+                save()
+            } else {
+                for orig in batch { out[orig] = await translate(orig) }
+            }
         }
         return out
     }
@@ -127,7 +163,15 @@ enum MacroEstimator {
         if m.contains("kg") { return qty * 1000 }
         if m.contains("lb") { return qty * 453 }
         if m.contains("oz") { return qty * 28.35 }
-        if m.contains("cup") { return qty * 200 }
+        if m.contains("cup") {
+            let ing = ingredient.lowercased()
+            if ing.contains("flour") { return qty * 120 }
+            if ing.contains("sugar") { return qty * 200 }
+            if ing.contains("rice") || ing.contains("oats") { return qty * 180 }
+            if ing.contains("cheese") { return qty * 110 }
+            if ing.contains("milk") || ing.contains("water") || ing.contains("cream") { return qty * 240 }
+            return qty * 150
+        }
         if m.contains("tbsp") || m.contains("tablespoon") { return qty * 15 }
         if m.contains("tsp") || m.contains("teaspoon") { return qty * 5 }
         if m.contains("ml") { return qty }
@@ -135,7 +179,7 @@ enum MacroEstimator {
         if m.contains("g") && !m.contains("clove") { return qty }
         if m.contains("clove") { return qty * 5 }
         if m.contains("slice") { return qty * 30 }
-        if m.contains("can") || m.contains("tin") { return qty * 400 }
+        if m.contains("can") || m.contains("tin") { return qty * 240 }
         if m.contains("pinch") || m.contains("dash") { return 1 }
         // Pièce entière : poids moyen selon l'ingrédient.
         let ing = ingredient.lowercased()
@@ -144,8 +188,17 @@ enum MacroEstimator {
         if ing.contains("lemon") || ing.contains("lime") { return qty * 60 }
         if ing.contains("carrot") { return qty * 80 }
         if ing.contains("tomato") { return qty * 120 }
-        if ing.contains("chicken") { return qty * 180 }
+        if ing.contains("chicken") { return qty * 150 }
         return qty * 100
+    }
+
+    /// Poids total estimé (g) des ingrédients reconnus.
+    static func totalGrams(pairs: [(measure: String, ingredient: String)]) -> Double {
+        pairs.reduce(0) { $0 + grams(measure: $1.measure, ingredient: $1.ingredient) }
+    }
+    /// Nombre de portions estimé : ~450 g de préparation par personne.
+    static func estimatedServings(pairs: [(measure: String, ingredient: String)]) -> Int {
+        min(8, max(1, Int((totalGrams(pairs: pairs) / 450).rounded())))
     }
 
     /// Macros totales estimées de la recette (à diviser par les portions).
