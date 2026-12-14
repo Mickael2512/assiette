@@ -156,7 +156,7 @@ struct AddFoodView: View {
     /// La marque, quand il y en a une, s'affiche sur sa propre ligne.
     func hitSubtitle(_ h: OFFResult) -> String {
         if let w = unitWeight(for: h.name) {
-            return "\(h.source) · 1 unité (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
+            return "\(h.source) · 1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
         }
         return "\(h.source) · 100 g : \(h.per100.line)"
     }
@@ -500,7 +500,7 @@ struct AddFoodView: View {
                             unit = newUnit
                         })) {
                             ForEach(availableUnits(for: p.name)) { u in
-                                Text(u.label).tag(u)
+                                Text(u == .unite ? pieceLabel(for: p.name) : u.label).tag(u)
                             }
                         }
                     } label: {

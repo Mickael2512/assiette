@@ -167,11 +167,62 @@ private let unitWeights: [(keys: [String], grams: Double)] = [
     (["pruneau"], 10),
     (["abricot sec"], 8),
     (["figue seche"], 15),
+    // Fruits (chair comestible, façon Yazio « 1 fruit »)
+    (["clementine", "mandarine"], 75),
+    (["citron"], 60),
+    (["pamplemousse", "pomelo"], 200),
+    (["poire"], 160),
+    (["peche"], 150),
+    (["nectarine", "brugnon"], 140),
+    (["prune"], 60),
+    (["abricot"], 45),
+    (["cerise"], 8),
+    (["fraise"], 15),
+    (["framboise"], 4),
+    (["mure"], 5),
+    (["myrtille"], 1.5),
+    (["grain de raisin"], 5),
+    (["figue"], 50),
+    (["kaki"], 170),
+    (["mangue"], 200),
+    (["grenade"], 150),
+    (["fruit de la passion"], 30),
+    (["litchi"], 10),
+    // Légumes qui se comptent
+    (["courgette"], 200),
+    (["poivron"], 150),
+    (["concombre"], 250),
+    (["betterave"], 100),
+    (["navet"], 100),
+    (["poireau"], 150),
+    (["endive"], 100),
+    (["champignon"], 20),
 ]
+
+/// Fruits pour lesquels l'unité s'affiche « fruit » comme sur Yazio.
+private let fruitKeys = ["pomme", "banane", "orange", "kiwi", "clementine", "mandarine",
+    "citron", "pamplemousse", "pomelo", "poire", "peche", "nectarine", "brugnon",
+    "prune", "abricot", "cerise", "fraise", "framboise", "mure", "myrtille",
+    "figue", "kaki", "mangue", "grenade", "litchi", "avocat", "datte"]
+
+func isFruit(_ foodName: String) -> Bool {
+    fruitKeys.contains { foodNameMatches(foodName, $0) }
+        && !foodNameMatches(foodName, "pomme de terre")
+}
+
+/// Libellé de l'unité pièce pour cet aliment : « fruit » ou « unité ».
+func pieceLabel(for foodName: String, qty: Double = 1) -> String {
+    if isFruit(foodName) { return qty > 1 ? "fruits" : "fruit" }
+    return qty > 1 ? "unités" : "unité"
+}
 
 /// Poids d'une pièce en grammes pour cet aliment (nil si inconnu :
 /// l'unité « unité » n'est alors pas proposée).
 func unitWeight(for foodName: String) -> Double? {
+    // Pas de pièce pour les jus, confitures, compotes, sirops…
+    for bad in ["jus", "confiture", "marmelade", "compote", "sirop", "nectar", "puree", "soupe"] {
+        if foodNameMatches(foodName, bad) { return nil }
+    }
     for e in unitWeights {
         if e.keys.contains(where: { foodNameMatches(foodName, $0) }) { return e.grams }
     }
@@ -229,11 +280,12 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String) -> String {
     let q = formatQty(qty)
     if unit == .gramme { return "\(q) g" }
     guard let g = gramsPerUnit(unit, foodName: foodName) else { return "\(q) \(unit.label)" }
-    var label = unit.label
+    var label = unit == .unite ? pieceLabel(for: foodName, qty: qty) : unit.label
     if qty > 1 {
         if unit == .tasse { label = "tasses" }
-        if unit == .unite { label = "unités" }
+        if unit == .unite { label = pieceLabel(for: foodName, qty: qty) }
     }
     return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
 }
+
 
