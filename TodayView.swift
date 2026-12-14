@@ -86,7 +86,7 @@ struct TodayView: View {
                 macroPill("Glucides", t.g, g.g, .blue)
             }
             Button { showDayAnalysis = true } label: {
-                Label("Analyser ma journée avec l'IA", systemImage: "sparkles")
+                Label("Analyser ma journée", systemImage: "sparkles")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -250,7 +250,7 @@ struct TodayView: View {
                 }
                 .font(.subheadline)
                 Button { analysisMeal = m } label: {
-                    Label("Analyser ce repas avec l'IA", systemImage: "sparkles")
+                    Label("Analyser ce repas", systemImage: "sparkles")
                 }
                 .font(.subheadline)
             }
