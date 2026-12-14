@@ -44,6 +44,7 @@ struct RecipesView: View {
     ]
     @State private var q = ""
     @State private var importing = false
+    @State private var discovering = false
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
     var shown: [Recipe] {
         store.recipes.filter {
@@ -86,6 +87,18 @@ struct RecipesView: View {
                         }
                     }.padding(.horizontal)
                 }
+                Button { discovering = true } label: {
+                    HStack {
+                        Image(systemName: "globe.europe.africa.fill")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Découverte").font(.headline)
+                            Text("Des centaines de recettes avec photos, traduites en français à l'ajout")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }.padding(.vertical, 4)
+                }
                 if !missingStarters.isEmpty {
                     Button {
                         for r in missingStarters { store.put(r) }
@@ -113,6 +126,7 @@ struct RecipesView: View {
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
+            .sheet(isPresented: $discovering) { DiscoverView() }
             .sheet(isPresented: $importing) { ImportView() }
         }
     }
