@@ -1,6 +1,23 @@
 import SwiftUI
 import PhotosUI
 
+/// Palette Assiette (inspiration Pinterest, lisibilité d'abord) :
+/// fond crème, texte noir doux, une couleur d'identité par repas.
+enum Palette {
+    static let cream = Color(red: 1.0, green: 0.973, blue: 0.925)
+    static let ink = Color(red: 0.10, green: 0.10, blue: 0.10)
+    static let citron = Color(red: 0.42, green: 0.65, blue: 0.10)
+    static let soleil = Color(red: 1.0, green: 0.79, blue: 0.23)
+    static func mealTint(_ m: Meal) -> Color {
+        switch m {
+        case .breakfast: return Color(red: 1.0, green: 0.85, blue: 0.45)
+        case .lunch: return Color(red: 0.62, green: 0.85, blue: 0.45)
+        case .dinner: return Color(red: 0.72, green: 0.72, blue: 1.0)
+        case .snack: return Color(red: 1.0, green: 0.78, blue: 0.87)
+        }
+    }
+}
+
 struct Ring: View {
     let value: Double, goal: Double
     var lineWidth: CGFloat = 14
@@ -44,6 +61,31 @@ struct TodayView: View {
     @State private var expandedMeals: Set<Meal> = []
     @State private var analysisMeal: Meal?
     @State private var showDayAnalysis = false
+
+    /// Bandeau de dates horizontal, jour courant en pilule noire.
+    var dateStrip: some View {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(-6...0, id: \.self) { offset in
+                    let d = cal.date(byAdding: .day, value: offset, to: today) ?? today
+                    let selected = cal.isDate(d, inSameDayAs: day)
+                    Button { day = d } label: {
+                        VStack(spacing: 2) {
+                            Text(frDate(d, "EEE")).font(.caption.weight(.semibold))
+                            Text(frDate(d, "d")).font(.headline)
+                        }
+                        .frame(width: 48, height: 58)
+                        .background(selected ? Palette.ink : Color.white, in: Capsule())
+                        .foregroundStyle(selected ? .white : Palette.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
 
@@ -90,10 +132,10 @@ struct TodayView: View {
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                    .background(Palette.ink, in: Capsule())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.green)
+            .foregroundStyle(.white)
         }
         .padding(20)
         .frame(maxWidth: .infinity)
@@ -158,7 +200,7 @@ struct TodayView: View {
                 .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
-        .listRowBackground(inTarget ? Color.green.opacity(0.10) : Color.clear)
+        .listRowBackground(Palette.mealTint(m).opacity(inTarget ? 0.45 : 0.22))
         .contentShape(Rectangle())
         .onTapGesture {
             withAnimation {
@@ -462,12 +504,15 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let name = greetingName {
-                    Section {
-                        Text("Salut, \(name) !")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
+                Section {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(greetingName.map { "Salut, \($0) !" } ?? "Salut !")
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.ink)
+                        dateStrip
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 4, trailing: 0))
                 }
                 if store.fasting.mode != .off {
                     Section { fastingCard }
@@ -502,6 +547,8 @@ struct TodayView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
+            .scrollContentBackground(.hidden)
+            .background(Palette.cream)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
