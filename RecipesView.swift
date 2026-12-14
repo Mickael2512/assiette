@@ -197,9 +197,9 @@ struct RecipeDetail: View {
                     ForEach(Meal.allCases) { m in
                         Menu(m.title) {
                             ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { n in
-                                Button(n == 1 ? "1 portion" : "\(n.formatted(.number.locale(Locale(identifier: "fr_FR")))) portions") {
+                                Button(n == 1 ? "1 portion" : "\(portionLabel(n)) portions") {
                                     store.add(Entry(date: Date(), meal: m, name: r.title,
-                                                    detail: n == 1 ? "1 portion" : "\(n.formatted(.number.locale(Locale(identifier: "fr_FR")))) portions",
+                                                    detail: n == 1 ? "1 portion" : "\(portionLabel(n)) portions",
                                                     m: r.m.scaled(n), source: "Recette"))
                                 }
                             }
@@ -225,10 +225,12 @@ struct RecipeDetail: View {
                         .foregroundStyle(r.isFavorite == true ? .pink : .primary)
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Renommer", systemImage: "pencil") { name = r.title; renaming = true }
                 Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = true }
             } label: { Image(systemName: "ellipsis.circle") }
+            }
         }
         .alert("Renommer", isPresented: $renaming) {
             TextField("Nom", text: $name)
@@ -367,8 +369,15 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
     }
     guard let v = value else { return line }
     let scaled = v * factor
-    let formatted = scaled == scaled.rounded()
-        ? String(Int(scaled))
-        : scaled.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_FR")))
+    let rounded = (scaled * 10).rounded() / 10
+    let formatted = rounded == rounded.rounded()
+        ? String(Int(rounded))
+        : String(rounded).replacingOccurrences(of: ".", with: ",")
     return formatted + String(line[range.upperBound...])
+}
+
+
+/// « 0,5 », « 1,5 », « 2 » — nombre de portions en français.
+func portionLabel(_ n: Double) -> String {
+    n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
