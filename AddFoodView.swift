@@ -30,6 +30,7 @@ struct AddFoodView: View {
     /// Nombre d'aliments ajoutés depuis l'ouverture (ajout multiple façon
     /// Yazio : l'écran reste ouvert, « Terminé » le referme).
     @State private var addedCount = 0
+    @State private var browsingRecipes = false
 
     init(meal: Meal, day: Date) {
         self.day = day
@@ -331,6 +332,7 @@ struct AddFoodView: View {
                 statusRows
                 quantitySection
                 savedMealsSection
+                recipesSection
                 favoritesSection
                 customFoodsSection
                 recentsSection
@@ -558,6 +560,39 @@ struct AddFoodView: View {
                     ids.forEach { store.removeSavedMeal($0) }
                 }
             }
+        }
+    }
+
+    /// Mes recettes : ajout en un tap (1 portion) au repas en cours,
+    /// ou création/import via le navigateur de recettes du web.
+    @ViewBuilder private var recipesSection: some View {
+        if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Section("Mes recettes") {
+                ForEach(store.recipes.sorted { $0.created > $1.created }) { r in
+                    HStack(spacing: 12) {
+                        RecipeImage(data: r.imageData)
+                            .frame(width: 48, height: 48).clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading) {
+                            Text(r.title).font(.system(.body, design: .rounded).weight(.medium)).lineLimit(1)
+                            Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        plusButton {
+                            store.add(Entry(date: day, meal: self.meal, name: r.title,
+                                            detail: "1 portion", m: r.m, source: "Recette"))
+                            addedCount += 1
+                        }
+                    }
+                }
+                Button { browsingRecipes = true } label: {
+                    HStack {
+                        Image(systemName: "plus.circle").font(.title3).foregroundStyle(.green)
+                        Text("Créer ou importer une recette").foregroundStyle(.green)
+                    }
+                }
+            }
+            .sheet(isPresented: $browsingRecipes) { RecipeBrowserView() }
         }
     }
 
