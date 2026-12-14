@@ -21,7 +21,26 @@ enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
         guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
-        let model = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
+        let stored = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
+        // Repli automatique si le modèle stocké n'existe plus chez Google.
+        var models = [stored]
+        for f in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"] where !models.contains(f) { models.append(f) }
+        var lastError: Error = AIError.bad("L'IA n'a pas répondu, réessayez.")
+        for model in models {
+            do {
+                let r: T = try await call(t, model: model, key: key, prompt: prompt, image: image)
+                if model != stored { ud.set(model, forKey: "geminiModel") }
+                return r
+            } catch let e as AIError {
+                lastError = e
+                if case .bad(let m) = e, m.contains("modèle d'IA") { continue }
+                throw e
+            }
+        }
+        throw lastError
+    }
+
+    private static func call<T: Decodable>(_ t: T.Type, model: String, key: String, prompt: String, image: UIImage?) async throws -> T {
         var parts: [[String: Any]] = [["text": prompt]]
         if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
             parts.append(["inline_data": ["mime_type": "image/jpeg", "data": d.base64EncodedString()]])
@@ -179,6 +198,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 
