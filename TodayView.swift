@@ -620,6 +620,8 @@ struct AnalysisView: View {
                         VStack(spacing: 12) {
                             ProgressView()
                             Text("Analyse en cours…").foregroundStyle(.secondary)
+                            Text("Veuillez patienter, cette action prend généralement moins d'une minute.")
+                                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)

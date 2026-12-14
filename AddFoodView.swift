@@ -474,7 +474,7 @@ struct AddFoodView: View {
 
     /// Indicateur de chargement et message d'erreur.
     @ViewBuilder private var statusRows: some View {
-        if busy { HStack { ProgressView(); Text("Analyse…").foregroundStyle(.secondary) } }
+        if busy { HStack { ProgressView(); Text("Analyse… veuillez patienter, moins d'une minute en général.").foregroundStyle(.secondary) } }
         if !err.isEmpty { Text(err).foregroundStyle(.red) }
     }
 
