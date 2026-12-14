@@ -21,7 +21,7 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
-        if ud.string(forKey: "aiProvider") == "glm" {
+        if ud.string(forKey: "aiProvider") == "glm" || ud.string(forKey: "aiProvider") == "relais" {
             return try await jsonGLM(t, prompt: prompt, image: image)
         }
         guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
@@ -47,7 +47,9 @@ enum AI {
     /// Fournisseur alternatif GLM-4.6V-Flash (Z.ai), vision gratuite,
     /// API compatible OpenAI. Clé dans le trousseau, compte « glm ».
     static func jsonGLM<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
-        guard let key = Keychain.get(account: "glm")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
+        let relais = UserDefaults.standard.string(forKey: "aiProvider") == "relais"
+        let key = Keychain.get(account: "glm")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !relais && key.isEmpty {
             throw AIError.bad("Clé GLM non définie. Ajoutez-la dans Réglages → Intelligence artificielle.")
         }
         var content: [[String: Any]] = [["type": "text", "text": prompt]]
@@ -61,10 +63,14 @@ enum AI {
             "response_format": ["type": "json_object"],
             "temperature": 0.2,
         ]
-        guard let url = URL(string: "https://api.z.ai/api/paas/v4/chat/completions") else { throw AIError.bad("Adresse GLM invalide.") }
+        guard let url = URL(string: relais ? "https://assiette-relais.mickael-civet440.workers.dev" : "https://api.z.ai/api/paas/v4/chat/completions") else { throw AIError.bad("Adresse GLM invalide.") }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
-        req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        if relais {
+            req.setValue("f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f", forHTTPHeaderField: "x-app-token")
+        } else {
+            req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        }
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let d: Data
@@ -75,7 +81,7 @@ enum AI {
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
             if code.contains("401") || code.contains("403") { throw AIError.bad("Clé GLM invalide. Vérifiez-la dans Réglages.") }
-            throw AIError.bad("GLM n'a pas répondu, réessayez. (\(code))")
+            throw AIError.bad(code == "1305" ? "L'IA est momentanément saturée, réessayez dans un instant." : "L'IA n'a pas répondu, réessayez. (\(code))")
         }
         let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad("Réponse illisible, réessayez.") }

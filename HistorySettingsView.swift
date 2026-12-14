@@ -593,6 +593,7 @@ struct SettingsView: View {
                 Picker("Fournisseur", selection: $aiProvider) {
                     Text("Gemini (Google)").tag("gemini")
                     Text("GLM-4.6V-Flash (Z.ai, gratuit)").tag("glm")
+                    Text("Relais Assiette (aucune clé)").tag("relais")
                 }
             } footer: {
                 Text("GLM est un modèle vision gratuit, sans plafond annoncé, mais sans engagement de service et les photos partent chez Z.ai. Utile pour comparer la qualité.")
