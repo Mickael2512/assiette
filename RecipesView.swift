@@ -19,7 +19,7 @@ struct RecipeCard: View {
         VStack(alignment: .leading, spacing: 0) {
             RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(r.title).font(.system(.subheadline, design: .rounded).weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(r.title).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.leading)
                 HStack {
                     Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Spacer()
@@ -27,8 +27,8 @@ struct RecipeCard: View {
                 }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
     }
 }

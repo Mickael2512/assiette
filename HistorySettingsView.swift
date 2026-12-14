@@ -357,8 +357,11 @@ struct SettingsView: View {
 
     /// Ligne de catégorie : icône + titre à gauche, valeur actuelle à droite.
     func settingsRow(_ title: String, icon: String, value: String) -> some View {
-        HStack {
-            Label(title, systemImage: icon)
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background([Color(red: 1.0, green: 0.36, blue: 0.55), Color(red: 0.55, green: 0.85, blue: 0.42), Color(red: 1.0, green: 0.82, blue: 0.35), Color(red: 0.70, green: 0.70, blue: 1.0), Color(red: 0.30, green: 0.70, blue: 1.0)][abs(title.hashValue) % 5], in: Circle())
+            Text(title).foregroundStyle(Palette.ink)
             Spacer()
             Text(value).font(.footnote).foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)

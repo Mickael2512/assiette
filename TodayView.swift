@@ -114,7 +114,7 @@ struct TodayView: View {
                     .frame(width: 168, height: 168)
                 VStack(spacing: 2) {
                     Text("\(Int(abs(g.kcal - t.kcal)))")
-                        .font(.system(size: 42, weight: .bold, design: .rounded))
+                        .font(.system(size: 48, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
                     Text(g.kcal >= t.kcal ? "kcal restantes" : "kcal en trop")
                         .font(.caption).foregroundStyle(.secondary)
