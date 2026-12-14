@@ -10,10 +10,10 @@ enum Palette {
     static let soleil = Color(red: 1.0, green: 0.79, blue: 0.23)
     static func mealTint(_ m: Meal) -> Color {
         switch m {
-        case .breakfast: return Color(red: 1.0, green: 0.85, blue: 0.45)
-        case .lunch: return Color(red: 0.62, green: 0.85, blue: 0.45)
-        case .dinner: return Color(red: 0.72, green: 0.72, blue: 1.0)
-        case .snack: return Color(red: 1.0, green: 0.78, blue: 0.87)
+        case .breakfast: return Color(red: 1.0, green: 0.82, blue: 0.35)
+        case .lunch: return Color(red: 0.55, green: 0.85, blue: 0.42)
+        case .dinner: return Color(red: 0.70, green: 0.70, blue: 1.0)
+        case .snack: return Color(red: 1.0, green: 0.65, blue: 0.80)
         }
     }
 }
@@ -25,7 +25,7 @@ struct Ring: View {
         ZStack {
             Circle().stroke(Color.primary.opacity(0.08), lineWidth: lineWidth)
             Circle().trim(from: 0, to: min(1, value / max(goal, 1)))
-                .stroke(value > goal ? Color.orange : Color.green, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(value > goal ? Color(red: 1.0, green: 0.36, blue: 0.55) : Palette.ink, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90)).animation(.spring, value: value)
         }
     }
@@ -193,14 +193,14 @@ struct TodayView: View {
             }
             Spacer()
             Button { adding = m } label: {
-                Image(systemName: "plus.circle.fill").font(.title).foregroundStyle(.green)
+                Image(systemName: "plus.circle.fill").font(.title).foregroundStyle(Palette.ink)
             }
             .buttonStyle(.plain)
             Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
-        .listRowBackground(Palette.mealTint(m).opacity(inTarget ? 0.45 : 0.22))
+        .listRowBackground(Palette.mealTint(m).opacity(inTarget ? 0.55 : 0.35))
         .contentShape(Rectangle())
         .onTapGesture {
             withAnimation {
