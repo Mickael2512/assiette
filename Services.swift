@@ -159,7 +159,23 @@ enum FoodDB {
 }
 
 enum Importer {
-    static let fmt = "Réponds uniquement en JSON : {\"title\":\"\",\"servings\":2,\"ingredients\":[\"200 g de riz\"],\"steps\":[\"…\"],\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu'indiqués (0 si absents) avec kcal, p (protéines), l (lipides), g (glucides) PAR PORTION, estimés d’après les ingrédients (jamais 0, nombres seuls). Si aucune recette n’est identifiable : {\"error\":\"raison\"}. En français."
+    static let fmt = "Réponds uniquement en JSON : {\"title\":\"\",\"servings\":2,\"ingredients\":[\"200 g de riz\"],\"steps\":[\"…\"],\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu'indiqués (0 si absents) avec kcal, p (protéines), l (lipides), g (glucides) PAR PORTION, estimés en additionnant les ingrédients un par un puis en divisant par le nombre de portions (jamais 0, nombres seuls, pas de valeurs rondes inventées ; une portion de plat dépasse rarement 900 kcal). Si aucune recette n’est identifiable : {\"error\":\"raison\"}. En français."
+
+    /// Si les macros importées sont invraisemblables (ex. 1 500 kcal/portion),
+    /// on ré-estime à partir de la liste d'ingrédients, quantité par quantité.
+    static func sane(_ d: RecipeDTO) async -> RecipeDTO {
+        var d = d
+        let kcal = d.kcal ?? 0
+        guard kcal > 1100 || kcal == 0, let ings = d.ingredients, !ings.isEmpty else { return d }
+        struct Est: Decodable { var kcal: Double?; var p: Double?; var l: Double?; var g: Double? }
+        let q = "Additionne les valeurs de chaque ingrédient avec sa quantité, puis divise par \(max(1, d.servings ?? 2)) portions : "
+            + ings.joined(separator: " ; ")
+            + ". JSON uniquement : {\"kcal\":0,\"p\":0,\"l\":0,\"g\":0} PAR PORTION, nombres seuls, pas de valeurs rondes inventées."
+        if let m = try? await AI.json(Est.self, prompt: q), let k = m.kcal, k > 0, k <= 1100 {
+            d.kcal = k; d.p = m.p; d.l = m.l; d.g = m.g
+        }
+        return d
+    }
 
     static func prompt(_ src: String) -> String { "Extrais la recette de ce contenu (ingrédients et étapes tels qu’écrits, sans rien inventer). " + fmt + "\n\n" + src }
 
@@ -236,7 +252,7 @@ enum Importer {
             text = "Légende de la publication : \(j["title"] as? String ?? "")\n" + text
             if let t = j["thumbnail_url"] as? String { img = t }
         }
-        let dto = try await AI.json(RecipeDTO.self, prompt: prompt(text))
+        let dto = await sane(try await AI.json(RecipeDTO.self, prompt: prompt(text)))
         var data: Data?
         if let u = URL(string: img), !img.isEmpty, let raw = try? await URLSession.shared.data(from: u).0 {
             data = UIImage(data: raw)?.resized(900).jpegData(compressionQuality: 0.8)

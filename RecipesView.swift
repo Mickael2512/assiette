@@ -393,7 +393,7 @@ struct ImportView: View {
     }
 
     func save(_ d: RecipeDTO, _ img: Data?, _ url: String?) async throws {
-        var d = d
+        var d = await Importer.sane(d)
         if (d.kcal ?? 0) == 0, let ings = d.ingredients, !ings.isEmpty {
             struct Est: Decodable { var kcal: Double?; var p: Double?; var l: Double?; var g: Double? }
             let q = "Estime les valeurs nutritionnelles PAR PORTION (\(d.servings ?? 2) portions) de cette recette : " + ings.joined(separator: " ; ") + ". JSON uniquement : {\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}, nombres seuls, jamais 0."
