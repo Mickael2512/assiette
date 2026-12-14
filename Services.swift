@@ -86,7 +86,7 @@ enum AI {
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
         let ctx = img == nil ? "La personne a mangé : « \(text) »." : "Identifie les aliments de la photo. \(text)"
-        let f = try await json(FoodsDTO.self, prompt: ctx + " Estime une portion réaliste pour chaque élément (1 à 6). JSON uniquement : {\"items\":[{\"name\":\"\",\"portion\":\"150 g\",\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu\u2019indiqués (0 si absents)]} (p protéines, l lipides, g glucides, en grammes). En français.", image: img)
+        let f = try await json(FoodsDTO.self, prompt: ctx + " Estime une portion réaliste pour chaque élément (1 à 6). JSON uniquement : {\"items\":[{\"name\":\"\",\"portion\":\"150 g\",\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}]} (p protéines, l lipides, g glucides, en grammes). En français.", image: img)
         return f.items.map { Cand(name: $0.name, detail: $0.portion ?? "", m: Macros(kcal: $0.kcal ?? 0, p: $0.p ?? 0, l: $0.l ?? 0, g: $0.g ?? 0), source: "Estimation IA") }
     }
 }
@@ -159,7 +159,7 @@ enum FoodDB {
 }
 
 enum Importer {
-    static let fmt = "Réponds uniquement en JSON : {\"title\":\"\",\"servings\":2,\"ingredients\":[\"200 g de riz\"],\"steps\":[\"…\"],\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu\u2019indiqués (0 si absents) avec kcal, p (protéines), l (lipides), g (glucides) PAR PORTION, estimés d’après les ingrédients (jamais 0, nombres seuls). Si aucune recette n’est identifiable : {\"error\":\"raison\"}. En français."
+    static let fmt = "Réponds uniquement en JSON : {\"title\":\"\",\"servings\":2,\"ingredients\":[\"200 g de riz\"],\"steps\":[\"…\"],\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu'indiqués (0 si absents) avec kcal, p (protéines), l (lipides), g (glucides) PAR PORTION, estimés d’après les ingrédients (jamais 0, nombres seuls). Si aucune recette n’est identifiable : {\"error\":\"raison\"}. En français."
 
     static func prompt(_ src: String) -> String { "Extrais la recette de ce contenu (ingrédients et étapes tels qu’écrits, sans rien inventer). " + fmt + "\n\n" + src }
 
