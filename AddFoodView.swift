@@ -312,16 +312,14 @@ struct AddFoodView: View {
         }
     }
 
-    /// Quantité convertie quand on change d'unité : même poids total,
-    /// arrondi au pas de la nouvelle unité et borné à sa plage.
-    func convertQuantity(from oldUnit: PortionUnit, to newUnit: PortionUnit) {
-        guard let p = picked else { return }
-        let g = qty * (gramsPerUnit(oldUnit, foodName: p.name) ?? 1)
-        let perNew = gramsPerUnit(newUnit, foodName: p.name) ?? 1
-        guard perNew > 0 else { return }
-        var v = g / perNew
-        v = (v / newUnit.step).rounded() * newUnit.step
-        qty = min(max(v, newUnit.range.lowerBound), newUnit.range.upperBound)
+    /// Quantité par défaut quand on change d'unité : 1 cuillère / tasse /
+    /// pièce, 100 g ou ml. Convertir le poids donnait par exemple
+    /// 22 c. à café pour 100 g d'huile, inutilisable.
+    func defaultQuantity(for newUnit: PortionUnit) {
+        switch newUnit {
+        case .gramme, .millilitre: qty = 100
+        case .cuillereCafe, .cuillereSoupe, .tasse, .unite: qty = 1
+        }
     }
 
     var body: some View {
@@ -332,6 +330,7 @@ struct AddFoodView: View {
                 if mode == 1 { photoModeButtons } else { searchSection }
                 statusRows
                 quantitySection
+                savedMealsSection
                 favoritesSection
                 customFoodsSection
                 recentsSection
@@ -495,7 +494,7 @@ struct AddFoodView: View {
                     Spacer()
                     Menu {
                         Picker("Unité", selection: Binding(get: { unit }, set: { newUnit in
-                            convertQuantity(from: unit, to: newUnit)
+                            defaultQuantity(for: newUnit)
                             unit = newUnit
                         })) {
                             ForEach(availableUnits(for: p.name)) { u in
@@ -506,13 +505,20 @@ struct AddFoodView: View {
                         Label(unit.label, systemImage: "chevron.up.chevron.down")
                     }
                 }
-                Stepper(value: $qty, in: unit.range, step: unit.step) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(portionDetail(qty: qty, unit: unit, foodName: p.name))
-                            .font(.system(.body, design: .rounded))
-                        Text(portionMacros.line).font(.caption).foregroundStyle(.secondary)
-                    }
+                // Quantité modifiable au tap sur le nombre, ou au stepper.
+                HStack(spacing: 8) {
+                    TextField("Quantité", value: $qty, format: .number)
+                        .keyboardType(.decimalPad)
+                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .frame(width: 90)
+                        .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
+                    Text(unit.label).foregroundStyle(.secondary)
+                    Spacer()
+                    Stepper("", value: $qty, in: unit.range, step: unit.step)
+                        .labelsHidden()
                 }
+                Text("\(Int(portionGrams.rounded())) g · \(portionMacros.line)")
+                    .font(.caption).foregroundStyle(.secondary)
                 Button("Ajouter \(splitName(p.name).short)") {
                     add(Cand(name: p.name, detail: pickedDetail(),
                              m: portionMacros, source: p.source))
@@ -526,6 +532,33 @@ struct AddFoodView: View {
         Button(action: action) {
             Image(systemName: "plus.circle").font(.title3).foregroundStyle(.green)
         }.buttonStyle(.plain)
+    }
+
+    /// Repas types enregistrés (« Enregistrer ce repas » sur l'accueil) :
+    /// visibles ici pour les réajouter en un tap, supprimables au swipe.
+    @ViewBuilder private var savedMealsSection: some View {
+        if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.savedMeals.isEmpty {
+            Section("Repas types") {
+                ForEach(store.savedMeals) { meal in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(meal.name).font(.system(.body, design: .rounded).weight(.medium))
+                            Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        plusButton {
+                            store.addSavedMeal(meal, date: day, to: self.meal)
+                            addedCount += meal.items.count
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { store.savedMeals[$0].id }
+                    ids.forEach { store.removeSavedMeal($0) }
+                }
+            }
+        }
     }
 
     /// Favoris (quand aucune recherche n'est en cours) : toucher la ligne

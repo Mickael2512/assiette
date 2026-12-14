@@ -3,11 +3,12 @@ import PhotosUI
 
 struct Ring: View {
     let value: Double, goal: Double
+    var lineWidth: CGFloat = 14
     var body: some View {
         ZStack {
-            Circle().stroke(Color.primary.opacity(0.08), lineWidth: 14)
+            Circle().stroke(Color.primary.opacity(0.08), lineWidth: lineWidth)
             Circle().trim(from: 0, to: min(1, value / max(goal, 1)))
-                .stroke(value > goal ? Color.orange : Color.green, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .stroke(value > goal ? Color.orange : Color.green, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90)).animation(.spring, value: value)
         }
     }
@@ -38,6 +39,9 @@ struct TodayView: View {
     @State private var editingEntry: Entry?
     @State private var macroMeal: Meal?
     @State private var showDayMacros = false
+    /// Repas dépliés sur l'accueil (façon Yazio : repliés par défaut,
+    /// tap sur la carte pour voir le détail des aliments).
+    @State private var expandedMeals: Set<Meal> = []
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
 
@@ -84,23 +88,51 @@ struct TodayView: View {
         .onTapGesture { showDayMacros = true }
     }
 
-    func mealHeader(_ m: Meal) -> some View {
+    /// Résumé des aliments d'un repas, façon Yazio (« Myrtille, Skyr… »).
+    func mealSummary(_ items: [Entry]) -> String {
+        let names = items.map { String($0.name.split(separator: ",").first ?? "") }
+        let shown = names.prefix(3).joined(separator: ", ")
+        return names.count > 3 ? shown + "…" : shown
+    }
+
+    /// Carte repas repliée façon Yazio : anneau de progression, titre,
+    /// calories consommées / suggérées, résumé des aliments, bouton +.
+    /// Tap sur la carte : déplie le détail.
+    func mealCardRow(_ m: Meal) -> some View {
+        let items = store.list(day, m)
         let eaten = store.total(day, m).kcal
         let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
-                Spacer()
-                Text("\(Int(eaten)) / \(suggested) kcal").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+        let expanded = expandedMeals.contains(m)
+        return HStack(spacing: 14) {
+            ZStack {
+                Ring(value: eaten, goal: Double(suggested), lineWidth: 5)
+                    .frame(width: 54, height: 54)
+                Image(systemName: m.icon).foregroundStyle(m.color)
             }
-            .font(.headline)
-            ProgressView(value: min(eaten, Double(suggested)), total: Double(max(suggested, 1)))
-                .tint(eaten > Double(suggested) ? .orange : m.color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m.title).font(.headline)
+                Text("\(Int(eaten)) / \(suggested) kcal")
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                if !items.isEmpty {
+                    Text(mealSummary(items)).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            Button { adding = m } label: {
+                Image(systemName: "plus.circle.fill").font(.title).foregroundStyle(.green)
+            }
+            .buttonStyle(.plain)
+            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
         }
-        .textCase(nil)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onTapGesture { macroMeal = m }
+        .onTapGesture {
+            withAnimation {
+                if expanded { expandedMeals.remove(m) } else { expandedMeals.insert(m) }
+            }
+        }
     }
 
     /// Carte de la répartition suggérée des calories par repas
@@ -129,9 +161,11 @@ struct TodayView: View {
         }
     }
 
-    func mealSection(_ m: Meal) -> some View {
+    /// Lignes d'un repas : carte repliée, puis détail si déplié.
+    @ViewBuilder func mealRows(_ m: Meal) -> some View {
         let items: [Entry] = store.list(day, m)
-        return Section {
+        mealCardRow(m)
+        if expandedMeals.contains(m) {
             ForEach(items) { e in
                 Button { editingEntry = e } label: { entryRow(e) }
                     .buttonStyle(.plain)
@@ -164,9 +198,11 @@ struct TodayView: View {
                 } message: { _ in
                     Text("Tu pourras ensuite le réajouter en un tap dans n'importe quel créneau.")
                 }
+                Button { macroMeal = m } label: {
+                    Label("Détail des macros", systemImage: "chart.bar.fill")
+                }
+                .font(.subheadline)
             }
-        } header: {
-            mealHeader(m)
         }
     }
 
@@ -366,7 +402,12 @@ struct TodayView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                ForEach(Meal.allCases) { m in mealSection(m) }
+                Section {
+                    ForEach(Meal.allCases) { m in mealRows(m) }
+                } header: {
+                    Text("Alimentation").font(.title3.weight(.bold)).foregroundStyle(.primary)
+                        .textCase(nil)
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
@@ -399,6 +440,7 @@ struct TodayView: View {
         .keyboardDismissToolbar()
     }
 }
+
 
 
 
