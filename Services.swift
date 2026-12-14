@@ -21,9 +21,10 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
-        if true { // IA intégrée via le relais Assiette, aucune clé côté utilisateur
-            return try await jsonGLM(t, prompt: prompt, image: image)
-        }
+        // Texte : IA Apple sur l'appareil d'abord si l'iPhone est compatible
+        // (gratuit, hors-ligne), repli silencieux sur le relais sinon.
+        if image == nil, let r = await AppleAI.json(t, prompt: prompt) { return r }
+        return try await jsonGLM(t, prompt: prompt, image: image)
         guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
         let stored = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
         // Repli automatique si le modèle stocké n'existe plus chez Google.
@@ -308,6 +309,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 
