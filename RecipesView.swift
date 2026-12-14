@@ -108,6 +108,7 @@ struct RecipesView: View {
             .scrollDismissesKeyboard(.interactively)
             .keyboardDismissToolbar()
             .background(Color(.systemGroupedBackground))
+            .background(Palette.cream)
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q)
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
@@ -509,3 +510,4 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+

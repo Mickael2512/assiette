@@ -340,6 +340,7 @@ struct AddFoodView: View {
                 candidateRows
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
             .navigationTitle(meal.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -772,6 +773,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

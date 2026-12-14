@@ -215,6 +215,7 @@ struct PlannerView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
             .navigationTitle("Semaine")
             .sheet(item: $picking) { slot in
                 RecipePickerSheet(slot: slot, planner: planner)
@@ -304,6 +305,7 @@ struct RecipePickerSheet: View {
         }
     }
 }
+
 
 
 

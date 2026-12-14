@@ -165,7 +165,7 @@ struct HistoryView: View {
                         HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal").font(.body.monospacedDigit()) }.textCase(nil)
                     }
                 }
-            }.navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
+            }.scrollContentBackground(.hidden).background(Palette.cream).navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $showWeightForm) { WeightEntryForm() }
         }
     }
@@ -341,6 +341,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden).background(Palette.cream)
             .navigationTitle("Réglages")
             .onAppear {
                 loadProfileFields()
@@ -654,6 +655,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 
