@@ -169,6 +169,12 @@ struct TodayView: View {
             ForEach(items) { e in
                 Button { editingEntry = e } label: { entryRow(e) }
                     .buttonStyle(.plain)
+                    .swipeActions(edge: .leading) {
+                        Button {
+                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source))
+                        } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
+                        .tint(.green)
+                    }
             }
             .onDelete { offsets in store.remove(offsets.map { items[$0].id }) }
             Menu {

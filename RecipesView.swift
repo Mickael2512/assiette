@@ -20,7 +20,11 @@ struct RecipeCard: View {
             RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
             VStack(alignment: .leading, spacing: 4) {
                 Text(r.title).font(.system(.subheadline, design: .rounded).weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                HStack {
+                    Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Spacer()
+                    if r.isFavorite == true { Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink) }
+                }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color(.secondarySystemGroupedBackground))
@@ -32,17 +36,49 @@ struct RecipeCard: View {
 struct RecipesView: View {
     @Environment(Store.self) var store
     @State private var filter = 0
+    @State private var category = "Toutes"
     @State private var q = ""
     @State private var importing = false
+    static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
     var shown: [Recipe] {
-        store.recipes.filter { (filter == 0 || $0.cooked > 0) && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q)) }
-            .sorted { filter == 1 ? ($0.lastCooked ?? .distantPast) > ($1.lastCooked ?? .distantPast) : $0.created > $1.created }
+        store.recipes.filter {
+            (filter == 0 || (filter == 1 && $0.isFavorite == true) || (filter == 2 && $0.cooked > 0))
+                && (category == "Toutes" || $0.category == category)
+                && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q))
+        }
+        .sorted { filter == 2 ? ($0.lastCooked ?? .distantPast) > ($1.lastCooked ?? .distantPast) : $0.created > $1.created }
+    }
+    /// Recettes de départ pas encore présentes (comparaison par titre).
+    var missingStarters: [Recipe] {
+        let titles = Set(store.recipes.map(\.title))
+        return StarterRecipes.all.filter { !titles.contains($0.title) }
     }
     var body: some View {
         NavigationStack {
             ScrollView {
-                Picker("", selection: $filter) { Text("Toutes").tag(0); Text("Déjà cuisinées").tag(1) }
+                Picker("", selection: $filter) { Text("Toutes").tag(0); Text("Favorites").tag(1); Text("Déjà cuisinées").tag(2) }
                     .pickerStyle(.segmented).padding(.horizontal)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.categories, id: \.self) { c in
+                            Button(c) { category = c }
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 14).padding(.vertical, 7)
+                                .background(category == c ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
+                                .foregroundStyle(category == c ? .white : .primary)
+                        }
+                    }.padding(.horizontal)
+                }
+                if !missingStarters.isEmpty {
+                    Button {
+                        for r in missingStarters { store.put(r) }
+                    } label: {
+                        Label("Ajouter les \(missingStarters.count) recettes de départ", systemImage: "sparkles")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .padding(.horizontal)
+                }
                 if shown.isEmpty {
                     ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
                         .padding(.top, 60)
@@ -73,6 +109,7 @@ struct RecipeDetail: View {
     @State private var deleting = false
     @State private var name = ""
     @State private var cooking = false
+    @State private var servingsShown: Int?
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -98,7 +135,14 @@ struct RecipeDetail: View {
                     chip("\(Int(r.m.l)) g", "lipides", .orange); chip("\(Int(r.m.g)) g", "glucides", .blue)
                 }
                 Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.footnote).foregroundStyle(.secondary)
-                block("Ingrédients") { ForEach(r.ingredients, id: \.self) { Text("• \($0)") } }
+                block("Ingrédients") {
+                    Stepper(value: Binding(get: { servingsShown ?? r.servings },
+                                           set: { servingsShown = $0 }), in: 1...20) {
+                        Text("Pour \(servingsShown ?? r.servings) personne\((servingsShown ?? r.servings) > 1 ? "s" : "")")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    ForEach(r.ingredients, id: \.self) { Text("• \(scaledIngredient($0, from: r.servings, to: servingsShown ?? r.servings))") }
+                }
                 block("Préparation") {
                     ForEach(Array(r.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 12) {
@@ -114,7 +158,15 @@ struct RecipeDetail: View {
                 .fullScreenCover(isPresented: $cooking) { CookingModeView(recipe: r) }
                 Menu {
                     ForEach(Meal.allCases) { m in
-                        Button(m.title, systemImage: m.icon) { store.add(Entry(date: Date(), meal: m, name: r.title, detail: "1 portion", m: r.m, source: "Recette")) }
+                        Menu(m.title) {
+                            ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { n in
+                                Button(n == 1 ? "1 portion" : "\(n.formatted(.number.locale(Locale(identifier: "fr_FR")))) portions") {
+                                    store.add(Entry(date: Date(), meal: m, name: r.title,
+                                                    detail: n == 1 ? "1 portion" : "\(n.formatted(.number.locale(Locale(identifier: "fr_FR")))) portions",
+                                                    m: r.m.scaled(n), source: "Recette"))
+                                }
+                            }
+                        }
                     }
                 } label: { Label("Ajouter au journal", systemImage: "plus.circle.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
@@ -128,6 +180,14 @@ struct RecipeDetail: View {
         .keyboardDismissToolbar()
         .background(Color(.systemGroupedBackground)).navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    var x = r; x.isFavorite = !(x.isFavorite ?? false); store.put(x)
+                } label: {
+                    Image(systemName: r.isFavorite == true ? "heart.fill" : "heart")
+                        .foregroundStyle(r.isFavorite == true ? .pink : .primary)
+                }
+            }
             Menu {
                 Button("Renommer", systemImage: "pencil") { name = r.title; renaming = true }
                 Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = true }
@@ -245,3 +305,33 @@ struct ImportView: View {
 
 
 
+
+
+
+/// Met à l'échelle les quantités en début de ligne d'ingrédient
+/// (« 200 g de riz » pour 2 → « 300 g de riz » pour 3).
+func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String {
+    guard base > 0, target != base else { return line }
+    let factor = Double(target) / Double(base)
+    let pattern = #"^(\d+(?:[.,]\d+)?)(\s*/\s*\d+)?"#
+    guard let regex = try? NSRegularExpression(pattern: pattern),
+          let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+          let range = Range(match.range, in: line) else { return line }
+    let numberPart = String(line[range])
+    var value: Double?
+    if numberPart.contains("/") {
+        let parts = numberPart.split(separator: "/")
+        if parts.count == 2, let a = Double(parts[0].trimmingCharacters(in: .whitespaces)),
+           let b = Double(parts[1].trimmingCharacters(in: .whitespaces)), b != 0 {
+            value = a / b
+        }
+    } else {
+        value = Double(numberPart.replacingOccurrences(of: ",", with: "."))
+    }
+    guard let v = value else { return line }
+    let scaled = v * factor
+    let formatted = scaled == scaled.rounded()
+        ? String(Int(scaled))
+        : scaled.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_FR")))
+    return formatted + String(line[range.upperBound...])
+}

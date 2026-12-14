@@ -523,6 +523,9 @@ struct Recipe: Codable, Identifiable {
     /// Nom du fichier image dans Documents/recipe-images (remplace le Data embarqué dans le JSON).
     var imageFile: String?
     var url: String?
+    /// Catégorie (Petit déjeuner, Plats, Salades, Desserts, Snacks) ; nil pour les anciennes recettes.
+    var category: String?
+    var isFavorite: Bool?
 
     /// Données de l'image : lue depuis le fichier si présent, sinon depuis l'ancien champ embarqué.
     var imageData: Data? {
@@ -892,6 +895,7 @@ extension View {
         }
     }
 }
+
 
 
 
