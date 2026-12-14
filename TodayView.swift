@@ -42,6 +42,8 @@ struct TodayView: View {
     /// Repas dépliés sur l'accueil (façon Yazio : repliés par défaut,
     /// tap sur la carte pour voir le détail des aliments).
     @State private var expandedMeals: Set<Meal> = []
+    @State private var analysisMeal: Meal?
+    @State private var showDayAnalysis = false
 
     func shift(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
 
@@ -83,6 +85,15 @@ struct TodayView: View {
                 macroPill("Lipides", t.l, g.l, .orange)
                 macroPill("Glucides", t.g, g.g, .blue)
             }
+            Button { showDayAnalysis = true } label: {
+                Label("Analyser ma journée avec l'IA", systemImage: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.green)
         }
         .padding(20)
         .frame(maxWidth: .infinity)
@@ -238,8 +249,52 @@ struct TodayView: View {
                     Label("Détail des macros", systemImage: "chart.bar.fill")
                 }
                 .font(.subheadline)
+                Button { analysisMeal = m } label: {
+                    Label("Analyser ce repas avec l'IA", systemImage: "sparkles")
+                }
+                .font(.subheadline)
             }
         }
+    }
+
+
+    // MARK: - Analyse IA
+
+    func entriesText(_ items: [Entry]) -> String {
+        items.map { "- \($0.name) (\($0.detail)) : \(Int($0.m.kcal)) kcal, P \(Int($0.m.p)) g, L \(Int($0.m.l)) g, G \(Int($0.m.g)) g" }
+            .joined(separator: "\n")
+    }
+
+    func dayAnalysisPrompt() -> String {
+        let t = store.total(day), g = store.goal
+        var repas = ""
+        for m in Meal.allCases {
+            let items = store.list(day, m)
+            if !items.isEmpty { repas += "\n\(m.title) :\n" + entriesText(items) }
+        }
+        let profil = store.profile.map { "Objectif : \($0.goal.rawValue). " } ?? ""
+        return """
+        Tu es un coach nutrition bienveillant et factuel, jamais culpabilisant. Analyse la journée alimentaire ci-dessous en français.
+        \(profil)Objectif du jour : \(Int(g.kcal)) kcal, protéines \(Int(g.p)) g, lipides \(Int(g.l)) g, glucides \(Int(g.g)) g.
+        Consommé jusqu'ici : \(Int(t.kcal)) kcal, protéines \(Int(t.p)) g, lipides \(Int(t.l)) g, glucides \(Int(t.g)) g.
+        Repas :\(repas.isEmpty ? " aucun aliment enregistré." : repas)
+        Réponds uniquement en JSON : {"points_forts": ["..."], "desequilibres": ["..."], "conseils": ["..."]}
+        2 à 3 éléments courts par liste. Les conseils doivent dire concrètement comment rééquilibrer le reste de la journée, avec des quantités chiffrées basées sur ce qu'il reste à consommer. Si la journée est déjà équilibrée, dis-le simplement.
+        """
+    }
+
+    func mealAnalysisPrompt(_ m: Meal) -> String {
+        let items = store.list(day, m)
+        let t = store.total(day, m)
+        let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal)
+        return """
+        Tu es un coach nutrition bienveillant et factuel, jamais culpabilisant. Analyse ce repas en français.
+        Repas : \(m.title), \(Int(t.kcal)) kcal (suggéré pour ce créneau : environ \(suggested) kcal), protéines \(Int(t.p)) g, lipides \(Int(t.l)) g, glucides \(Int(t.g)) g.
+        Aliments :
+        \(entriesText(items))
+        Réponds uniquement en JSON : {"points_forts": ["..."], "desequilibres": ["..."], "conseils": ["..."]}
+        2 éléments courts par liste. Les conseils portent sur ce repas et, si utile, sur l'ajustement du repas suivant.
+        """
     }
 
     /// Choix d'une recette à ajouter (1 portion) dans le créneau.
@@ -462,6 +517,12 @@ struct TodayView: View {
                 MacroDetailView(title: m.title, macros: store.total(day, m),
                                 goalKcal: Double(m.suggestedKcal(dailyGoal: store.goal.kcal)))
             }
+            .sheet(item: $analysisMeal) { m in
+                AnalysisView(title: "Analyse du repas", prompt: mealAnalysisPrompt(m))
+            }
+            .sheet(isPresented: $showDayAnalysis) {
+                AnalysisView(title: "Analyse de la journée", prompt: dayAnalysisPrompt())
+            }
             .sheet(isPresented: $showDayMacros) {
                 MacroDetailView(title: Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"),
                                 macros: store.total(day), goal: store.goal)
@@ -477,10 +538,77 @@ struct TodayView: View {
     }
 }
 
+struct AnalysisDTO: Decodable {
+    var points_forts: [String]
+    var desequilibres: [String]
+    var conseils: [String]
+}
 
+/// Feuille d'analyse IA (journée ou repas) : points forts, déséquilibres, conseils.
+struct AnalysisView: View {
+    let title: String
+    let prompt: String
+    @Environment(\.dismiss) var dismiss
+    @State private var result: AnalysisDTO?
+    @State private var error: String?
 
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if let r = result {
+                        block("Points forts", "checkmark.circle.fill", .green, r.points_forts)
+                        block("À surveiller", "exclamationmark.triangle.fill", .orange, r.desequilibres)
+                        block("Pour rééquilibrer", "scale.3d", .blue, r.conseils)
+                    } else if let error {
+                        Label(error, systemImage: "wifi.exclamationmark")
+                            .foregroundStyle(.secondary)
+                        Button("Réessayer") { Task { await load() } }
+                    } else {
+                        VStack(spacing: 12) {
+                            ProgressView()
+                            Text("Analyse en cours…").foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fermer") { dismiss() }
+                }
+            }
+            .task { await load() }
+        }
+    }
 
+    func block(_ title: String, _ icon: String, _ color: Color, _ items: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: icon).font(.headline).foregroundStyle(color)
+            ForEach(items, id: \.self) { item in
+                HStack(alignment: .top, spacing: 8) {
+                    Circle().fill(color).frame(width: 6, height: 6).padding(.top, 7)
+                    Text(item)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .card(18)
+    }
 
-
-
-
+    func load() async {
+        error = nil
+        do {
+            result = try await AI.json(AnalysisDTO.self, prompt: prompt)
+        } catch let e as AIError {
+            error = e.errorDescription
+        } catch {
+            self.error = "L'analyse n'a pas abouti, réessayez."
+        }
+    }
+}
