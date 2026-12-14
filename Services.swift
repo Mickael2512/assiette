@@ -21,6 +21,9 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
+        if ud.string(forKey: "aiProvider") == "glm" {
+            return try await jsonGLM(t, prompt: prompt, image: image)
+        }
         guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
         let stored = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
         // Repli automatique si le modèle stocké n'existe plus chez Google.
@@ -39,6 +42,45 @@ enum AI {
             }
         }
         throw lastError
+    }
+
+    /// Fournisseur alternatif GLM-4.6V-Flash (Z.ai), vision gratuite,
+    /// API compatible OpenAI. Clé dans le trousseau, compte « glm ».
+    static func jsonGLM<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
+        guard let key = Keychain.get(account: "glm")?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
+            throw AIError.bad("Clé GLM non définie. Ajoutez-la dans Réglages → Intelligence artificielle.")
+        }
+        var content: [[String: Any]] = [["type": "text", "text": prompt]]
+        if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
+            content.append(["type": "image_url",
+                            "image_url": ["url": "data:image/jpeg;base64," + d.base64EncodedString()]])
+        }
+        let body: [String: Any] = [
+            "model": "glm-4.6v-flash",
+            "messages": [["role": "user", "content": content]],
+            "response_format": ["type": "json_object"],
+            "temperature": 0.2,
+        ]
+        guard let url = URL(string: "https://api.z.ai/api/paas/v4/chat/completions") else { throw AIError.bad("Adresse GLM invalide.") }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"; req.timeoutInterval = 90
+        req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "content-type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let d: Data
+        do { (d, _) = try await URLSession.shared.data(for: req) }
+        catch is URLError { throw AIError.bad("Pas de connexion, vérifiez le réseau et réessayez.") }
+        catch { throw AIError.bad("L'IA n'a pas répondu, réessayez.") }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad("Réponse invalide.") }
+        if let e = o["error"] as? [String: Any] {
+            let code = e["code"] as? String ?? ""
+            if code.contains("401") || code.contains("403") { throw AIError.bad("Clé GLM invalide. Vérifiez-la dans Réglages.") }
+            throw AIError.bad("GLM n'a pas répondu, réessayez. (\(code))")
+        }
+        let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
+        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad("Réponse illisible, réessayez.") }
+        do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
+        catch { throw AIError.bad("Réponse inattendue de l'IA, réessayez.") }
     }
 
     private static func call<T: Decodable>(_ t: T.Type, model: String, key: String, prompt: String, image: UIImage?) async throws -> T {

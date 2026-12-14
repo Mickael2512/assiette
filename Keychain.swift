@@ -4,9 +4,9 @@ import Security
 /// Accès à la clé API Gemini dans le trousseau iOS (jamais en clair dans UserDefaults).
 enum Keychain {
     private static let service = "app.assiette"
-    private static let account = "gemini"
+    
 
-    static func get() -> String? {
+    static func get(account: String = "gemini") -> String? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -21,7 +21,7 @@ enum Keychain {
     }
 
     @discardableResult
-    static func set(_ value: String) -> Bool {
+    static func set(_ value: String, account: String = "gemini") -> Bool {
         let data = Data(value.utf8)
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -36,7 +36,7 @@ enum Keychain {
         return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 
-    static func delete() {
+    static func delete(account: String = "gemini") {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -54,3 +54,4 @@ enum Keychain {
         ud.removeObject(forKey: "geminiKey")
     }
 }
+

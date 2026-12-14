@@ -175,6 +175,8 @@ struct HistoryView: View {
 struct SettingsView: View {
     @Environment(Store.self) var store
     @State private var gem = Keychain.get() ?? ""
+    @State private var glmKey = Keychain.get(account: "glm") ?? ""
+    @AppStorage("aiProvider") private var aiProvider = "gemini"
     @AppStorage("geminiModel") private var model = "gemini-3.5-flash-lite"
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
@@ -588,13 +590,26 @@ struct SettingsView: View {
     var iaPage: some View {
         Form {
             Section {
+                Picker("Fournisseur", selection: $aiProvider) {
+                    Text("Gemini (Google)").tag("gemini")
+                    Text("GLM-4.6V-Flash (Z.ai, gratuit)").tag("glm")
+                }
+            } footer: {
+                Text("GLM est un modèle vision gratuit, sans plafond annoncé, mais sans engagement de service et les photos partent chez Z.ai. Utile pour comparer la qualité.")
+            }
+            Section {
                 SecureField("Clé API Gemini (gratuite)", text: $gem).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .onChange(of: gem) { _, v in
                         let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
                         if k.isEmpty { Keychain.delete() } else { _ = Keychain.set(k) }
                     }
                 TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
-            } header: { Text("Intelligence artificielle") } footer: {
+                SecureField("Clé API GLM (gratuite, z.ai)", text: $glmKey).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onChange(of: glmKey) { _, v in
+                        let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if k.isEmpty { Keychain.delete(account: "glm") } else { _ = Keychain.set(k, account: "glm") }
+                    }
+            } header: { Text("Clés") } footer: {
                 Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
             }
         }
@@ -659,6 +674,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 
