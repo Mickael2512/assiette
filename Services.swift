@@ -181,7 +181,49 @@ enum Importer {
         let d = (try? await URLSession.shared.data(for: r))?.0 ?? Data()
         let html = String(decoding: d, as: UTF8.self)
         var text = "Titre : \(meta("og:title", html))\nDescription : \(meta("og:description", html))\n"
-        for b in rx("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>", html).prefix(3) { text += "\nJSON-LD : " + String(b.prefix(6000)) }
+        // Extraction structurée du JSON-LD Recipe (ingrédients/étapes complets,
+        // sans troncature : Marmiton met les ingrédients loin dans le bloc).
+        var structured = ""
+        for b in rx("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>", html) {
+            guard let j = try? JSONSerialization.jsonObject(with: Data(b.utf8)) else { continue }
+            func findRecipe(_ o: Any) -> [String: Any]? {
+                if let d = o as? [String: Any] {
+                    if d["recipeIngredient"] != nil || d["recipeInstructions"] != nil { return d }
+                    for v in d.values { if let r = findRecipe(v) { return r } }
+                }
+                if let a = o as? [Any] { for v in a { if let r = findRecipe(v) { return r } } }
+                return nil
+            }
+            guard let r = findRecipe(j) else { continue }
+            if let n = r["name"] as? String { structured += "Nom : \(n)\n" }
+            if let y = r["recipeYield"] { structured += "Portions : \(y)\n" }
+            if let ings = r["recipeIngredient"] as? [String], !ings.isEmpty {
+                structured += "Ingrédients :\n" + ings.map { "- " + $0 }.joined(separator: "\n") + "\n"
+            }
+            func stepsText(_ o: Any) -> [String] {
+                if let t = o as? String { return [t] }
+                if let d = o as? [String: Any] {
+                    if let t = d["text"] as? String { return [t] }
+                    if let items = d["itemListElement"] { return stepsText(items) }
+                }
+                if let a = o as? [Any] { return a.flatMap { stepsText($0) } }
+                return []
+            }
+            let steps = stepsText(r["recipeInstructions"] ?? [])
+            if !steps.isEmpty { structured += "Étapes :\n" + steps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n") + "\n" }
+            if let nut = r["nutrition"] as? [String: Any] { structured += "Nutrition publiée : \(nut)\n" }
+            if !structured.isEmpty { break }
+        }
+        if !structured.isEmpty {
+            text += structured
+        } else {
+            // Repli : texte visible de la page (balises retirées).
+            var plain = html.replacingOccurrences(of: "<script[\\s\\S]*?</script>", with: " ", options: .regularExpression)
+            plain = plain.replacingOccurrences(of: "<style[\\s\\S]*?</style>", with: " ", options: .regularExpression)
+            plain = plain.replacingOccurrences(of: "<[^>]+>", with: "\n", options: .regularExpression)
+            let lines = plain.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 2 }
+            text += "Contenu de la page :\n" + String(lines.joined(separator: "\n").prefix(12000))
+        }
         var img = meta("og:image", html)
         if url.host?.contains("tiktok.com") == true,
            let o = URL(string: "https://www.tiktok.com/oembed?url=" + (s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s)),

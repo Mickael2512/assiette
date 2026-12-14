@@ -701,6 +701,16 @@ private struct LossyArray<Element: Decodable>: Decodable {
             waterByDay = s.waterByDay; weightEntries = s.weightEntries
         }
         migrateRecipeImages()
+
+        // Suppression, une seule fois, des 24 recettes de départ (retirées le
+        // 14/12/2026 à la demande de Mickaël) : titre exact et aucune source.
+        if !UserDefaults.standard.bool(forKey: "startersRemoved20261214") {
+            let starters: Set<String> = ["Porridge banane et beurre de cacahuète", "Œufs brouillés, pain complet et avocat", "Skyr, fruits rouges et granola maison", "Pancakes protéinés à la banane", "Overnight oats pomme-cannelle", "Poulet rôti aux herbes et légumes du four", "Pâtes au saumon, crème légère et citron", "Curry de pois chiches et épinards", "Bœuf mijoté aux carottes (façon bourguignon léger)", "Omelette aux champignons et comté", "Riz sauté aux crevettes et légumes", "Gratin de courgettes au chèvre", "Chili con carne allégé", "Dos de cabillaud, purée de patate douce", "Lasagnes de légumes et ricotta", "Salade de quinoa, poulet et feta", "Salade de lentilles, œuf mollet et moutarde", "Buddha bowl pois chiches rôtis et tahini", "Salade niçoise simplifiée", "Energy balls dattes et noix", "Houmous maison et bâtonnets de légumes", "Compote pomme-poire sans sucre ajouté", "Mousse au chocolat et tofu soyeux", "Crumble aux pommes allégé"]
+            let before = recipes.count
+            recipes.removeAll { starters.contains($0.title) && ($0.url ?? "").isEmpty }
+            UserDefaults.standard.set(true, forKey: "startersRemoved20261214")
+            if recipes.count != before { save() }
+        }
     }
 
     /// Écrit une image de recette dans Documents/recipe-images/<id>.jpg, renvoie le nom de fichier.

@@ -17,22 +17,22 @@ struct RecipeBrowserView: View {
     @State private var message: String?
 
     static let sites: [(name: String, home: String, search: String)] = [
-        ("Marmiton", "https://www.marmiton.org/recettes",
+        ("Marmiton", "https://www.marmiton.org/recettes/",
          "https://www.marmiton.org/recettes/recherche.aspx?aqt="),
-        ("750g", "https://www.750g.com/recettes.htm",
-         "https://www.750g.com/recherche.htm?search="),
-        ("CuisineAZ", "https://www.cuisineaz.com/recettes",
-         "https://www.cuisineaz.com/recettes/recherche.aspx?search="),
+        ("750g", "https://www.750g.com/",
+         "https://www.google.com/search?q=site%3A750g.com+recette+"),
+        ("CuisineAZ", "https://www.cuisineaz.com/",
+         "https://www.google.com/search?q=site%3Acuisineaz.com+recette+"),
         ("Chefclub", "https://www.chefclub.tv/fr/recettes",
          "https://www.chefclub.tv/fr/recettes?search="),
         ("Ptitchef", "https://www.ptitchef.com/recettes",
-         "https://www.ptitchef.com/recettes/recherche?query="),
+         "https://www.google.com/search?q=site%3Aptitchef.com+recette+"),
         ("Hervé Cuisine", "https://www.hervecuisine.com/recettes/",
          "https://www.hervecuisine.com/?s="),
         ("Yumelise", "https://yumelise.fr/recettes/",
          "https://yumelise.fr/?s="),
-        ("Jow", "https://jow.fr/recettes",
-         "https://jow.fr/recettes/recherche?query="),
+        ("Jow", "https://jow.fr/",
+         "https://www.google.com/search?q=site%3Ajow.fr+recette+"),
     ]
 
     var body: some View {
