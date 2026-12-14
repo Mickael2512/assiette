@@ -21,7 +21,7 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         let ud = UserDefaults.standard
-        if ud.string(forKey: "aiProvider") == "glm" || ud.string(forKey: "aiProvider") == "relais" {
+        if true { // IA intégrée via le relais Assiette, aucune clé côté utilisateur
             return try await jsonGLM(t, prompt: prompt, image: image)
         }
         guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
@@ -47,7 +47,7 @@ enum AI {
     /// Fournisseur alternatif GLM-4.6V-Flash (Z.ai), vision gratuite,
     /// API compatible OpenAI. Clé dans le trousseau, compte « glm ».
     static func jsonGLM<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
-        let relais = UserDefaults.standard.string(forKey: "aiProvider") == "relais"
+        let relais = true
         let key = Keychain.get(account: "glm")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !relais && key.isEmpty {
             throw AIError.bad("Clé GLM non définie. Ajoutez-la dans Réglages → Intelligence artificielle.")

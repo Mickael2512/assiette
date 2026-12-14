@@ -328,7 +328,7 @@ struct SettingsView: View {
                     }
                     NavigationLink { iaPage } label: {
                         settingsRow("Intelligence artificielle", icon: "sparkles",
-                                    value: gem.isEmpty ? "Clé non définie" : "Clé définie")
+                                    value: "Intégrée")
                     }
                 }
                 Section("Autre") {
@@ -590,33 +590,12 @@ struct SettingsView: View {
     var iaPage: some View {
         Form {
             Section {
-                Picker("Fournisseur", selection: $aiProvider) {
-                    Text("Gemini (Google)").tag("gemini")
-                    Text("GLM-4.6V-Flash (Z.ai, gratuit)").tag("glm")
-                    Text("Relais Assiette (aucune clé)").tag("relais")
-                }
+                Label("IA intégrée, aucune clé requise", systemImage: "sparkles")
             } footer: {
-                Text("GLM est un modèle vision gratuit, sans plafond annoncé, mais sans engagement de service et les photos partent chez Z.ai. Utile pour comparer la qualité.")
-            }
-            Section {
-                SecureField("Clé API Gemini (gratuite)", text: $gem).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .onChange(of: gem) { _, v in
-                        let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if k.isEmpty { Keychain.delete() } else { _ = Keychain.set(k) }
-                    }
-                TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("Clé API GLM (gratuite, z.ai)", text: $glmKey).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .onChange(of: glmKey) { _, v in
-                        let k = v.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if k.isEmpty { Keychain.delete(account: "glm") } else { _ = Keychain.set(k, account: "glm") }
-                    }
-            } header: { Text("Clés") } footer: {
-                Text("Gratuit : créez une clé sur aistudio.google.com avec un compte Google. Le palier gratuit est limité en débit et Google peut utiliser les textes et photos envoyés. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
+                Text("L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer.")
             }
         }
-        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Intelligence artificielle")
-        .keyboardDismissToolbar()
     }
 
     // MARK: - Bases alimentaires
