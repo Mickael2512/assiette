@@ -545,13 +545,8 @@ struct TodayView: View {
                 ForEach(Meal.allCases) { m in
                     Section { mealRows(m) }
                 }
-                Section {
-                    EmptyView()
-                } header: {
-                    Text("Alimentation").font(.title3.weight(.bold)).foregroundStyle(.primary)
-                        .textCase(nil)
-                }
             }
+            .listSectionSpacing(10)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
             .scrollContentBackground(.hidden)

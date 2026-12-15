@@ -104,7 +104,7 @@ struct HistoryView: View {
                             }
                             RuleMark(y: .value("Objectif", store.goal.kcal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(.secondary)
                         }
-                        .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+                        .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow).locale(Locale(identifier: "fr_FR"))) } }
                         .frame(height: 160)
                     }
                     Section("Répartition des macros, 7 jours") {
@@ -658,6 +658,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

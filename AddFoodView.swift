@@ -697,7 +697,7 @@ struct AddFoodView: View {
                 Button { picked = h; resetQuantity() } label: {
                     let parts = splitName(h.name)
                     VStack(alignment: .leading) {
-                        Text(parts.short).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
+                        Text(parts.short).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(Palette.ink)
                         if let qualifier = parts.qualifier {
                             Text(qualifier).font(.footnote).foregroundStyle(.secondary)
                         }

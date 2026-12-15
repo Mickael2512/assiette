@@ -157,7 +157,7 @@ enum FoodDB {
 
     static func search(_ q: String) async throws -> [OFFResult] {
         var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
-        c.queryItems = [("q", q), ("page_size", "20"), ("fields", "product_name,product_name_fr,generic_name_fr,categories_tags_fr,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
+        c.queryItems = [("q", q), ("page_size", "50"), ("fields", "product_name,product_name_fr,generic_name_fr,categories_tags_fr,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
         var r = URLRequest(url: c.url!); r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["hits"] as? [[String: Any]] else { return [] }
