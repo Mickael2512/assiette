@@ -194,7 +194,7 @@ struct SettingsView: View {
     @State private var showSupportMail = false
     @State private var showSupportFallback = false
     @AppStorage(DevPremium.key) private var devPremium = false
-    @AppStorage("snackEnabled") private var snackEnabled = true
+    @AppStorage(MealPlan.versionKey) private var mealPlanVersion = 0
     @AppStorage("waterVisible") private var waterVisible = true
     @AppStorage("waterGoalOverrideMl") private var waterGoalOverrideMl = 0
     @AppStorage("glassMl") private var glassMl = 250
@@ -296,11 +296,23 @@ struct SettingsView: View {
         customFastingHours = f.customFastingHours
         windowStartDate = Calendar.current.date(bySettingHour: f.windowStartHour, minute: f.windowStartMinute, second: 0, of: Date()) ?? Date()
     }
-    /// Enregistre les réglages de jeûne.
+    /// Enregistre les réglages de jeûne. Si le jeûne change vraiment
+    /// (mode, début de fenêtre, durée), il propose automatiquement les
+    /// repas de la fenêtre dans Répartition ; les corrections manuelles
+    /// faites ensuite dans Répartition ne sont pas écrasées tant que le
+    /// jeûne ne change pas. Le simple chargement de la page (valeurs
+    /// identiques aux réglages enregistrés) ne propose rien.
     func syncFasting() {
         let hour = Calendar.current.component(.hour, from: windowStartDate)
         let minute = Calendar.current.component(.minute, from: windowStartDate)
-        store.updateFasting(FastingSettings(mode: fastingMode, windowStartHour: hour, windowStartMinute: minute, customFastingHours: customFastingHours))
+        let new = FastingSettings(mode: fastingMode, windowStartHour: hour, windowStartMinute: minute, customFastingHours: customFastingHours)
+        let old = store.fasting
+        store.updateFasting(new)
+        if new.mode != old.mode || new.windowStartHour != old.windowStartHour
+            || new.windowStartMinute != old.windowStartMinute
+            || new.customFastingHours != old.customFastingHours {
+            MealPlan.applyFastingProposal(fasting: new)
+        }
     }
     /// Résumé de la fenêtre de repas (« Fenêtre de repas : 12:30 – 20:30 (8 h) · jeûne 16 h »).
     var fastingSummary: String {
@@ -354,7 +366,7 @@ struct SettingsView: View {
                     }
                     NavigationLink { repartitionPage } label: {
                         settingsRow("Répartition des calories", icon: "chart.pie.fill",
-                                    value: snackEnabled ? "Avec collation" : "Sans collation")
+                                    value: "\(MealPlan.activeMeals(fasting: store.fasting).count) repas")
                     }
                     NavigationLink { journalEauPage } label: {
                         settingsRow("Journal et suivi de l'eau", icon: "drop.fill",
@@ -716,7 +728,7 @@ struct SettingsView: View {
                     Text(fastingSummary).font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
             } header: { Text("Jeûne intermittent") } footer: {
-                Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
+                Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Choisir un jeûne propose automatiquement les repas de la fenêtre dans « Répartition des calories » (par exemple 16:8 de midi à 20 h enlève le petit déjeuner) ; vous pouvez ensuite réactiver ou supprimer chaque repas là-bas. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -776,26 +788,40 @@ struct SettingsView: View {
     // MARK: - Répartition des calories et repas
 
     var repartitionPage: some View {
-        let visible = Meal.visible(fasting: store.fasting) { _ in false }
+        _ = mealPlanVersion
+        let active = MealPlan.activeMeals(fasting: store.fasting)
         return Form {
             Section {
-                Toggle("Prendre une collation", isOn: $snackEnabled)
-            } header: { Text("Repas") } footer: {
-                Text("Sans collation, ses 10 % sont répartis sur les autres repas. Un repas qui contient déjà des aliments reste toujours visible dans le journal.")
-            }
-            Section {
-                ForEach(visible) { m in
-                    HStack {
-                        Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
-                        Spacer()
-                        Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visible)) kcal · \(Int((m.share(among: visible) * 100).rounded())) %")
-                            .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                ForEach(Meal.allCases) { m in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle(isOn: Binding(
+                            get: { MealPlan.isActive(m, fasting: store.fasting) },
+                            set: { MealPlan.setActive(m, $0, fasting: store.fasting) })) {
+                            Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
+                        }
+                        .disabled(active.count == 1 && active.contains(m))
+                        if active.contains(m) {
+                            Stepper(value: Binding(
+                                get: { MealPlan.percent(m) },
+                                set: { MealPlan.setPercent(m, $0) }),
+                                in: 0...100, step: 5) {
+                                Text("\(MealPlan.percent(m)) % réglés · \(Int((m.share(among: active) * 100).rounded())) % effectifs · \(m.suggestedKcal(dailyGoal: store.goal.kcal, among: active)) kcal")
+                                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
-            } header: { Text("Répartition suggérée") } footer: {
+            } header: { Text("Repas et répartition") } footer: {
+                Text("Cette page décide des repas affichés et de leur part de calories. Supprimez un repas (collation ou autre) avec son interrupteur : ses calories sont réparties sur les repas restants, et les pourcentages effectifs sont recalculés pour totaliser 100 %. Choisir un jeûne propose automatiquement les repas de sa fenêtre, corrigeables ici ensuite. Un repas qui contient déjà des aliments reste toujours visible dans le journal.")
+            }
+            Section {
+                Button("Réinitialiser la répartition") {
+                    MealPlan.reset(fasting: store.fasting)
+                }
+            } footer: {
                 Text(store.fasting.mode == .off
-                     ? "Répartition de votre objectif du jour entre les repas affichés."
-                     : "Jeûne \(store.fasting.mode.title) actif : les repas hors de votre fenêtre de repas sont masqués et leurs calories réparties sur les repas restants.")
+                     ? "Revient aux quatre repas et aux parts par défaut (25 / 35 / 30 / 10 %)."
+                     : "Revient aux repas proposés par votre jeûne \(store.fasting.mode.title) et aux parts par défaut.")
             }
         }
         .navigationTitle("Répartition des calories")
@@ -977,5 +1003,6 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
 

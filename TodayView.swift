@@ -66,14 +66,14 @@ struct TodayView: View {
     @State private var expandedMeals: Set<Meal> = []
     @State private var analysisMeal: Meal?
     @State private var showDayAnalysis = false
-    @AppStorage("snackEnabled") private var snackEnabled = true
+    @AppStorage(MealPlan.versionKey) private var mealPlanVersion = 0
     @AppStorage("waterVisible") private var waterVisible = true
     @AppStorage("glassMl") private var glassMlPref = 250
     @AppStorage("unitEnergy") private var unitEnergy = "kcal"
-    /// Repas affichés : collation et jeûne pris en compte, repas déjà
-    /// remplis toujours visibles.
+    /// Repas affichés : plan de Répartition (proposition du jeûne
+    /// incluse), repas déjà remplis toujours visibles.
     var visibleMeals: [Meal] {
-        _ = snackEnabled
+        _ = mealPlanVersion
         return Meal.visible(fasting: store.fasting) { !store.list(day, $0).isEmpty }
     }
 
@@ -680,6 +680,7 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 

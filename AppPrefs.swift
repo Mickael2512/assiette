@@ -88,6 +88,113 @@ enum Units {
     }
 }
 
+/// Plan de repas : la page « Répartition des calories » est la source de
+/// vérité. Chaque repas peut être activé/supprimé et son pourcentage
+/// ajusté ; les parts effectives sont renormalisées sur les repas actifs
+/// (somme = 100 %). Le choix d'un jeûne écrit une proposition automatique
+/// (repas dont l'heure typique tombe dans la fenêtre), que l'utilisateur
+/// peut ensuite corriger à la main dans Répartition. Stocké en
+/// UserDefaults : le journal n'est jamais touché.
+enum MealPlan {
+    private static let activeKey = "mealPlanActive"
+    private static let sharesKey = "mealPlanShares"
+    static let versionKey = "mealPlanVersion"
+
+    private static func bump() {
+        let d = UserDefaults.standard
+        d.set(d.integer(forKey: versionKey) + 1, forKey: versionKey)
+    }
+
+    /// Repas dont l'heure typique tombe dans la fenêtre de jeûne.
+    /// Sans jeûne : les quatre repas. Si aucun repas ne tombe dans la
+    /// fenêtre (OMAD 1 h), on garde celui le plus proche du milieu de
+    /// fenêtre, pour ne jamais proposer un plan vide.
+    static func proposedMeals(fasting: FastingSettings) -> [Meal] {
+        guard let eat = fasting.eatingHours else { return Meal.allCases }
+        let start = Double(fasting.windowStartHour) + Double(fasting.windowStartMinute) / 60
+        func rel(_ m: Meal) -> Double {
+            var r = m.typicalHour - start
+            if r < 0 { r += 24 }
+            return r
+        }
+        let inside = Meal.allCases.filter { rel($0) < Double(eat) }
+        if !inside.isEmpty { return inside }
+        let mid = Double(eat) / 2
+        let nearest = Meal.allCases.min { abs(rel($0) - mid) < abs(rel($1) - mid) }
+        return nearest.map { [$0] } ?? Meal.allCases
+    }
+
+    /// Repas actifs du plan. Tant que l'utilisateur n'a rien réglé
+    /// (migration), la proposition du jeûne en cours s'applique, avec
+    /// l'ancien réglage collation respecté hors jeûne.
+    static func activeMeals(fasting: FastingSettings) -> [Meal] {
+        if let raw = UserDefaults.standard.string(forKey: activeKey) {
+            let set = Set(raw.split(separator: ",").compactMap { Meal(rawValue: String($0)) })
+            let active = Meal.allCases.filter { set.contains($0) }
+            if !active.isEmpty { return active }
+        }
+        var proposed = proposedMeals(fasting: fasting)
+        if fasting.mode == .off && !AppPrefs.snackEnabled {
+            proposed.removeAll { $0 == .snack }
+        }
+        return proposed.isEmpty ? Meal.allCases : proposed
+    }
+
+    static func isActive(_ meal: Meal, fasting: FastingSettings) -> Bool {
+        activeMeals(fasting: fasting).contains(meal)
+    }
+
+    /// Active/supprime un repas. Le dernier repas actif ne peut pas être
+    /// supprimé (il faut au moins un repas dans la journée).
+    static func setActive(_ meal: Meal, _ on: Bool, fasting: FastingSettings) {
+        var active = Set(activeMeals(fasting: fasting))
+        if on { active.insert(meal) } else {
+            guard active.count > 1 else { return }
+            active.remove(meal)
+        }
+        UserDefaults.standard.set(Meal.allCases.filter { active.contains($0) }
+            .map(\.rawValue).joined(separator: ","), forKey: activeKey)
+        if meal == .snack {
+            UserDefaults.standard.set(on, forKey: "snackEnabled")
+        }
+        bump()
+    }
+
+    /// Le jeûne propose : écrase les repas actifs par ceux de la fenêtre.
+    /// Appelé uniquement quand les réglages de jeûne changent vraiment ;
+    /// les corrections manuelles dans Répartition tiennent ensuite.
+    static func applyFastingProposal(fasting: FastingSettings) {
+        let proposed = proposedMeals(fasting: fasting)
+        UserDefaults.standard.set(proposed.map(\.rawValue).joined(separator: ","),
+                                  forKey: activeKey)
+        UserDefaults.standard.set(proposed.contains(.snack), forKey: "snackEnabled")
+        bump()
+    }
+
+    /// Pourcentage brut réglé pour un repas (défaut : part suggérée).
+    static func percent(_ meal: Meal) -> Int {
+        if let dict = UserDefaults.standard.dictionary(forKey: sharesKey),
+           let v = dict[meal.rawValue] as? NSNumber {
+            return v.intValue
+        }
+        return Int((meal.suggestedShare * 100).rounded())
+    }
+
+    static func setPercent(_ meal: Meal, _ value: Int) {
+        var dict = UserDefaults.standard.dictionary(forKey: sharesKey) ?? [:]
+        dict[meal.rawValue] = max(0, min(100, value))
+        UserDefaults.standard.set(dict, forKey: sharesKey)
+        bump()
+    }
+
+    /// Revient aux repas et pourcentages par défaut (proposition du jeûne
+    /// en cours incluse).
+    static func reset(fasting: FastingSettings) {
+        UserDefaults.standard.removeObject(forKey: sharesKey)
+        applyFastingProposal(fasting: fasting)
+    }
+}
+
 extension Meal {
     /// Heure typique du repas, pour savoir s'il tombe dans la fenêtre
     /// de jeûne intermittent.
@@ -99,28 +206,22 @@ extension Meal {
         case .snack: return 16
         }
     }
-    /// Repas visibles sur l'accueil : collation selon le réglage, repas
-    /// hors fenêtre de jeûne masqués. Un repas qui contient déjà des
-    /// aliments le jour affiché reste toujours visible (données intactes).
+    /// Repas visibles sur l'accueil : repas actifs du plan (Répartition),
+    /// plus tout repas qui contient déjà des aliments le jour affiché
+    /// (données intactes, jamais masquées).
     static func visible(fasting: FastingSettings, hasEntries: (Meal) -> Bool) -> [Meal] {
-        allCases.filter { m in
-            if hasEntries(m) { return true }
-            if m == .snack && !AppPrefs.snackEnabled { return false }
-            if let eat = fasting.eatingHours {
-                let start = Double(fasting.windowStartHour) + Double(fasting.windowStartMinute) / 60
-                var rel = m.typicalHour - start
-                if rel < 0 { rel += 24 }
-                if rel >= Double(eat) { return false }
-            }
-            return true
-        }
+        let active = MealPlan.activeMeals(fasting: fasting)
+        return allCases.filter { active.contains($0) || hasEntries($0) }
     }
-    /// Part suggérée renormalisée sur les repas visibles (somme = 100 %).
-    func share(among visible: [Meal]) -> Double {
-        let total = visible.reduce(0) { $0 + $1.suggestedShare }
-        return total > 0 ? suggestedShare / total : suggestedShare
+    /// Part renormalisée sur les repas donnés (somme = 100 %), d'après
+    /// les pourcentages réglés dans Répartition. Si tous les pourcentages
+    /// sont à zéro, répartition égale.
+    func share(among meals: [Meal]) -> Double {
+        let total = meals.reduce(0) { $0 + MealPlan.percent($1) }
+        if total <= 0 { return meals.isEmpty ? suggestedShare : 1.0 / Double(meals.count) }
+        return Double(MealPlan.percent(self)) / Double(total)
     }
-    func suggestedKcal(dailyGoal: Double, among visible: [Meal]) -> Int {
-        Int((dailyGoal * share(among: visible)).rounded())
+    func suggestedKcal(dailyGoal: Double, among meals: [Meal]) -> Int {
+        Int((dailyGoal * share(among: meals)).rounded())
     }
 }
