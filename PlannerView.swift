@@ -56,13 +56,18 @@ struct PlannerData: Codable {
     var days: [PlannerSlot]
     /// Lignes de courses cochées, clé = ingrédient normalisé (minuscules, espaces rognés).
     var checked: [String: Bool]
+    /// Mode par emplacement « jour-repas » : true = Restes, false = Je cuisine.
+    /// Absent = automatique (première occurrence Je cuisine, suivantes Restes).
+    var leftovers: [String: Bool] = [:]
+    /// Portions à cuisiner par recette (clé = UUID), pour les courses.
+    var servings: [String: Int] = [:]
 
     init() {
         days = Array(repeating: PlannerSlot(), count: 7)
         checked = [:]
     }
 
-    enum CodingKeys: String, CodingKey { case days, checked }
+    enum CodingKeys: String, CodingKey { case days, checked, leftovers, servings }
 
     /// Lecture défensive : un fichier ancien ou incomplet se charge quand même.
     init(from decoder: Decoder) throws {
@@ -72,6 +77,8 @@ struct PlannerData: Codable {
         if d.count > 7 { d = Array(d.prefix(7)) }
         days = d
         checked = try c.decodeIfPresent([String: Bool].self, forKey: .checked) ?? [:]
+        leftovers = try c.decodeIfPresent([String: Bool].self, forKey: .leftovers) ?? [:]
+        servings = try c.decodeIfPresent([String: Int].self, forKey: .servings) ?? [:]
     }
 }
 
@@ -117,6 +124,35 @@ final class PlannerStore: ObservableObject {
         save()
     }
 
+    static func slotKey(day: Int, meal: Meal) -> String { "\(day)-\(meal.rawValue)" }
+
+    /// Vrai si l'emplacement est en mode Restes : choix manuel, sinon
+    /// automatique (première occurrence de la recette dans la semaine =
+    /// Je cuisine, occurrences suivantes = Restes par défaut).
+    func isLeftovers(day: Int, meal: Meal) -> Bool {
+        if let manual = data.leftovers[Self.slotKey(day: day, meal: meal)] { return manual }
+        guard let id = recipeID(day: day, meal: meal) else { return false }
+        for d in 0..<7 {
+            for m in [Meal.lunch, Meal.dinner] {
+                if recipeID(day: d, meal: m) == id {
+                    return !(d == day && m == meal)
+                }
+            }
+        }
+        return false
+    }
+    func toggleLeftovers(day: Int, meal: Meal) {
+        data.leftovers[Self.slotKey(day: day, meal: meal)] = !isLeftovers(day: day, meal: meal)
+        save()
+    }
+    func servings(for recipe: Recipe) -> Int {
+        data.servings[recipe.id.uuidString] ?? recipe.servings
+    }
+    func setServings(_ n: Int, for recipe: Recipe) {
+        data.servings[recipe.id.uuidString] = min(max(n, 1), 50)
+        save()
+    }
+
     func toggleChecked(_ key: String) {
         data.checked[key] = !(data.checked[key] ?? false)
         save()
@@ -151,13 +187,30 @@ struct PlannerView: View {
     /// Ingrédients agrégés des recettes planifiées : les chaînes identiques
     /// (après normalisation minuscules + espaces rognés) sont regroupées avec
     /// un compteur. L’ordre suit la première apparition.
+    /// Recettes à cuisiner cette semaine (occurrences « Je cuisine »,
+    /// une fois chacune) : les Restes ne génèrent pas de courses.
+    var cookRecipes: [Recipe] {
+        var seen = Set<UUID>()
+        var out: [Recipe] = []
+        for day in 0..<7 {
+            for meal in [Meal.lunch, Meal.dinner] {
+                guard let id = planner.recipeID(day: day, meal: meal),
+                      !planner.isLeftovers(day: day, meal: meal),
+                      !seen.contains(id),
+                      let r = store.recipes.first(where: { $0.id == id }) else { continue }
+                seen.insert(id)
+                out.append(r)
+            }
+        }
+        return out
+    }
+
     var shoppingList: [ShoppingItem] {
         var dict: [String: (display: String, count: Int)] = [:]
         var order: [String] = []
-        for day in planner.data.days {
-            for id in [day.lunch, day.dinner].compactMap({ $0 }) {
-                guard let r = store.recipes.first(where: { $0.id == id }) else { continue }
-                for ing in r.ingredients {
+        for r in cookRecipes {
+            do {
+                for ing in r.ingredients.map({ scaledIngredient($0, from: r.servings, to: planner.servings(for: r)) }) {
                     let key = ing.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !key.isEmpty else { continue }
                     if dict[key] == nil {
@@ -191,6 +244,13 @@ struct PlannerView: View {
                         Text("Planifiez des recettes pour générer votre liste de courses.")
                             .foregroundStyle(.secondary)
                     } else {
+                        ForEach(cookRecipes) { r in
+                            Stepper(value: Binding(get: { planner.servings(for: r) },
+                                                   set: { planner.setServings($0, for: r) }), in: 1...50) {
+                                Text("\(r.title) : \(planner.servings(for: r)) portions")
+                                    .font(.inter(.subheadline))
+                            }
+                        }
                         ForEach(shoppingList, id: \.key) { item in
                             Button { planner.toggleChecked(item.key) } label: {
                                 HStack {
@@ -230,22 +290,34 @@ struct PlannerView: View {
 
     @ViewBuilder
     func slotRow(day: Int, meal: Meal) -> some View {
-        Button { picking = Slot(day: day, meal: meal) } label: {
-            HStack {
-                Image(systemName: meal.icon).foregroundStyle(meal.color)
-                Text(meal.title).foregroundStyle(.primary)
-                Spacer()
-                if let id = planner.recipeID(day: day, meal: meal) {
-                    if let r = store.recipes.first(where: { $0.id == id }) {
-                        Text(r.title).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 10) {
+            Button { picking = Slot(day: day, meal: meal) } label: {
+                HStack {
+                    Image(systemName: meal.icon).foregroundStyle(meal.color)
+                    Text(meal.title).foregroundStyle(.primary)
+                    Spacer()
+                    if let id = planner.recipeID(day: day, meal: meal) {
+                        if let r = store.recipes.first(where: { $0.id == id }) {
+                            Text(r.title).foregroundStyle(.secondary).lineLimit(1)
+                        } else {
+                            Text("Recette supprimée").foregroundStyle(.red)
+                        }
                     } else {
-                        Text("Recette supprimée").foregroundStyle(.red)
+                        Text("Choisir").foregroundStyle(.secondary)
                     }
-                } else {
-                    Text("Choisir").foregroundStyle(.secondary)
                 }
+            }.buttonStyle(.plain)
+            if planner.recipeID(day: day, meal: meal) != nil {
+                let leftovers = planner.isLeftovers(day: day, meal: meal)
+                Button { planner.toggleLeftovers(day: day, meal: meal) } label: {
+                    Text(leftovers ? "Restes" : "Je cuisine")
+                        .font(.inter(.caption, .semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background((leftovers ? Palette.lavender : Palette.primary).opacity(0.18), in: Capsule())
+                        .foregroundStyle(Palette.ink)
+                }.buttonStyle(.plain)
             }
-        }.buttonStyle(.plain)
+        }
     }
 
     /// Envoie les ingrédients non cochés dans Rappels.
@@ -305,6 +377,7 @@ struct RecipePickerSheet: View {
         }
     }
 }
+
 
 
 

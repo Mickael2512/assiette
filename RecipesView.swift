@@ -143,6 +143,7 @@ struct RecipeDetail: View {
     @State private var shoppingMessage: String?
     @State private var sendingShopping = false
     @State private var editing = false
+    @State private var showShopping = false
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -196,20 +197,13 @@ struct RecipeDetail: View {
                         }
                     }
                 }
-                Button {
-                    sendingShopping = true
-                    let lines = r.ingredients.map { scaledIngredient($0, from: r.servings, to: servingsShown ?? r.servings) }
-                    Task {
-                        shoppingMessage = await ShoppingList.sendToReminders(lines: lines)
-                        sendingShopping = false
-                    }
-                } label: {
-                    HStack {
-                        if sendingShopping { ProgressView() }
-                        Label("Ajouter à la liste de courses", systemImage: "basket.fill")
-                    }.frame(maxWidth: .infinity)
+                Button { showShopping = true } label: {
+                    Label("Courses", systemImage: "basket.fill").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered).controlSize(.large).disabled(sendingShopping)
+                .buttonStyle(.bordered).controlSize(.large)
+                .sheet(isPresented: $showShopping) {
+                    RecipeShoppingSheet(recipe: r, servings: servingsShown ?? r.servings)
+                }
                 .alert("Liste de courses", isPresented: Binding(
                     get: { shoppingMessage != nil }, set: { if !$0 { shoppingMessage = nil } })) {
                     Button("OK", role: .cancel) {}
@@ -263,6 +257,80 @@ struct RecipeDetail: View {
         }
         .confirmationDialog("Supprimer cette recette ?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { store.drop(id) }
+        }
+    }
+}
+
+
+/// Liste de courses d'une recette : portions ajustables, ingrédients
+/// cochables (coché = à acheter), envoi des cochés vers Rappels.
+struct RecipeShoppingSheet: View {
+    let recipe: Recipe
+    @Environment(\.dismiss) var dismiss
+    @State private var servings: Int
+    @State private var excluded: Set<Int> = []
+    @State private var sending = false
+    @State private var message: String?
+
+    init(recipe: Recipe, servings: Int) {
+        self.recipe = recipe
+        _servings = State(initialValue: max(1, servings))
+    }
+
+    var lines: [String] {
+        recipe.ingredients.enumerated().compactMap { i, ing in
+            excluded.contains(i) ? nil : scaledIngredient(ing, from: recipe.servings, to: servings)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Stepper(value: $servings, in: 1...50) {
+                        Text("Pour \(servings) personne\(servings > 1 ? "s" : "")")
+                    }
+                } footer: {
+                    Text("Décochez ce que vous avez déjà : seuls les ingrédients cochés partent dans Rappels.")
+                }
+                Section("Ingrédients") {
+                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { i, ing in
+                        Button {
+                            if excluded.contains(i) { excluded.remove(i) } else { excluded.insert(i) }
+                        } label: {
+                            HStack {
+                                Image(systemName: excluded.contains(i) ? "circle" : "checkmark.circle.fill")
+                                    .foregroundStyle(excluded.contains(i) ? .secondary : Palette.primary)
+                                Text(scaledIngredient(ing, from: recipe.servings, to: servings))
+                                    .strikethrough(excluded.contains(i))
+                                    .foregroundStyle(excluded.contains(i) ? .secondary : .primary)
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                }
+                Section {
+                    Button {
+                        sending = true
+                        Task {
+                            message = await ShoppingList.sendToReminders(lines: lines)
+                            sending = false
+                        }
+                    } label: {
+                        HStack {
+                            if sending { ProgressView() }
+                            Label("Envoyer dans Rappels (\(lines.count))", systemImage: "list.bullet")
+                        }
+                    }.disabled(sending || lines.isEmpty)
+                }
+            }
+            .navigationTitle("Courses — \(recipe.title)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+            }
+            .alert("Liste de courses", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("OK", role: .cancel) { dismiss() }
+            } message: { Text(message ?? "") }
         }
     }
 }
@@ -537,6 +605,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 
