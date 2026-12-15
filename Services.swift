@@ -167,6 +167,12 @@ enum FoodDB {
     }
 
     static func search(_ q: String) async throws -> [OFFResult] {
+        // Code-barres tapé dans la recherche (comme Yazio) : l'index de
+        // recherche ne remonte pas tous les produits par leur nom/marque,
+        // la fiche par code-barres, si.
+        let digits = q.trimmingCharacters(in: .whitespaces)
+        if (8...14).contains(digits.count), digits.allSatisfy({ $0.isNumber }),
+           let r = try await barcode(digits) { return [r] }
         var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
         c.queryItems = [("q", q), ("page_size", "50"), ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
         var r = URLRequest(url: c.url!); r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
@@ -175,7 +181,11 @@ enum FoodDB {
         return ps.compactMap { p -> OFFResult? in
             guard let raw = (p["product_name_\(FoodCountry.offLanguage)"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
             let n = FoodDB.clearName(raw, generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
-            func v(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
+            func raw(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
+            // Repli « préparé » (voir barcode) : valeurs uniquement pour le
+            // produit préparé, sinon le produit était écarté de la recherche.
+            func v(_ k: String) -> Double? { raw(k) ?? raw(k.replacingOccurrences(of: "_100g", with: "_prepared_100g")) }
+            let preparedOnly = raw("energy-kcal_100g") == nil && raw("energy-kj_100g") == nil && raw("energy_100g") == nil
             // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
             guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
             let brands: String
@@ -214,7 +224,7 @@ enum FoodDB {
             // Grammes → microgrammes.
             m.vitaminD = v("vitamin-d_100g").map { $0 * 1_000_000 }
             m.vitaminK = v("vitamin-k_100g").map { $0 * 1_000_000 }
-            return OFFResult(name: n, brand: brands, per100: m)
+            return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n, brand: brands, per100: m)
         }
     }
 }
@@ -321,6 +331,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 

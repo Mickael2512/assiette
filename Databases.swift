@@ -56,14 +56,24 @@ extension FoodDB {
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["product"] as? [String: Any],
               let nu = p["nutriments"] as? [String: Any] else { return nil }
-        func v(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
+        func raw(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
+        // Repli « préparé » : certains produits (poudres, dosettes, plats à
+        // reconstituer) n'ont leurs valeurs que pour le produit préparé
+        // (energy-kcal_prepared_100g…), sans aucun champ _100g classique :
+        // sans ce repli ils étaient introuvables au scan comme en recherche
+        // (ex. Choco Mix Ivoria 3250391316465, 95 kcal préparé).
+        func v(_ k: String) -> Double? { raw(k) ?? raw(k.replacingOccurrences(of: "_100g", with: "_prepared_100g")) }
+        let preparedOnly = raw("energy-kcal_100g") == nil && raw("energy-kj_100g") == nil && raw("energy_100g") == nil
         // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
         guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
         // Nutriments détaillés (batch 9) : Open Food Facts les donne en g/100 g ;
         // conversion en mg (× 1 000) ou µg (× 1 000 000) selon le champ Macros.
         // Champ absent = inconnu (nil). L'eau n'est pas fournie par OFF.
         let name = clearName(p["product_name_\(FoodCountry.offLanguage)"] as? String ?? p["product_name"] as? String ?? "Produit", generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
-        return OFFResult(name: name, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
+        // Valeurs du produit préparé : le dire dans le nom, pour que les
+        // grammes saisis soient ceux du plat/boisson préparé, pas du sec.
+        let displayName = preparedOnly && !name.lowercased().contains("prépar") ? name + " (préparé)" : name
+        return OFFResult(name: displayName, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
                                         alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
@@ -237,6 +247,7 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+
 
 
 
