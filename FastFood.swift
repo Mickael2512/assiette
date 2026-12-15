@@ -79,6 +79,21 @@ enum FastFood {
         OFFResult(name: "Flan pâtissier", brand: "Boulangerie", per100: Macros(kcal: 211, p: 3.97, l: 6.85, g: 33.2), source: "Boulangerie", portionGrams: 120),
         OFFResult(name: "Sandwich baguette jambon beurre", brand: "Boulangerie", per100: Macros(kcal: 254, p: 10.4, l: 6, g: 38.8), source: "Boulangerie", portionGrams: 200),
         OFFResult(name: "Quiche lorraine", brand: "Boulangerie", per100: Macros(kcal: 269, p: 8.39, l: 16.4, g: 21.5), source: "Boulangerie", portionGrams: 150),
+        // Glaces et desserts de restaurant : 1 portion moyenne.
+        OFFResult(name: "Boule de glace", brand: "Dessert", per100: Macros(kcal: 191, p: 2.55, l: 8.4, g: 26.1), source: "Dessert", portionGrams: 60),
+        OFFResult(name: "Coupe de glace 2 boules chantilly", brand: "Dessert", per100: Macros(kcal: 210, p: 2.8, l: 10, g: 27), source: "Dessert", portionGrams: 150),
+        OFFResult(name: "Sorbet", brand: "Dessert", per100: Macros(kcal: 133, p: 0.14, l: 1.77, g: 29.1), source: "Dessert", portionGrams: 60),
+        OFFResult(name: "Glace en cône", brand: "Dessert", per100: Macros(kcal: 290, p: 3.51, l: 13.5, g: 36.8), source: "Dessert", portionGrams: 90),
+        OFFResult(name: "Tiramisu", brand: "Dessert", per100: Macros(kcal: 280, p: 5, l: 16, g: 27), source: "Dessert", portionGrams: 100),
+        OFFResult(name: "Crème brûlée", brand: "Dessert", per100: Macros(kcal: 269, p: 4.44, l: 20.1, g: 17.5), source: "Dessert", portionGrams: 100),
+        OFFResult(name: "Mousse au chocolat", brand: "Dessert", per100: Macros(kcal: 319, p: 7.38, l: 21.1, g: 23.8), source: "Dessert", portionGrams: 80),
+        OFFResult(name: "Fondant au chocolat", brand: "Dessert", per100: Macros(kcal: 380, p: 6, l: 22, g: 38), source: "Dessert", portionGrams: 90),
+        OFFResult(name: "Tarte au citron", brand: "Dessert", per100: Macros(kcal: 320, p: 5, l: 16, g: 39), source: "Dessert", portionGrams: 110),
+        OFFResult(name: "Profiteroles", brand: "Dessert", per100: Macros(kcal: 300, p: 6, l: 17, g: 31), source: "Dessert", portionGrams: 120),
+        OFFResult(name: "Cheesecake", brand: "Dessert", per100: Macros(kcal: 337, p: 5.44, l: 19.7, g: 34.1), source: "Dessert", portionGrams: 110),
+        OFFResult(name: "Brownie", brand: "Dessert", per100: Macros(kcal: 458, p: 5.94, l: 25.4, g: 50.6), source: "Dessert", portionGrams: 60),
+        OFFResult(name: "Crêpe au sucre", brand: "Dessert", per100: Macros(kcal: 406, p: 6.62, l: 15.8, g: 58.7), source: "Dessert", portionGrams: 80),
+        OFFResult(name: "Gaufre", brand: "Dessert", per100: Macros(kcal: 301, p: 8, l: 13.4, g: 36.1), source: "Dessert", portionGrams: 100),
     ]
 
     static func search(_ q: String) -> [OFFResult] {
