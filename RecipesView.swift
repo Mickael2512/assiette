@@ -44,6 +44,12 @@ struct RecipesView: View {
     ]
     @State private var q = ""
     @State private var importing = false
+    @State private var showPaywall = false
+    /// Gratuit : 10 recettes. Au-delà, ajout = Premium ; lecture et
+    /// cuisine des recettes existantes toujours libres.
+    var atFreeLimit: Bool {
+        !UserDefaults.standard.bool(forKey: "isPremiumCached") && store.recipes.count >= 10
+    }
     @State private var browsingWeb = false
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
     var shown: [Recipe] {
@@ -99,7 +105,7 @@ struct RecipesView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .onTapGesture { browsingWeb = true }
+                .onTapGesture { if atFreeLimit { showPaywall = true } else { browsingWeb = true } }
                 .padding(.horizontal)
                 if shown.isEmpty {
                     ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
@@ -118,7 +124,8 @@ struct RecipesView: View {
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .fullScreenCover(isPresented: $browsingWeb) { RecipeBrowserView() }
-            .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
+            .toolbar { Button { if atFreeLimit { showPaywall = true } else { importing = true } } label: { Image(systemName: "plus") } }
+            .sheet(isPresented: $showPaywall) { NavigationStack { PaywallView() } }
             .sheet(isPresented: $importing) { ImportView() }
         }
     }
@@ -530,6 +537,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 

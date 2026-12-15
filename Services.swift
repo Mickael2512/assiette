@@ -24,7 +24,7 @@ enum AI {
         if !UserDefaults.standard.bool(forKey: "isPremiumCached") {
             let store = await PremiumStore()
             await store.refreshStatus()
-            guard store.isPremium else {
+            guard await store.isPremium else {
                 throw AIError.bad("Cette fonction fait partie d'Assiette Premium (2 €/mois ou 20 €/an). Activez-la dans Réglages → Assiette Premium.")
             }
         }
