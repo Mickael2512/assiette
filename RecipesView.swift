@@ -55,7 +55,7 @@ struct RecipesView: View {
     var shown: [Recipe] {
         store.recipes.filter {
             (filter == 0 || (filter == 1 && $0.isFavorite == true) || (filter == 2 && $0.cooked > 0))
-                && (category == "Toutes" || $0.category == category)
+                && (category == "Toutes" || ($0.category ?? "Plats") == category)
                 && (Self.kcalRanges.first { $0.label == kcalRange }?.range.contains($0.m.kcal) ?? true)
                 && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q))
         }
@@ -429,7 +429,7 @@ struct ImportView: View {
         }
         guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? "Recette introuvable. Collez la description du lien.") }
         var recipe = Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
-                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url,
+                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url, category: "Plats",
                             prepMinutes: (d.prepMinutes ?? 0) > 0 ? d.prepMinutes : nil,
                             cookMinutes: (d.cookMinutes ?? 0) > 0 ? d.cookMinutes : nil)
         // L'image est stockée en fichier, pas dans le journal JSON.
@@ -537,6 +537,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 
