@@ -96,7 +96,7 @@ struct HistoryView: View {
                     ContentUnavailableView("Rien pour l’instant", systemImage: "clock", description: Text("Vos repas apparaîtront ici, jour par jour."))
                 } else {
                     Section {
-                        if UserDefaults.standard.bool(forKey: "isPremiumCached") {
+                        if DevPremium.effective {
                             weekSummary.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                         } else {
                             NavigationLink { PaywallView() } label: {
@@ -189,6 +189,7 @@ struct SettingsView: View {
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
+    @AppStorage(DevPremium.key) private var devPremium = false
     @State private var nCiqual = Ciqual.rows.count
     // MARK: - Mon profil
     @State private var firstName = ""
@@ -358,6 +359,17 @@ struct SettingsView: View {
                     Button(role: .destructive) { wipe = true } label: {
                         Label("Effacer tout le journal", systemImage: "trash")
                     }
+                    // Appui long = déblocage Premium de test (temporaire,
+                    // à retirer avant soumission App Store).
+                    HStack {
+                        Text("Version").foregroundStyle(Palette.ink)
+                        Spacer()
+                        Text(appVersion + (devPremium ? " · premium test" : ""))
+                            .font(.footnote).foregroundStyle(devPremium ? Palette.primary : .secondary)
+                    }
+                    .contentShape(Rectangle())
+                    .onLongPressGesture(minimumDuration: 1.2) { devPremium.toggle() }
+                    .sensoryFeedback(.success, trigger: devPremium)
                 }
             }
             .scrollContentBackground(.hidden).background(Palette.cream)
@@ -372,6 +384,12 @@ struct SettingsView: View {
             }
         }
         .keyboardDismissToolbar()
+    }
+
+    var appVersion: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        return "\(v) (\(b))"
     }
 
     /// Ligne de catégorie : icône + titre à gauche, valeur actuelle à droite.
@@ -696,6 +714,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

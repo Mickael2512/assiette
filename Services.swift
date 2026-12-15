@@ -21,7 +21,7 @@ struct RecipeDTO: Decodable {
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         // IA = Premium dès le premier usage (pas d'essai gratuit).
-        if !UserDefaults.standard.bool(forKey: "isPremiumCached") {
+        if !DevPremium.effective {
             let store = await PremiumStore()
             await store.refreshStatus()
             guard await store.isPremium else {
@@ -321,6 +321,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 

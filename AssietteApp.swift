@@ -17,7 +17,7 @@ struct AssietteApp: App {
                 }
                 .sheet(isPresented: Binding(
                     get: { done && aiConsent != "unknown" && !paywallShown
-                        && !UserDefaults.standard.bool(forKey: "isPremiumCached") },
+                        && !DevPremium.effective },
                     set: { if !$0 { paywallShown = true } })) {
                     NavigationStack { PaywallView() }
                 }
@@ -68,6 +68,7 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: text)
     }
 }
+
 
 
 

@@ -48,7 +48,7 @@ struct RecipesView: View {
     /// Gratuit : 10 recettes. Au-delà, ajout = Premium ; lecture et
     /// cuisine des recettes existantes toujours libres.
     var atFreeLimit: Bool {
-        !UserDefaults.standard.bool(forKey: "isPremiumCached") && store.recipes.count >= 10
+        !DevPremium.effective && store.recipes.count >= 10
     }
     @State private var browsingWeb = false
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
@@ -537,6 +537,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 
