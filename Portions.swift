@@ -152,7 +152,7 @@ private let unitWeights: [(keys: [String], grams: Double)] = [
     (["orange"], 150),
     (["kiwi"], 75),
     (["yaourt"], 125),
-    (["tranche de pain"], 30),
+    (["tranche de pain", "pain blanc", "pain complet", "pain de campagne", "pain de mie", "pain aux cereales", "baguette"], 30),
     (["tranche de jambon"], 40),
     (["tranche de fromage"], 20),
     (["biscuit"], 10),
@@ -212,6 +212,9 @@ func isFruit(_ foodName: String) -> Bool {
 
 /// Libellé de l'unité pièce pour cet aliment : « fruit » ou « unité ».
 func pieceLabel(for foodName: String, qty: Double = 1) -> String {
+    if ["pain", "baguette", "brioche"].contains(where: { foodNameMatches(foodName, $0) }) {
+        return qty > 1 ? "tranches" : "tranche"
+    }
     if isFruit(foodName) { return qty > 1 ? "fruits" : "fruit" }
     return qty > 1 ? "unités" : "unité"
 }
@@ -287,5 +290,6 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String) -> String {
     }
     return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
 }
+
 
 
