@@ -338,6 +338,16 @@ struct RecipeEditorView: View {
                 prep = recipe.prepMinutes.map { "\($0)" } ?? ""
                 cook = recipe.cookMinutes.map { "\($0)" } ?? ""
             }
+            .onChange(of: servings) { old, new in
+                // Le total de la recette ne change pas : les macros par
+                // portion sont recalculées proportionnellement.
+                guard loaded, old > 0, new > 0, old != new else { return }
+                let f = Double(old) / Double(new)
+                kcal = "\(Int((num(kcal) * f).rounded()))"
+                prot = "\(Int((num(prot) * f).rounded()))"
+                lip = "\(Int((num(lip) * f).rounded()))"
+                gluc = "\(Int((num(gluc) * f).rounded()))"
+            }
             .onChange(of: photo) { _, item in
                 Task {
                     if let d = try? await item?.loadTransferable(type: Data.self),
@@ -457,13 +467,23 @@ struct ImportView: View {
                         Button("Créer une recette", action: fridge).disabled(text.isEmpty || busy)
                     }
                 }
-                if busy { HStack { ProgressView(); Text("Préparation de votre recette… veuillez patienter, moins d'une minute en général.").foregroundStyle(.secondary) } }
+                if busy { HStack { ProgressView(); Text("L’IA prépare votre recette…").foregroundStyle(.secondary) } }
                 if !err.isEmpty { Text(err).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDismissToolbar()
             .navigationTitle("Nouvelle recette").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .onChange(of: servings) { old, new in
+                // Le total de la recette ne change pas : les macros par
+                // portion sont recalculées proportionnellement.
+                guard loaded, old > 0, new > 0, old != new else { return }
+                let f = Double(old) / Double(new)
+                kcal = "\(Int((num(kcal) * f).rounded()))"
+                prot = "\(Int((num(prot) * f).rounded()))"
+                lip = "\(Int((num(lip) * f).rounded()))"
+                gluc = "\(Int((num(gluc) * f).rounded()))"
+            }
             .onChange(of: photo) { _, item in book(item) }
             .fullScreenCover(isPresented: $cam) { CameraView { bookImage($0) }.ignoresSafeArea() }
         }
