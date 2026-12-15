@@ -157,12 +157,13 @@ enum FoodDB {
 
     static func search(_ q: String) async throws -> [OFFResult] {
         var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
-        c.queryItems = [("q", q), ("page_size", "20"), ("fields", "product_name,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
+        c.queryItems = [("q", q), ("page_size", "20"), ("fields", "product_name,product_name_fr,generic_name_fr,categories_tags_fr,brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
         var r = URLRequest(url: c.url!); r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["hits"] as? [[String: Any]] else { return [] }
         return ps.compactMap { p -> OFFResult? in
-            guard let n = p["product_name"] as? String, !n.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
+            guard let raw = (p["product_name_fr"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
+            let n = FoodDB.clearName(raw, generic: p["generic_name_fr"] as? String, categories: p["categories_tags_fr"] as? [String] ?? [])
             func v(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
             // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
             guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }

@@ -3,8 +3,28 @@ import VisionKit
 
 extension FoodDB {
     /// Recherche d'un produit par code-barres dans Open Food Facts.
+    /// Nom clair façon Yazio : catégorie en tête si absente (« Compote
+    /// pomme pêche »), abréviations développées (SSA = sans sucres ajoutés).
+    static func clearName(_ raw: String, generic: String?, categories: [String]) -> String {
+        var name = raw.trimmingCharacters(in: .whitespaces)
+        if let g = generic?.trimmingCharacters(in: .whitespaces), g.count > name.count + 4 { name = g }
+        name = name.replacingOccurrences(of: " SSA", with: " sans sucres ajoutés")
+                   .replacingOccurrences(of: "SSa", with: "sans sucres ajoutés")
+        let map = ["Compotes": "Compote", "Yaourts": "Yaourt", "Fromages blancs": "Fromage blanc",
+                   "Biscuits": "Biscuits", "Céréales": "Céréales", "Jus de fruits": "Jus",
+                   "Soupes": "Soupe", "Plats préparés": "Plat préparé", "Barres": "Barre",
+                   "Purées": "Purée", "Confitures": "Confiture", "Chocolats": "Chocolat"]
+        for cat in categories.reversed() {
+            if let prefix = map[cat], !name.lowercased().hasPrefix(prefix.lowercased()) {
+                name = prefix + " " + name.prefix(1).lowercased() + name.dropFirst()
+                break
+            }
+        }
+        return name
+    }
+
     static func barcode(_ code: String) async throws -> OFFResult? {
-        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,brands,nutriments")!)
+        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_fr,generic_name_fr,categories_tags_fr,brands,nutriments")!)
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["product"] as? [String: Any],
@@ -15,7 +35,7 @@ extension FoodDB {
         // Nutriments détaillés (batch 9) : Open Food Facts les donne en g/100 g ;
         // conversion en mg (× 1 000) ou µg (× 1 000 000) selon le champ Macros.
         // Champ absent = inconnu (nil). L'eau n'est pas fournie par OFF.
-        let name = p["product_name"] as? String ?? "Produit"
+        let name = clearName(p["product_name_fr"] as? String ?? p["product_name"] as? String ?? "Produit", generic: p["generic_name_fr"] as? String, categories: p["categories_tags_fr"] as? [String] ?? [])
         return OFFResult(name: name, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
@@ -183,6 +203,7 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+
 
 
 
