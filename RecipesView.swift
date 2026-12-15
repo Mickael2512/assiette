@@ -329,7 +329,6 @@ struct RecipeEditorView: View {
             }
             .onAppear {
                 guard !loaded else { return }
-                loaded = true
                 title = recipe.title; servings = recipe.servings
                 category = recipe.category ?? "Plats"
                 ingredients = recipe.ingredients; steps = recipe.steps
@@ -337,6 +336,7 @@ struct RecipeEditorView: View {
                 lip = "\(Int(recipe.m.l))"; gluc = "\(Int(recipe.m.g))"
                 prep = recipe.prepMinutes.map { "\($0)" } ?? ""
                 cook = recipe.cookMinutes.map { "\($0)" } ?? ""
+                loaded = true
             }
             .onChange(of: servings) { old, new in
                 // Le total de la recette ne change pas : les macros par
