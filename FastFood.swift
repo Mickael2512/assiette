@@ -70,6 +70,15 @@ enum FastFood {
         OFFResult(name: "Coca-Cola sans sucres moyen 40 cl", brand: "McDonald's", per100: Macros(kcal: 0.5, p: 0, l: 0, g: 0), source: "Fast-food", portionGrams: 400),
         OFFResult(name: "Sundae vanille nappage chocolat", brand: "McDonald's", per100: Macros(kcal: 209, p: 4.77, l: 7.68, g: 29.7), source: "Fast-food", portionGrams: 155),
         OFFResult(name: "Sundae vanille nappage caramel", brand: "McDonald's", per100: Macros(kcal: 210, p: 4.8, l: 6.1, g: 34.8), source: "Fast-food", portionGrams: 155),
+        // Boulangerie : valeurs moyennes par pièce (base CIQUAL quand elle existe).
+        OFFResult(name: "Pain au chocolat", brand: "Boulangerie", per100: Macros(kcal: 425, p: 7.5, l: 21, g: 51), source: "Boulangerie", portionGrams: 80),
+        OFFResult(name: "Croissant pur beurre", brand: "Boulangerie", per100: Macros(kcal: 420, p: 6.61, l: 22.6, g: 45.7), source: "Boulangerie", portionGrams: 60),
+        OFFResult(name: "Pain aux raisins", brand: "Boulangerie", per100: Macros(kcal: 345, p: 5.81, l: 11.5, g: 53.4), source: "Boulangerie", portionGrams: 100),
+        OFFResult(name: "Chausson aux pommes", brand: "Boulangerie", per100: Macros(kcal: 360, p: 4.17, l: 18.7, g: 42.2), source: "Boulangerie", portionGrams: 100),
+        OFFResult(name: "Brioche nature", brand: "Boulangerie", per100: Macros(kcal: 420, p: 11.3, l: 19.1, g: 50.7), source: "Boulangerie", portionGrams: 60),
+        OFFResult(name: "Flan pâtissier", brand: "Boulangerie", per100: Macros(kcal: 211, p: 3.97, l: 6.85, g: 33.2), source: "Boulangerie", portionGrams: 120),
+        OFFResult(name: "Sandwich baguette jambon beurre", brand: "Boulangerie", per100: Macros(kcal: 254, p: 10.4, l: 6, g: 38.8), source: "Boulangerie", portionGrams: 200),
+        OFFResult(name: "Quiche lorraine", brand: "Boulangerie", per100: Macros(kcal: 269, p: 8.39, l: 16.4, g: 21.5), source: "Boulangerie", portionGrams: 150),
     ]
 
     static func search(_ q: String) -> [OFFResult] {
