@@ -185,7 +185,7 @@ struct RecipeBrowserView: View {
                         } label: {
                             Text(sites[i].name)
                         }
-                        .font(.subheadline.weight(.medium))
+                        .font(.inter(.subheadline, .medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
                         .background(site == i ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(site == i ? .white : .primary)
@@ -196,7 +196,7 @@ struct RecipeBrowserView: View {
                         }
                     }
                     Button { addingSite = true } label: { Image(systemName: "plus") }
-                        .font(.subheadline.weight(.medium))
+                        .font(.inter(.subheadline, .medium))
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(.primary)
@@ -205,7 +205,7 @@ struct RecipeBrowserView: View {
                 if canAddCurrentSite, let domain = currentDomain {
                     Button { addCurrentSiteToBar() } label: {
                         Label("Ajouter \(domain) à la barre", systemImage: "plus.circle.fill")
-                            .font(.subheadline.weight(.medium))
+                            .font(.inter(.subheadline, .medium))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                     }
@@ -327,6 +327,7 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+
 
 
 

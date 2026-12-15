@@ -160,17 +160,17 @@ struct CookingModeView: View {
         let startLabel = t == nil ? "Démarrer" : (running ? "Pause" : "Reprendre")
         return VStack(spacing: 14) {
             HStack {
-                Image(systemName: "timer").font(.title2)
-                Text("Minuteur · \(durationLabel(seconds))").font(.headline)
+                Image(systemName: "timer").font(.inter(.title2))
+                Text("Minuteur · \(durationLabel(seconds))").font(.inter(.headline))
                 Spacer()
             }
             if finished {
                 Label("Temps écoulé !", systemImage: "checkmark.circle.fill")
-                    .font(.system(.title2, design: .rounded).bold())
+                    .font(.inter(.title2, .bold))
                     .foregroundStyle(.green)
             } else {
                 Text(countdown(remaining))
-                    .font(.system(size: 56, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.inter(size: 56, weight: .bold).monospacedDigit())
             }
             HStack(spacing: 12) {
                 Button(startLabel) { startPauseTimer() }
@@ -186,9 +186,9 @@ struct CookingModeView: View {
 
     var ingredientsPage: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Ingrédients").font(.system(.largeTitle, design: .rounded).bold())
+            Text("Ingrédients").font(.inter(.largeTitle, .bold))
             Text("Pour \(recipe.servings) portion\(recipe.servings > 1 ? "s" : "")")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.inter(.subheadline)).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 10) {
                 if recipe.ingredients.isEmpty {
                     Text("Aucun ingrédient listé.").foregroundStyle(.secondary)
@@ -206,7 +206,7 @@ struct CookingModeView: View {
     var stepPage: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(recipe.steps[currentStep])
-                .font(.system(.title2, design: .rounded).weight(.semibold))
+                .font(.inter(.title2, .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let seconds = durationSeconds {
                 timerCard(seconds)
@@ -225,16 +225,16 @@ struct CookingModeView: View {
                 ForEach(timers.keys.sorted(), id: \.self) { step in
                     if let t = timers[step] {
                         HStack(spacing: 10) {
-                            Image(systemName: "timer").font(.headline)
-                            Text("Étape \(step + 1)").font(.headline)
+                            Image(systemName: "timer").font(.inter(.headline))
+                            Text("Étape \(step + 1)").font(.inter(.headline))
                             Spacer()
                             if t.remaining == 0 {
                                 Text("Temps écoulé !")
-                                    .font(.headline)
+                                    .font(.inter(.headline))
                                     .foregroundStyle(.green)
                             } else {
                                 Text(countdown(t.remaining))
-                                    .font(.headline.monospacedDigit())
+                                    .font(.inter(.headline).monospacedDigit())
                                 Button { pauseResumeTimer(step) } label: {
                                     Image(systemName: t.running ? "pause.fill" : "play.fill")
                                 }
@@ -256,9 +256,9 @@ struct CookingModeView: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(progressTitle).font(.headline)
+                        Text(progressTitle).font(.inter(.headline))
                         Spacer()
-                        Text("\(page) / \(stepCount)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("\(page) / \(stepCount)").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
                     }
                     ProgressView(value: Double(page), total: Double(max(1, stepCount)))
                 }
@@ -292,4 +292,5 @@ struct CookingModeView: View {
         }
     }
 }
+
 

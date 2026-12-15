@@ -147,7 +147,7 @@ struct OnboardingView: View {
                         }
                         Spacer()
                         Text("Étape \(page + 1) sur \(steps.count)")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -186,11 +186,11 @@ struct OnboardingView: View {
     @ViewBuilder func questionShell(title: String, subtitle: String, error: String?, @ViewBuilder content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text(title).font(.largeTitle.bold())
+                Text(title).font(.inter(.largeTitle, .bold))
                 Text(subtitle).foregroundStyle(.secondary)
                 content()
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(.red)
+                    Text(error).font(.inter(.footnote)).foregroundStyle(.red)
                 }
                 Spacer(minLength: 0)
             }
@@ -220,7 +220,7 @@ struct OnboardingView: View {
         questionShell(title: "Comment vous appelez-vous ?", subtitle: "L'app vous saluera par votre prénom.", error: stepError(.firstName)) {
             TextField("Prénom", text: $firstName)
                 .textFieldStyle(.roundedBorder).autocorrectionDisabled()
-                .font(.title3)
+                .font(.inter(.title3))
         }
     }
 
@@ -246,8 +246,8 @@ struct OnboardingView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField("180", text: $heightText)
                     .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
-                    .font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
-                Text("cm").font(.title3).foregroundStyle(.secondary)
+                    .font(.inter(.largeTitle, .semibold)).multilineTextAlignment(.center)
+                Text("cm").font(.inter(.title3)).foregroundStyle(.secondary)
             }
         }
     }
@@ -257,8 +257,8 @@ struct OnboardingView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField("80", text: $weightText)
                     .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
-                    .font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
-                Text("kg").font(.title3).foregroundStyle(.secondary)
+                    .font(.inter(.largeTitle, .semibold)).multilineTextAlignment(.center)
+                Text("kg").font(.inter(.title3)).foregroundStyle(.secondary)
             }
         }
     }
@@ -283,7 +283,7 @@ struct OnboardingView: View {
                 Text("0,75 kg / sem.").tag(0.75)
             }.pickerStyle(.segmented)
             Text("Un kilo de graisse ≈ 7 700 kcal : à 0,5 kg par semaine, cela fait environ 550 kcal par jour en moins (perte) ou en plus (prise).")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.inter(.footnote)).foregroundStyle(.secondary)
             TextField("Poids cible en kg (facultatif)", text: $targetWeightText)
                 .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
         }
@@ -294,14 +294,14 @@ struct OnboardingView: View {
             if let r = recommendation, let p = builtProfile {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("\(Int(r.kcal)) kcal par jour")
-                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.inter(size: 34, weight: .bold).monospacedDigit())
                     Text("Protéines \(Int(r.p)) g · Lipides \(Int(r.l)) g · Glucides \(Int(r.g)) g")
-                        .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
+                        .font(.inter(.body, .semibold).monospacedDigit())
                     Text("Dépense estimée : \(Int(NutritionCalc.tdee(p))) kcal par jour.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(.secondary)
                     if let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
                         Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 .padding(16)
@@ -319,9 +319,9 @@ struct OnboardingView: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .textFieldStyle(.roundedBorder)
             Link("Créer une clé gratuite (Google AI Studio)", destination: URL(string: "https://aistudio.google.com")!)
-                .font(.footnote)
+                .font(.inter(.footnote))
             Text("La clé est conservée dans le trousseau de votre iPhone, jamais en clair.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.inter(.footnote)).foregroundStyle(.secondary)
         }
     }
 
@@ -337,6 +337,7 @@ struct OnboardingView: View {
         }
     }
 }
+
 
 
 

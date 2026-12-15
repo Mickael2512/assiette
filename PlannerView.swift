@@ -293,7 +293,7 @@ struct RecipePickerSheet: View {
                             HStack {
                                 Text(r.title).foregroundStyle(.primary)
                                 Spacer()
-                                Text("\(r.servings) pers. · \(Int(r.m.kcal)) kcal").font(.caption).foregroundStyle(.secondary)
+                                Text("\(r.servings) pers. · \(Int(r.m.kcal)) kcal").font(.inter(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -305,6 +305,7 @@ struct RecipePickerSheet: View {
         }
     }
 }
+
 
 
 

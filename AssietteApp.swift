@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct AssietteApp: App {
+    init() { InterFont.register() }
     @State private var store = Store()
     @AppStorage("hasOnboarded") private var done = false
     @AppStorage("aiConsent") private var aiConsent = "unknown"
@@ -9,17 +10,18 @@ struct AssietteApp: App {
     var body: some Scene {
         WindowGroup {
             RootView().environment(store).tint(Palette.primary).preferredColorScheme(.light)
+                .font(.inter(.body))
                 .fullScreenCover(isPresented: Binding(get: { !done }, set: { if !$0 { done = true } })) {
-                    OnboardingView().environment(store)
+                    OnboardingView().environment(store).font(.inter(.body))
                 }
                 .sheet(isPresented: Binding(get: { done && aiConsent == "unknown" }, set: { _ in })) {
-                    ConsentView()
+                    ConsentView().font(.inter(.body))
                 }
                 .sheet(isPresented: Binding(
                     get: { done && aiConsent != "unknown" && !paywallShown
                         && !DevPremium.effective },
                     set: { if !$0 { paywallShown = true } })) {
-                    NavigationStack { PaywallView() }
+                    NavigationStack { PaywallView() }.font(.inter(.body))
                 }
         }
     }
@@ -68,6 +70,7 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: text)
     }
 }
+
 
 
 

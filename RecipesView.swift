@@ -8,7 +8,7 @@ struct RecipeImage: View {
             Image(uiImage: i).resizable().scaledToFill()
         } else {
             LinearGradient(colors: [Palette.primary.opacity(0.35), Palette.teal.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay { Image(systemName: "fork.knife").font(.largeTitle).foregroundStyle(.white.opacity(0.85)) }
+                .overlay { Image(systemName: "fork.knife").font(.inter(.largeTitle)).foregroundStyle(.white.opacity(0.85)) }
         }
     }
 }
@@ -19,11 +19,11 @@ struct RecipeCard: View {
         VStack(alignment: .leading, spacing: 0) {
             RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(r.title).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.leading)
+                Text(r.title).font(.inter(.subheadline, .bold)).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.leading)
                 HStack {
-                    Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.inter(.caption).monospacedDigit()).foregroundStyle(.secondary)
                     Spacer()
-                    if r.isFavorite == true { Image(systemName: "heart.fill").font(.caption).foregroundStyle(Palette.coral) }
+                    if r.isFavorite == true { Image(systemName: "heart.fill").font(.inter(.caption)).foregroundStyle(Palette.coral) }
                 }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -70,7 +70,7 @@ struct RecipesView: View {
                     HStack(spacing: 8) {
                         ForEach(Self.categories, id: \.self) { c in
                             Button(c) { category = c }
-                                .font(.subheadline.weight(.medium))
+                                .font(.inter(.subheadline, .medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
                                 .background(category == c ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                                 .foregroundStyle(category == c ? .white : .primary)
@@ -81,7 +81,7 @@ struct RecipesView: View {
                     HStack(spacing: 8) {
                         ForEach(Self.kcalRanges, id: \.label) { r in
                             Button(r.label) { kcalRange = r.label }
-                                .font(.subheadline.weight(.medium))
+                                .font(.inter(.subheadline, .medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
                                 .background(kcalRange == r.label ? Palette.amber : Color(.secondarySystemGroupedBackground), in: Capsule())
                                 .foregroundStyle(kcalRange == r.label ? .white : .primary)
@@ -92,11 +92,11 @@ struct RecipesView: View {
                 // toute la surface + onTapGesture (le Button ne répondait
                 // qu'à droite chez l'utilisateur).
                 HStack(spacing: 12) {
-                    Image(systemName: "safari.fill").font(.title3).foregroundStyle(Palette.primary)
+                    Image(systemName: "safari.fill").font(.inter(.title3)).foregroundStyle(Palette.primary)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Recettes du web").font(.headline).foregroundStyle(Palette.ink)
+                        Text("Recettes du web").font(.inter(.headline)).foregroundStyle(Palette.ink)
                         Text("Les meilleurs sites de recettes, import en un tap")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.inter(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(.secondary)
@@ -151,12 +151,12 @@ struct RecipeDetail: View {
         min >= 60 ? "\(min / 60) h\(min % 60 > 0 ? " \(min % 60) min" : "")" : "\(min) min"
     }
     func chip(_ v: String, _ l: String, _ c: Color) -> some View {
-        VStack(spacing: 2) { Text(v).font(.system(.headline, design: .rounded).monospacedDigit()); Text(l).font(.caption2).foregroundStyle(.secondary) }
+        VStack(spacing: 2) { Text(v).font(.inter(.headline).monospacedDigit()); Text(l).font(.inter(.caption2)).foregroundStyle(.secondary) }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
     func block<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) { Text(t).font(.title3.bold()); c() }
+        VStack(alignment: .leading, spacing: 10) { Text(t).font(.inter(.title3, .bold)); c() }
             .frame(maxWidth: .infinity, alignment: .leading).padding(18)
             .card(22)
     }
@@ -167,31 +167,31 @@ struct RecipeDetail: View {
                     .overlay { RecipeImage(data: r.imageData) }
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                Text(r.title).font(.system(.largeTitle, design: .rounded).bold())
+                Text(r.title).font(.inter(.largeTitle, .bold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 10) {
                     chip("\(Int(r.m.kcal))", "kcal", Palette.primary); chip("\(Int(r.m.p)) g", "protéines", Palette.coral)
                     chip("\(Int(r.m.l)) g", "lipides", Palette.amber); chip("\(Int(r.m.g)) g", "glucides", Palette.teal)
                 }
-                Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.footnote).foregroundStyle(.secondary)
+                Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.inter(.footnote)).foregroundStyle(.secondary)
                 if (r.prepMinutes ?? 0) > 0 || (r.cookMinutes ?? 0) > 0 {
                     HStack(spacing: 16) {
                         if let p = r.prepMinutes, p > 0 { Label("Préparation \(durationLabel(p))", systemImage: "timer") }
                         if let c = r.cookMinutes, c > 0 { Label("Cuisson \(durationLabel(c))", systemImage: "flame") }
-                    }.font(.subheadline.weight(.medium))
+                    }.font(.inter(.subheadline, .medium))
                 }
                 block("Ingrédients") {
                     Stepper(value: Binding(get: { servingsShown ?? r.servings },
                                            set: { servingsShown = $0 }), in: 1...20) {
                         Text("Pour \(servingsShown ?? r.servings) personne\((servingsShown ?? r.servings) > 1 ? "s" : "")")
-                            .font(.subheadline.weight(.medium))
+                            .font(.inter(.subheadline, .medium))
                     }
                     ForEach(r.ingredients, id: \.self) { Text("• \(scaledIngredient($0, from: r.servings, to: servingsShown ?? r.servings))") }
                 }
                 block("Préparation") {
                     ForEach(Array(r.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 12) {
-                            Text("\(i + 1)").font(.footnote.bold()).frame(width: 24, height: 24).background(Palette.primary.opacity(0.2), in: Circle())
+                            Text("\(i + 1)").font(.inter(.footnote, .bold)).frame(width: 24, height: 24).background(Palette.primary.opacity(0.2), in: Circle())
                             Text(s)
                         }
                     }
@@ -233,7 +233,7 @@ struct RecipeDetail: View {
                     }
                 } label: { Label("Ajouter au journal", systemImage: "plus.circle.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                if let u = r.url, let link = URL(string: u) { Link("Voir la source", destination: link).font(.footnote) }
+                if let u = r.url, let link = URL(string: u) { Link("Voir la source", destination: link).font(.inter(.footnote)) }
             }.padding().frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -537,6 +537,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 

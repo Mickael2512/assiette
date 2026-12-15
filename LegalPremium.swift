@@ -20,13 +20,13 @@ struct ConsentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Palette.primary)
-                    Text("Intelligence artificielle et santé").font(.title2.bold())
+                    Image(systemName: "sparkles").font(.inter(.largeTitle)).foregroundStyle(Palette.primary)
+                    Text("Intelligence artificielle et santé").font(.inter(.title2, .bold))
                     Text("Certaines fonctions d'assiette utilisent l'intelligence artificielle : estimation d'un plat depuis une photo ou un texte, analyse de votre journée ou d'un repas, et aide à l'import de recettes.")
                     Text("Pour cela, le contenu que vous soumettez (photo, texte décrivant un repas, recette) est envoyé, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Ce contenu n'est pas utilisé à des fins publicitaires et n'est pas vendu. Selon le service qui répond, il peut être conservé temporairement par ce prestataire conformément à ses propres conditions.")
                     Text("Vous pouvez refuser : les fonctions d'intelligence artificielle seront alors désactivées, le reste de l'app (journal, bases alimentaires, recettes, suivi) fonctionne normalement. Vous pourrez changer d'avis à tout moment dans Réglages → Intelligence artificielle.")
                     Divider()
-                    Text(healthDisclaimer).font(.footnote).foregroundStyle(.secondary)
+                    Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(.secondary)
                     Button { AIConsent.set(true); dismiss() } label: {
                         Text("J'accepte").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).tint(Palette.primary)
@@ -46,7 +46,7 @@ struct LegalTextView: View {
     let body_: String
     var body: some View {
         ScrollView {
-            Text(body_).font(.body).frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            Text(body_).font(.inter(.body)).frame(maxWidth: .infinity, alignment: .leading).padding(20)
         }.background(Palette.cream).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -242,28 +242,28 @@ struct PaywallView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Image(systemName: "crown.fill").font(.largeTitle).foregroundStyle(Palette.amber)
-                Text("assiette premium").font(.title2.bold())
+                Image(systemName: "crown.fill").font(.inter(.largeTitle)).foregroundStyle(Palette.amber)
+                Text("assiette premium").font(.inter(.title2, .bold))
                 Text("Le journal, la recherche, le code-barres, les recettes et le suivi restent gratuits sans limite. Premium débloque tout ce qui utilise l'intelligence artificielle : estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté et portions intelligentes.")
                 if store.isPremium {
                     Label(DevPremium.isOn ? "Premium actif (mode test)" : "Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(Palette.primary).font(.headline)
+                        .foregroundStyle(Palette.primary).font(.inter(.headline))
                 } else if store.products.isEmpty {
                     // Produits pas encore créés côté App Store Connect :
                     // prix décidés affichés, achat indisponible sans crash.
                     planRow(title: "Mensuel", price: "2 € / mois")
                     planRow(title: "Annuel", price: "20 € / an")
-                    Text("L'abonnement sera bientôt disponible.").font(.footnote).foregroundStyle(.secondary)
+                    Text("L'abonnement sera bientôt disponible.").font(.inter(.footnote)).foregroundStyle(.secondary)
                 } else {
                     ForEach(store.products.filter { $0.id != PremiumStore.lifetimeID }, id: \.id) { p in
                         Button { Task { await store.buy(p) } } label: {
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(p.displayName).font(.headline)
-                                    Text(p.description).font(.footnote).foregroundStyle(.secondary)
+                                    Text(p.displayName).font(.inter(.headline))
+                                    Text(p.description).font(.inter(.footnote)).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(p.displayPrice).font(.headline)
+                                Text(p.displayPrice).font(.inter(.headline))
                             }.padding().frame(maxWidth: .infinity)
                                 .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
                         }.buttonStyle(.plain).disabled(store.busy)
@@ -277,9 +277,9 @@ struct PaywallView: View {
                 Button { showCodeRedemption = true } label: {
                     Text("Utiliser un code").frame(maxWidth: .infinity)
                 }.buttonStyle(.bordered)
-                if !store.message.isEmpty { Text(store.message).font(.footnote) }
+                if !store.message.isEmpty { Text(store.message).font(.inter(.footnote)) }
                 Text("Abonnement à renouvellement automatique : 2 € par mois ou 20 € par an. Le paiement est débité de votre compte Apple à la confirmation. Renouvellement automatique sauf désactivation au moins 24 heures avant la fin de la période, dans Réglages iOS → [votre nom] → Abonnements.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.inter(.footnote)).foregroundStyle(.secondary)
                 NavigationLink("Politique de confidentialité") {
                     LegalTextView(title: "Confidentialité", body_: LegalTexts.privacy)
                 }
@@ -296,7 +296,7 @@ struct PaywallView: View {
     }
 
     func planRow(title: String, price: String) -> some View {
-        HStack { Text(title).font(.headline); Spacer(); Text(price).font(.headline) }
+        HStack { Text(title).font(.inter(.headline)); Spacer(); Text(price).font(.inter(.headline)) }
             .padding().frame(maxWidth: .infinity)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
     }
@@ -312,11 +312,11 @@ struct PremiumCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "crown.fill").foregroundStyle(Palette.amber)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("assiette premium").font(.headline)
+                    Text("assiette premium").font(.inter(.headline))
                     Text("Estimation IA par photo ou texte, analyse de vos journées : 2 €/mois ou 20 €/an.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(.secondary)
                     NavigationLink("Découvrir Premium") { PaywallView() }
-                        .font(.footnote.weight(.semibold))
+                        .font(.inter(.footnote, .semibold))
                 }
                 Spacer()
                 Button {
@@ -329,4 +329,5 @@ struct PremiumCard: View {
         }
     }
 }
+
 

@@ -432,7 +432,7 @@ struct AddFoodView: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.title3)
+                    .font(.inter(.title3))
                     .foregroundStyle(selected ? Palette.primary : .primary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
@@ -442,7 +442,7 @@ struct AddFoodView: View {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .stroke(selected ? Palette.primary : Color.clear, lineWidth: 2)
                     }
-                Text(label).font(.caption).foregroundStyle(.primary)
+                Text(label).font(.inter(.caption)).foregroundStyle(.primary)
             }
         }
         .buttonStyle(.plain)
@@ -471,7 +471,7 @@ struct AddFoodView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(searchPlaceholder, text: $text)
-                    .font(.system(.body, design: .rounded))
+                    .font(.inter(.body))
                     .onSubmit(go)
                 if !text.isEmpty {
                     Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
@@ -494,12 +494,12 @@ struct AddFoodView: View {
         if let p = picked {
             Section("Quantité") {
                 let parts = splitName(p.name)
-                Text(parts.short).font(.system(.body, design: .rounded))
+                Text(parts.short).font(.inter(.body))
                 if let qualifier = parts.qualifier {
-                    Text(qualifier).font(.footnote).foregroundStyle(.secondary)
+                    Text(qualifier).font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
                 if !p.brand.isEmpty {
-                    Text(p.brand).font(.footnote.bold()).foregroundStyle(Palette.primary)
+                    Text(p.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
                 }
                 HStack {
                     Text("Unité")
@@ -521,7 +521,7 @@ struct AddFoodView: View {
                 HStack(spacing: 8) {
                     TextField("Quantité", value: $qty, format: .number)
                         .keyboardType(.decimalPad)
-                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .font(.inter(.title3, .semibold))
                         .frame(width: 90)
                         .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
                     Text(unit.label).foregroundStyle(.secondary)
@@ -530,7 +530,7 @@ struct AddFoodView: View {
                         .labelsHidden()
                 }
                 Text("\(Int(portionGrams.rounded())) g · \(portionMacros.line)")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.inter(.caption)).foregroundStyle(.secondary)
                 Button("Ajouter \(splitName(p.name).short)") {
                     add(Cand(name: p.name, detail: pickedDetail(),
                              m: portionMacros, source: p.source))
@@ -542,7 +542,7 @@ struct AddFoodView: View {
     /// Bouton + d'ajout rapide, façon Yazio.
     func plusButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "plus.circle").font(.title3).foregroundStyle(Palette.primary)
+            Image(systemName: "plus.circle").font(.inter(.title3)).foregroundStyle(Palette.primary)
         }.buttonStyle(.plain)
     }
 
@@ -554,9 +554,9 @@ struct AddFoodView: View {
                 ForEach(store.savedMeals) { meal in
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(meal.name).font(.system(.body, design: .rounded).weight(.medium))
+                            Text(meal.name).font(.inter(.body, .medium))
                             Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.inter(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         plusButton {
@@ -584,8 +584,8 @@ struct AddFoodView: View {
                             .frame(width: 48, height: 48).clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading) {
-                            Text(r.title).font(.system(.body, design: .rounded).weight(.medium)).lineLimit(1)
-                            Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.caption).foregroundStyle(.secondary)
+                            Text(r.title).font(.inter(.body, .medium)).lineLimit(1)
+                            Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.inter(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         plusButton {
@@ -597,7 +597,7 @@ struct AddFoodView: View {
                 }
                 Button { browsingRecipes = true } label: {
                     HStack {
-                        Image(systemName: "plus.circle").font(.title3).foregroundStyle(Palette.primary)
+                        Image(systemName: "plus.circle").font(.inter(.title3)).foregroundStyle(Palette.primary)
                         Text("Créer ou importer une recette").foregroundStyle(Palette.primary)
                     }
                 }
@@ -615,8 +615,8 @@ struct AddFoodView: View {
                     HStack {
                         Button { pickFavorite(f) } label: {
                             VStack(alignment: .leading) {
-                                Text(f.name).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(.primary)
-                                Text(f.detail).font(.caption).foregroundStyle(.secondary)
+                                Text(f.name).font(.inter(.body, .medium)).foregroundStyle(.primary)
+                                Text(f.detail).font(.inter(.caption)).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -642,8 +642,8 @@ struct AddFoodView: View {
                             resetQuantity()
                         } label: {
                             VStack(alignment: .leading) {
-                                Text(cf.name).font(.system(.body, design: .rounded)).foregroundStyle(.primary)
-                                Text("Mes aliments · 100 g : \(cf.per100.line)").font(.caption).foregroundStyle(.secondary)
+                                Text(cf.name).font(.inter(.body)).foregroundStyle(.primary)
+                                Text("Mes aliments · 100 g : \(cf.per100.line)").font(.inter(.caption)).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -661,7 +661,7 @@ struct AddFoodView: View {
                     Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? "Aucun aliment personnalisé pour l'instant."
                          : "Aucun aliment personnalisé ne correspond.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
                 Button { showingCreateFood = true } label: { Label("Créer un aliment", systemImage: "plus.circle") }
             }
@@ -676,8 +676,8 @@ struct AddFoodView: View {
                 ForEach(recents) { c in
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
-                            Text(c.detail).font(.caption).foregroundStyle(.secondary)
+                            Text(c.name).font(.inter(.body, .medium))
+                            Text(c.detail).font(.inter(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(Int(c.m.kcal.rounded())) kcal").foregroundStyle(.secondary)
@@ -697,14 +697,14 @@ struct AddFoodView: View {
                 Button { picked = h; resetQuantity() } label: {
                     let parts = splitName(h.name)
                     VStack(alignment: .leading) {
-                        Text(parts.short).font(.system(.body, design: .rounded).weight(.medium)).foregroundStyle(Palette.ink)
+                        Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
                         if let qualifier = parts.qualifier {
-                            Text(qualifier).font(.footnote).foregroundStyle(.secondary)
+                            Text(qualifier).font(.inter(.footnote)).foregroundStyle(.secondary)
                         }
                         if !h.brand.isEmpty {
-                            Text(h.brand).font(.footnote.bold()).foregroundStyle(Palette.primary)
+                            Text(h.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
                         }
-                        Text(hitSubtitle(h)).font(.caption).foregroundStyle(.secondary)
+                        Text(hitSubtitle(h)).font(.inter(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -722,8 +722,8 @@ struct AddFoodView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(c.name).font(.system(.body, design: .rounded).weight(.medium))
-                        Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.caption).foregroundStyle(.secondary)
+                        Text(c.name).font(.inter(.body, .medium))
+                        Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.inter(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Ajouter") {
@@ -732,7 +732,7 @@ struct AddFoodView: View {
                     }.buttonStyle(.borderedProminent)
                 }
                 HStack(spacing: 6) {
-                    Text("Portion").font(.caption).foregroundStyle(.secondary)
+                    Text("Portion").font(.inter(.caption)).foregroundStyle(.secondary)
                     Picker("", selection: Binding(get: { aiFactors[c.id] ?? 1 }, set: { aiFactors[c.id] = $0 })) {
                         Text("×0,5").tag(0.5); Text("×1").tag(1.0); Text("×1,5").tag(1.5); Text("×2").tag(2.0)
                     }
@@ -782,6 +782,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

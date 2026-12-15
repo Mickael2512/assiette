@@ -45,10 +45,10 @@ struct HistoryView: View {
     func weekStat(value: String, unit: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
-                Text(unit).font(.caption).foregroundStyle(.secondary)
+                Text(value).font(.inter(size: 22, weight: .bold).monospacedDigit())
+                Text(unit).font(.inter(.caption)).foregroundStyle(.secondary)
             }
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.inter(.caption2)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -71,11 +71,11 @@ struct HistoryView: View {
     @ViewBuilder var weekSummary: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Cette semaine", systemImage: "calendar").font(.headline)
+                Label("Cette semaine", systemImage: "calendar").font(.inter(.headline))
                 Spacer()
                 if streak >= 2 {
                     Label("\(streak) jours d'affilée", systemImage: "flame.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Palette.amber)
+                        .font(.inter(.caption, .semibold)).foregroundStyle(Palette.amber)
                 }
             }
             HStack(spacing: 0) {
@@ -125,17 +125,17 @@ struct HistoryView: View {
                 }
                 Section("Poids") {
                     if store.weightEntries.isEmpty {
-                        Text("Aucune pesée pour l'instant.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Aucune pesée pour l'instant.").font(.inter(.footnote)).foregroundStyle(.secondary)
                         Button { showWeightForm = true } label: { Label("Ajouter une pesée", systemImage: "plus.circle.fill") }
                     } else {
                         if let latest = latestWeight {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(latest.kg, specifier: "%.1f") kg")
-                                        .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                                        .font(.inter(size: 22, weight: .bold).monospacedDigit())
                                     if let change = weightChange, let first = firstWeight {
                                         Text("\(change >= 0 ? "+" : "")\(String(format: "%.1f", change)) kg depuis le \(frDate(first.date, "d MMM"))")
-                                            .font(.footnote).foregroundStyle(.secondary)
+                                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
@@ -161,16 +161,16 @@ struct HistoryView: View {
                                 HStack(alignment: .top, spacing: 12) {
                                     Image(systemName: m.icon).foregroundStyle(m.color).frame(width: 24)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(m.title).font(.subheadline.weight(.semibold))
-                                        Text(items.map(\.name).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
+                                        Text(m.title).font(.inter(.subheadline, .semibold))
+                                        Text(items.map(\.name).joined(separator: ", ")).font(.inter(.footnote)).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Text("\(Int(store.total(d, m).kcal))").font(.footnote.monospacedDigit())
+                                    Text("\(Int(store.total(d, m).kcal))").font(.inter(.footnote).monospacedDigit())
                                 }
                             }
                         }
                     } header: {
-                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal").font(.body.monospacedDigit()) }.textCase(nil)
+                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal").font(.inter(.body).monospacedDigit()) }.textCase(nil)
                     }
                 }
             }.scrollContentBackground(.hidden).background(Palette.cream).navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
@@ -365,7 +365,7 @@ struct SettingsView: View {
                         Text("Version").foregroundStyle(Palette.ink)
                         Spacer()
                         Text(appVersion + (devPremium ? " · premium test" : ""))
-                            .font(.footnote).foregroundStyle(devPremium ? Palette.primary : .secondary)
+                            .font(.inter(.footnote)).foregroundStyle(devPremium ? Palette.primary : .secondary)
                     }
                     .contentShape(Rectangle())
                     .onLongPressGesture(minimumDuration: 1.2) { devPremium.toggle() }
@@ -375,7 +375,7 @@ struct SettingsView: View {
                 Section {
                     Link(destination: URL(string: "https://affranchi.pages.dev")!) {
                         Text(verbatim: "fait avec 💛 par affranchi.app")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .listRowBackground(Color.clear)
@@ -404,12 +404,12 @@ struct SettingsView: View {
     /// Ligne de catégorie : icône + titre à gauche, valeur actuelle à droite.
     func settingsRow(_ title: String, icon: String, value: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            Image(systemName: icon).font(.inter(.subheadline, .semibold)).foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background([Palette.coral, Palette.primary, Palette.amber, Palette.lavender, Palette.teal][abs(title.hashValue) % 5], in: Circle())
             Text(title).foregroundStyle(Palette.ink)
             Spacer()
-            Text(value).font(.footnote).foregroundStyle(.secondary)
+            Text(value).font(.inter(.footnote)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         }
     }
@@ -430,18 +430,18 @@ struct SettingsView: View {
                     .onChange(of: sex) { _, _ in syncProfileIfValid() }
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Taille (cm)").font(.footnote).foregroundStyle(.secondary)
+                        Text("Taille (cm)").font(.inter(.footnote)).foregroundStyle(.secondary)
                         TextField("180", text: $heightText).keyboardType(.decimalPad)
                             .onChange(of: heightText) { _, _ in syncProfileIfValid() }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Poids (kg)").font(.footnote).foregroundStyle(.secondary)
+                        Text("Poids (kg)").font(.inter(.footnote)).foregroundStyle(.secondary)
                         TextField("80", text: $weightText).keyboardType(.decimalPad)
                             .onChange(of: weightText) { _, _ in syncProfileIfValid() }
                     }
                 }
                 if let msg = profileValidationMessage {
-                    Text(msg).font(.footnote).foregroundStyle(.red)
+                    Text(msg).font(.inter(.footnote)).foregroundStyle(.red)
                 }
             } header: { Text("Mon profil") } footer: {
                 Text("Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs ».")
@@ -474,7 +474,7 @@ struct SettingsView: View {
             Text(title)
             Spacer()
             Text("\(macroPercent(store.goal[keyPath: keyPath] * kcalPerGram)) %")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.inter(.subheadline)).foregroundStyle(.secondary)
             TextField("g", value: goalBinding(keyPath), format: .number.precision(.fractionLength(0)))
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
@@ -535,24 +535,24 @@ struct SettingsView: View {
                 }
                 if abs(macrosKcal - store.goal.kcal) > max(50, store.goal.kcal * 0.05) {
                     Text("Écart de \(Int(abs(macrosKcal - store.goal.kcal))) kcal avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre.")
-                        .font(.footnote).foregroundStyle(Palette.amber)
+                        .font(.inter(.footnote)).foregroundStyle(Palette.amber)
                 }
             } header: { Text("Objectifs nutritionnels") } footer: {
                 Text("Grammes précis au clavier ou par pas de 1 g. Le pourcentage est la part de chaque macro dans l'objectif calorique.")
             }
             Section {
                 if let msg = profileValidationMessage {
-                    Text(msg).font(.footnote).foregroundStyle(.red)
+                    Text(msg).font(.inter(.footnote)).foregroundStyle(.red)
                 }
                 Button("Recalculer mes objectifs") { recalculateGoals() }
                     .disabled(!profileValid)
                 if let r = recalcResult {
                     Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
-                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
                     Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
             } footer: {
                 Text("Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus) et remplace les valeurs saisies à la main.")
@@ -596,7 +596,7 @@ struct SettingsView: View {
                         Stepper("Jeûne : \(customFastingHours) h (repas : \(24 - customFastingHours) h)", value: $customFastingHours, in: 12...23)
                             .onChange(of: customFastingHours) { _, _ in syncFasting() }
                     }
-                    Text(fastingSummary).font(.footnote).foregroundStyle(.secondary)
+                    Text(fastingSummary).font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
             } header: { Text("Jeûne intermittent") } footer: {
                 Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
@@ -626,7 +626,7 @@ struct SettingsView: View {
                             }
                         }
                     }
-                Text(healthStatusText).font(.footnote).foregroundStyle(.secondary)
+                Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(.secondary)
             } header: { Text("Apple Santé") } footer: {
                 Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
             }
@@ -649,7 +649,7 @@ struct SettingsView: View {
                 Text("L'estimation par texte ou photo, l'analyse de journée ou de repas et l'aide à l'import de recettes envoient le contenu que vous soumettez, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Rien à configurer, aucune clé requise. Désactivez pour couper toutes les fonctions d'IA ; le reste de l'app fonctionne normalement.")
             }
             Section("Avertissement santé") {
-                Text(healthDisclaimer).font(.footnote).foregroundStyle(.secondary)
+                Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Intelligence artificielle")
@@ -670,9 +670,9 @@ struct SettingsView: View {
                 Text("Automatique suit la langue de l'iPhone. Le pays choisi pilote la base embarquée et la recherche de produits de marque.")
             }
             Section {
-                Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
-                Text("Anglais : USDA FoodData Central, 7 839 aliments").font(.footnote).foregroundStyle(.secondary)
-                Text("Allemagne : BLS 4.0, 7 140 aliments").font(.footnote).foregroundStyle(.secondary)
+                Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("Anglais : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("Allemagne : BLS 4.0, 7 140 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
             } header: { Text("Bases alimentaires") } footer: {
                 Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi. CIQUAL 2025 (ANSES, Licence Ouverte), USDA (CC0) et BLS (Max Rubner-Institut, CC BY 4.0) sont embarquées dans l'app.")
             }
@@ -693,14 +693,14 @@ struct WeightEntryForm: View {
             Form {
                 Section {
                     Stepper(value: $kg, in: 30...250, step: 0.1) {
-                        Text("\(kg, specifier: "%.1f") kg").font(.system(.body, design: .rounded).monospacedDigit())
+                        Text("\(kg, specifier: "%.1f") kg").font(.inter(.body).monospacedDigit())
                     }
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
                 Section {
                     Toggle("Utiliser comme poids actuel", isOn: $useAsCurrent)
                     Text("Met à jour le poids de votre profil, sans recalculer vos objectifs : utilisez « Recalculer mes objectifs » dans Réglages pour appliquer le nouveau calcul.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Nouvelle pesée").navigationBarTitleDisplayMode(.inline)
@@ -723,6 +723,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

@@ -172,9 +172,9 @@ struct EditEntryView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.name).font(.system(.headline, design: .rounded))
+                        Text(entry.name).font(.inter(.headline))
                         Text("\(entry.detail) · \(entry.meal.title)")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 Section("Quantité") {
@@ -192,10 +192,10 @@ struct EditEntryView: View {
                     } else {
                         Stepper(value: $qty, in: parsed.range, step: parsed.step) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(quantityLabel).font(.body.weight(.medium))
+                                Text(quantityLabel).font(.inter(.body, .medium))
                                 if let g = parsed.gramsPerUnit {
                                     Text("soit \(Int((qty * g).rounded())) g")
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .font(.inter(.footnote)).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -248,7 +248,7 @@ struct EditEntryView: View {
         HStack {
             Text(name)
             Spacer()
-            Text(value).font(.body.monospacedDigit()).foregroundStyle(.secondary)
+            Text(value).font(.inter(.body).monospacedDigit()).foregroundStyle(.secondary)
         }
     }
 
@@ -264,4 +264,5 @@ struct EditEntryView: View {
         dismiss()
     }
 }
+
 

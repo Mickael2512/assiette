@@ -13,16 +13,16 @@ struct ChoiceCard: View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
+                    Text(title).font(.inter(.headline)).foregroundStyle(.primary)
                     if let detail {
-                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                        Text(detail).font(.inter(.subheadline)).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                        .font(.title3)
+                        .font(.inter(.title3))
                 }
             }
             .padding(16)
@@ -65,3 +65,4 @@ struct GoalCardPicker: View {
         }
     }
 }
+

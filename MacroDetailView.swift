@@ -102,12 +102,12 @@ struct MacroDetailView: View {
              consumed: Double, color: Color, bold: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(name).font(bold ? .headline : .body.weight(.medium))
+                Text(name).font(bold ? .inter(.headline) : .inter(.body, .medium))
                 Spacer()
-                Text(value).font((bold ? Font.headline : Font.body).monospacedDigit())
+                Text(value).font((bold ? Font.inter(.headline) : Font.inter(.body)).monospacedDigit())
             }
             if let detail {
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(detail).font(.inter(.footnote)).foregroundStyle(.secondary)
             }
             if let goalValue, goalValue > 0 {
                 ProgressView(value: min(consumed, goalValue), total: goalValue)
@@ -120,7 +120,7 @@ struct MacroDetailView: View {
     /// En-tête de section (« Autre », « Vitamines », « Minéraux »).
     func sectionHeader(_ name: String) -> some View {
         HStack {
-            Text(name).font(.headline)
+            Text(name).font(.inter(.headline))
             Spacer()
         }
         .padding(.vertical, 6)
@@ -166,3 +166,4 @@ struct MacroDetailView: View {
         String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
     }
 }
+
