@@ -604,12 +604,24 @@ struct SettingsView: View {
 
     // MARK: - Bases alimentaires
 
+    @AppStorage("foodCountry") private var foodCountry = "auto"
     var basesPage: some View {
         Form {
             Section {
-                Text("CIQUAL 2025 embarquée : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
+                Picker("Pays pour la base de données des aliments", selection: $foodCountry) {
+                    ForEach(FoodCountry.allCases, id: \.rawValue) { c in
+                        Text(c.title).tag(c.rawValue)
+                    }
+                }
+            } footer: {
+                Text("Automatique suit la langue de l'iPhone. Le pays choisi pilote la base embarquée et la recherche de produits de marque.")
+            }
+            Section {
+                Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
+                Text("Anglais : USDA FoodData Central, 7 839 aliments").font(.footnote).foregroundStyle(.secondary)
+                Text("Allemagne : BLS 4.0, 7 140 aliments").font(.footnote).foregroundStyle(.secondary)
             } header: { Text("Bases alimentaires") } footer: {
-                Text("Open Food Facts est interrogée en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
+                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi. CIQUAL 2025 (ANSES, Licence Ouverte), USDA (CC0) et BLS (Max Rubner-Institut, CC BY 4.0) sont embarquées dans l'app.")
             }
         }
         .navigationTitle("Bases alimentaires")
@@ -658,6 +670,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 
