@@ -62,7 +62,7 @@ extension FoodDB {
         // (energy-kcal_prepared_100g…), sans aucun champ _100g classique :
         // sans ce repli ils étaient introuvables au scan comme en recherche
         // (ex. Choco Mix Ivoria 3250391316465, 95 kcal préparé).
-        func v(_ k: String) -> Double? { rawVal(k) ?? raw(k.replacingOccurrences(of: "_100g", with: "_prepared_100g")) }
+        func v(_ k: String) -> Double? { rawVal(k) ?? rawVal(k.replacingOccurrences(of: "_100g", with: "_prepared_100g")) }
         let preparedOnly = rawVal("energy-kcal_100g") == nil && rawVal("energy-kj_100g") == nil && rawVal("energy_100g") == nil
         // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
         guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
