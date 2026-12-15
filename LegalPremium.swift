@@ -57,7 +57,7 @@ enum LegalTexts {
     Dernière mise à jour : 15 décembre 2026
 
     1. Qui sommes-nous
-    assiette est une application de suivi alimentaire éditée par Mickaël Civet (ci-après « nous »). Contact : mickael.civet440@gmail.com.
+    assiette est une application de suivi alimentaire éditée par Mickaël Civet (ci-après « nous »). Contact : contact.affranchi.app@gmail.com.
 
     2. Données stockées sur votre appareil
     Votre profil (prénom, date de naissance, sexe, taille, poids, niveau d'activité, objectif), votre journal alimentaire, vos recettes, vos favoris et vos réglages sont stockés localement sur votre iPhone. Nous n'avons pas accès à ces données : il n'y a pas de compte assiette et aucun serveur ne conserve votre journal.
@@ -78,7 +78,7 @@ enum LegalTexts {
     Pas de compte, pas de publicité, pas de traqueurs, pas de vente de données, pas de profilage. L'abonnement Premium est géré par Apple : nous ne recevons ni vos coordonnées bancaires ni votre identité d'acheteur.
 
     8. Vos droits (RGPD)
-    Vos données étant locales, vous en gardez la maîtrise : effacez le journal dans Réglages, ou supprimez l'app pour tout effacer. Pour toute question ou demande relative à vos données, écrivez à mickael.civet440@gmail.com. Vous pouvez aussi saisir la CNIL.
+    Vos données étant locales, vous en gardez la maîtrise : effacez le journal dans Réglages, ou supprimez l'app pour tout effacer. Pour toute question ou demande relative à vos données, écrivez à contact.affranchi.app@gmail.com. Vous pouvez aussi saisir la CNIL.
 
     9. Enfants
     assiette ne s'adresse pas aux enfants de moins de 13 ans.
@@ -113,14 +113,14 @@ enum LegalTexts {
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
 
     8. Droit applicable
-    Les présentes conditions sont soumises au droit français. Contact : mickael.civet440@gmail.com.
+    Les présentes conditions sont soumises au droit français. Contact : contact.affranchi.app@gmail.com.
     """
 
     static let privacyEN = """
     Privacy Policy — assiette
     Last updated: 15 December 2026
 
-    assiette is a food-tracking app published by Mickaël Civet. Contact: mickael.civet440@gmail.com.
+    assiette is a food-tracking app published by Mickaël Civet. Contact: contact.affranchi.app@gmail.com.
 
     Your profile, food journal, recipes and settings are stored locally on your iPhone. There is no assiette account and no server holding your journal.
 
@@ -132,7 +132,7 @@ enum LegalTexts {
 
     No account, no ads, no trackers, no data sale. Premium subscriptions are handled by Apple; we never receive your payment details.
 
-    Your data stays on your device: delete the journal in Settings or delete the app to erase everything. For any privacy request, contact mickael.civet440@gmail.com.
+    Your data stays on your device: delete the journal in Settings or delete the app to erase everything. For any privacy request, contact contact.affranchi.app@gmail.com.
 
     assiette is not intended for children under 13.
     """
@@ -153,7 +153,7 @@ enum LegalTexts {
 
     assiette premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
 
-    The app is provided "as is"; to the extent permitted by law we are not liable for damages arising from use of the estimates or analyses provided. French law applies. Contact: mickael.civet440@gmail.com.
+    The app is provided "as is"; to the extent permitted by law we are not liable for damages arising from use of the estimates or analyses provided. French law applies. Contact: contact.affranchi.app@gmail.com.
     """
 
     static var isFrench: Bool { Locale.preferredLanguages.first?.hasPrefix("fr") ?? true }
@@ -313,5 +313,3 @@ struct PremiumCard: View {
         }
     }
 }
-
-
