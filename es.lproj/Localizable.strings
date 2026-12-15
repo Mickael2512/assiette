@@ -1,4 +1,4 @@
-/* Assiette — es */
+/* assiette — es */
 "0,25 kg / sem." = "0,25 kg/sem.";
 "0,5 kg / sem." = "0,5 kg/sem.";
 "0,75 kg / sem." = "0,75 kg/sem.";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "Hoy";
 "Autre" = "Otro";
 "Bases alimentaires" = "Bases de datos de alimentos";
-"Bienvenue dans Assiette" = "Te damos la bienvenida a Assiette";
+"Bienvenue dans assiette" = "Te damos la bienvenida a assiette";
 "Calories" = "Calorías";
 "Calories (kcal)" = "Calorías (kcal)";
 "Calories, 7 derniers jours" = "Calorías, últimos 7 días";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram, TikTok, blogs… Si el enlace está bloqueado, pega la descripción de la publicación.";
 "Intelligence artificielle" = "Inteligencia artificial";
 "Jeûne intermittent" = "Ayuno intermitente";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "La estimación por texto y foto y la importación de recetas utilizan la inteligencia artificial integrada en Assiette. No hay nada que configurar.";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "La estimación por texto y foto y la importación de recetas utilizan la inteligencia artificial integrada en assiette. No hay nada que configurar.";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "La clave se guarda en el llavero de tu iPhone, nunca en texto sin cifrar.";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "El ayuno no cambia tus objetivos de calorías: solo organiza tus comidas dentro de una ventana. Si añades un alimento fuera de la ventana, la app te avisará sin impedírtelo.";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "Tu nombre se usa para saludarte en la app. Después de cambiar tu perfil, recuerda recalcular tus objetivos en «Mis objetivos».";
@@ -241,3 +241,4 @@
 "1 fruit" = "1 fruta";
 "tranches" = "rebanadas";
 "tranche" = "rebanada";
+

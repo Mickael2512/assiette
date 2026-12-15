@@ -15,13 +15,13 @@ enum ShoppingList {
         do {
             let granted = try await eventStore.requestFullAccessToReminders()
             guard granted else { return "Autorisez l'accès aux rappels dans Réglages de l'iPhone." }
-            var list = eventStore.calendars(for: .reminder).first { $0.title == "Courses Assiette" }
+            var list = eventStore.calendars(for: .reminder).first { $0.title == "Courses assiette" || $0.title == "Courses Assiette" }
             if list == nil {
                 guard let source = eventStore.defaultCalendarForNewReminders()?.source ?? eventStore.sources.first else {
                     return "Envoi impossible, réessayez."
                 }
                 let cal = EKCalendar(for: .reminder, eventStore: eventStore)
-                cal.title = "Courses Assiette"
+                cal.title = "Courses assiette"
                 cal.source = source
                 try eventStore.saveCalendar(cal, commit: true)
                 list = cal
@@ -305,6 +305,7 @@ struct RecipePickerSheet: View {
         }
     }
 }
+
 
 
 

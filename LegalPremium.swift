@@ -11,7 +11,7 @@ enum AIConsent {
     }
 }
 
-let healthDisclaimer = "Les valeurs nutritionnelles affichées sont des estimations issues de bases de données publiques et, pour certaines fonctions, de l'intelligence artificielle. Elles peuvent différer des valeurs réelles. Assiette ne remplace pas l'avis d'un médecin, d'un diététicien ou d'un autre professionnel de santé. En cas de pathologie, de grossesse, de trouble du comportement alimentaire ou de doute, demandez conseil à un professionnel."
+let healthDisclaimer = "Les valeurs nutritionnelles affichées sont des estimations issues de bases de données publiques et, pour certaines fonctions, de l'intelligence artificielle. Elles peuvent différer des valeurs réelles. assiette ne remplace pas l'avis d'un médecin, d'un diététicien ou d'un autre professionnel de santé. En cas de pathologie, de grossesse, de trouble du comportement alimentaire ou de doute, demandez conseil à un professionnel."
 
 /// Écran présenté une fois, avant tout premier usage de l'IA.
 struct ConsentView: View {
@@ -22,7 +22,7 @@ struct ConsentView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Palette.primary)
                     Text("Intelligence artificielle et santé").font(.title2.bold())
-                    Text("Certaines fonctions d'Assiette utilisent l'intelligence artificielle : estimation d'un plat depuis une photo ou un texte, analyse de votre journée ou d'un repas, et aide à l'import de recettes.")
+                    Text("Certaines fonctions d'assiette utilisent l'intelligence artificielle : estimation d'un plat depuis une photo ou un texte, analyse de votre journée ou d'un repas, et aide à l'import de recettes.")
                     Text("Pour cela, le contenu que vous soumettez (photo, texte décrivant un repas, recette) est envoyé, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Ce contenu n'est pas utilisé à des fins publicitaires et n'est pas vendu. Selon le service qui répond, il peut être conservé temporairement par ce prestataire conformément à ses propres conditions.")
                     Text("Vous pouvez refuser : les fonctions d'intelligence artificielle seront alors désactivées, le reste de l'app (journal, bases alimentaires, recettes, suivi) fonctionne normalement. Vous pourrez changer d'avis à tout moment dans Réglages → Intelligence artificielle.")
                     Divider()
@@ -53,17 +53,17 @@ struct LegalTextView: View {
 
 enum LegalTexts {
     static let privacyFR = """
-    Politique de confidentialité — Assiette
+    Politique de confidentialité — assiette
     Dernière mise à jour : 15 décembre 2026
 
     1. Qui sommes-nous
-    Assiette est une application de suivi alimentaire éditée par Mickaël Civet (ci-après « nous »). Contact : mickael.civet440@gmail.com.
+    assiette est une application de suivi alimentaire éditée par Mickaël Civet (ci-après « nous »). Contact : mickael.civet440@gmail.com.
 
     2. Données stockées sur votre appareil
-    Votre profil (prénom, date de naissance, sexe, taille, poids, niveau d'activité, objectif), votre journal alimentaire, vos recettes, vos favoris et vos réglages sont stockés localement sur votre iPhone. Nous n'avons pas accès à ces données : il n'y a pas de compte Assiette et aucun serveur ne conserve votre journal.
+    Votre profil (prénom, date de naissance, sexe, taille, poids, niveau d'activité, objectif), votre journal alimentaire, vos recettes, vos favoris et vos réglages sont stockés localement sur votre iPhone. Nous n'avons pas accès à ces données : il n'y a pas de compte assiette et aucun serveur ne conserve votre journal.
 
     3. Apple Santé (HealthKit)
-    Si vous activez la synchronisation, Assiette écrit vos calories et macronutriments dans Apple Santé. Ces données restent dans l'app Santé d'Apple, sous votre contrôle. Elles ne sont jamais utilisées à des fins publicitaires ou marketing, jamais vendues, et jamais transmises à des tiers. Vous pouvez révoquer l'accès à tout moment dans Réglages iOS → Santé → Accès aux données.
+    Si vous activez la synchronisation, assiette écrit vos calories et macronutriments dans Apple Santé. Ces données restent dans l'app Santé d'Apple, sous votre contrôle. Elles ne sont jamais utilisées à des fins publicitaires ou marketing, jamais vendues, et jamais transmises à des tiers. Vous pouvez révoquer l'accès à tout moment dans Réglages iOS → Santé → Accès aux données.
 
     4. Intelligence artificielle
     Si vous y consentez, le contenu que vous soumettez aux fonctions d'IA (photo de plat, texte décrivant un repas, recette à importer, résumé de votre journée pour analyse) est transmis, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour générer la réponse demandée. Nous ne nommons pas ces prestataires dans l'app mais ils agissent comme sous-traitants techniques ; selon le prestataire qui répond, le contenu peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. N'envoyez pas d'informations sensibles ou identifiantes dans ces contenus. Vous pouvez retirer votre consentement à tout moment dans Réglages → Intelligence artificielle ; les fonctions d'IA seront alors désactivées.
@@ -81,18 +81,18 @@ enum LegalTexts {
     Vos données étant locales, vous en gardez la maîtrise : effacez le journal dans Réglages, ou supprimez l'app pour tout effacer. Pour toute question ou demande relative à vos données, écrivez à mickael.civet440@gmail.com. Vous pouvez aussi saisir la CNIL.
 
     9. Enfants
-    Assiette ne s'adresse pas aux enfants de moins de 13 ans.
+    assiette ne s'adresse pas aux enfants de moins de 13 ans.
 
     10. Modifications
     Cette politique peut évoluer ; la version en vigueur est celle affichée dans l'app et sur notre page de politique de confidentialité.
     """
 
     static let termsFR = """
-    Conditions d'utilisation — Assiette
+    Conditions d'utilisation — assiette
     Dernière mise à jour : 15 décembre 2026
 
     1. Objet
-    Assiette est une application de suivi alimentaire : journal de repas, bases d'aliments, recettes personnelles, estimation assistée par intelligence artificielle et analyse nutritionnelle indicative.
+    assiette est une application de suivi alimentaire : journal de repas, bases d'aliments, recettes personnelles, estimation assistée par intelligence artificielle et analyse nutritionnelle indicative.
 
     2. Avertissement santé
     \(healthDisclaimer)
@@ -107,7 +107,7 @@ enum LegalTexts {
     Les recettes importées depuis le web le sont à votre initiative, pour votre collection personnelle. Vous vous engagez à respecter les droits des auteurs et éditeurs ; ne redistribuez pas les contenus importés. Les marques citées dans les bases d'aliments appartiennent à leurs détenteurs respectifs ; leur mention est descriptive.
 
     6. Abonnement Premium
-    Assiette Premium est un abonnement à renouvellement automatique : 2 € par mois ou 20 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
+    assiette premium est un abonnement à renouvellement automatique : 2 € par mois ou 20 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
 
     7. Responsabilité
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
@@ -117,14 +117,14 @@ enum LegalTexts {
     """
 
     static let privacyEN = """
-    Privacy Policy — Assiette
+    Privacy Policy — assiette
     Last updated: 15 December 2026
 
-    Assiette is a food-tracking app published by Mickaël Civet. Contact: mickael.civet440@gmail.com.
+    assiette is a food-tracking app published by Mickaël Civet. Contact: mickael.civet440@gmail.com.
 
-    Your profile, food journal, recipes and settings are stored locally on your iPhone. There is no Assiette account and no server holding your journal.
+    Your profile, food journal, recipes and settings are stored locally on your iPhone. There is no assiette account and no server holding your journal.
 
-    If you enable Apple Health sync, Assiette writes calories and macronutrients to Apple Health. Health data is never used for advertising or marketing, never sold, and never shared with third parties.
+    If you enable Apple Health sync, assiette writes calories and macronutrients to Apple Health. Health data is never used for advertising or marketing, never sold, and never shared with third parties.
 
     With your consent, content you submit to AI features (meal photo or text, recipe to import, day summary for analysis) is sent through our relay server to third-party AI services that process it solely to generate the requested answer. Depending on the provider that responds, content may be retained temporarily under its terms, and some free services may use data to improve their models. Do not submit sensitive or identifying information. You can withdraw consent anytime in Settings → Artificial intelligence.
 
@@ -134,16 +134,16 @@ enum LegalTexts {
 
     Your data stays on your device: delete the journal in Settings or delete the app to erase everything. For any privacy request, contact mickael.civet440@gmail.com.
 
-    Assiette is not intended for children under 13.
+    assiette is not intended for children under 13.
     """
 
     static let termsEN = """
-    Terms of Use — Assiette
+    Terms of Use — assiette
     Last updated: 15 December 2026
 
-    Assiette is a food-tracking app: meal journal, food databases, personal recipes, AI-assisted estimation and indicative nutrition analysis.
+    assiette is a food-tracking app: meal journal, food databases, personal recipes, AI-assisted estimation and indicative nutrition analysis.
 
-    Nutrition values are estimates from public databases and, for some features, artificial intelligence. They may differ from actual values. Assiette does not replace advice from a doctor, dietitian or other health professional. If you have a medical condition, are pregnant, have an eating disorder or any doubt, seek professional advice.
+    Nutrition values are estimates from public databases and, for some features, artificial intelligence. They may differ from actual values. assiette does not replace advice from a doctor, dietitian or other health professional. If you have a medical condition, are pregnant, have an eating disorder or any doubt, seek professional advice.
 
     Values come from public databases (CIQUAL/ANSES, USDA, BLS, Open Food Facts) and estimates, provided without warranty of accuracy. Check product labels for official information, especially for allergies.
 
@@ -151,7 +151,7 @@ enum LegalTexts {
 
     Recipes imported from the web are imported at your initiative for your personal collection; respect authors' rights and do not redistribute imported content. Trademarks mentioned in food databases belong to their owners; mentions are descriptive.
 
-    Assiette Premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
+    assiette premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
 
     The app is provided "as is"; to the extent permitted by law we are not liable for damages arising from use of the estimates or analyses provided. French law applies. Contact: mickael.civet440@gmail.com.
     """
@@ -228,7 +228,7 @@ struct PaywallView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: "crown.fill").font(.largeTitle).foregroundStyle(Palette.amber)
-                Text("Assiette Premium").font(.title2.bold())
+                Text("assiette premium").font(.title2.bold())
                 Text("Le journal, la recherche, le code-barres, les recettes et le suivi restent gratuits sans limite. Premium débloque tout ce qui utilise l'intelligence artificielle : estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté et portions intelligentes.")
                 if store.isPremium {
                     Label("Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
@@ -296,7 +296,7 @@ struct PremiumCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "crown.fill").foregroundStyle(Palette.amber)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Assiette Premium").font(.headline)
+                    Text("assiette premium").font(.headline)
                     Text("Estimation IA par photo ou texte, analyse de vos journées : 2 €/mois ou 20 €/an.")
                         .font(.footnote).foregroundStyle(.secondary)
                     NavigationLink("Découvrir Premium") { PaywallView() }
@@ -313,4 +313,5 @@ struct PremiumCard: View {
         }
     }
 }
+
 

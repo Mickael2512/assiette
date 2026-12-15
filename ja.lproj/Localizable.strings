@@ -1,4 +1,4 @@
-/* Assiette — ja */
+/* assiette — ja */
 "0,25 kg / sem." = "週あたり0.25 kg";
 "0,5 kg / sem." = "週あたり0.5 kg";
 "0,75 kg / sem." = "週あたり0.75 kg";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "今日";
 "Autre" = "その他";
 "Bases alimentaires" = "食品データベース";
-"Bienvenue dans Assiette" = "Assietteへようこそ";
+"Bienvenue dans assiette" = "assietteへようこそ";
 "Calories" = "カロリー";
 "Calories (kcal)" = "カロリー（kcal）";
 "Calories, 7 derniers jours" = "過去7日間のカロリー";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram、TikTok、ブログなど…リンクがブロックされた場合は、投稿の説明を貼り付けてください。";
 "Intelligence artificielle" = "人工知能";
 "Jeûne intermittent" = "断続的断食";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "テキストや写真による推定、レシピのインポートにはAssiette内蔵のAIを使用します。設定は不要です。";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "テキストや写真による推定、レシピのインポートにはassiette内蔵のAIを使用します。設定は不要です。";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "キーはiPhoneのキーチェーンに保存され、平文で保存されることはありません。";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "断食でカロリー目標は変わりません。食事を時間枠内に収めるだけです。時間枠外に食品を追加すると、アプリがお知らせしますが、追加は妨げません。";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "名前はアプリ内での挨拶に使われます。プロフィールを変更したら、「目標」で目標を再計算してください。";
@@ -241,3 +241,4 @@
 "1 fruit" = "果物1個";
 "tranches" = "枚";
 "tranche" = "枚";
+

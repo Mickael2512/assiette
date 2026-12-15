@@ -1,4 +1,4 @@
-/* Assiette — en */
+/* assiette — en */
 "0,25 kg / sem." = "0.25 kg / week";
 "0,5 kg / sem." = "0.5 kg / week";
 "0,75 kg / sem." = "0.75 kg / week";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "Today";
 "Autre" = "Other";
 "Bases alimentaires" = "Food databases";
-"Bienvenue dans Assiette" = "Welcome to Assiette";
+"Bienvenue dans assiette" = "Welcome to assiette";
 "Calories" = "Calories";
 "Calories (kcal)" = "Calories (kcal)";
 "Calories, 7 derniers jours" = "Calories, last 7 days";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram, TikTok, blogs… If the link is blocked, paste the post description.";
 "Intelligence artificielle" = "Artificial intelligence";
 "Jeûne intermittent" = "Intermittent fasting";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "Text and photo estimates and recipe imports use Assiette’s built-in AI. Nothing to set up.";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "Text and photo estimates and recipe imports use assiette’s built-in AI. Nothing to set up.";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "The key is stored in your iPhone keychain, never in plain text.";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "Fasting doesn’t change your calorie goals: it only organizes your meals within a window. If you add food outside the window, the app will let you know but won’t stop you.";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "Your first name is used to greet you in the app. After changing your profile, remember to recalculate your goals in “My goals”.";
@@ -241,3 +241,4 @@
 "1 fruit" = "1 fruit";
 "tranches" = "slices";
 "tranche" = "slice";
+

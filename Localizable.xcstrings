@@ -1925,54 +1925,54 @@
         }
       }
     },
-    "Bienvenue dans Assiette": {
+    "Bienvenue dans assiette": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Willkommen bei Assiette"
+            "value": "Willkommen bei assiette"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to Assiette"
+            "value": "Welcome to assiette"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Te damos la bienvenida a Assiette"
+            "value": "Te damos la bienvenida a assiette"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bienvenue dans Assiette"
+            "value": "Bienvenue dans assiette"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ti diamo il benvenuto in Assiette"
+            "value": "Ti diamo il benvenuto in assiette"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assietteへようこそ"
+            "value": "assietteへようこそ"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в Assiette"
+            "value": "Добро пожаловать в assiette"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "欢迎使用 Assiette"
+            "value": "欢迎使用 assiette"
           }
         }
       }
@@ -5409,54 +5409,54 @@
         }
       }
     },
-    "L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer.": {
+    "L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Schätzung per Text und Foto sowie der Rezeptimport nutzen die in Assiette integrierte künstliche Intelligenz. Keine Einrichtung erforderlich."
+            "value": "Die Schätzung per Text und Foto sowie der Rezeptimport nutzen die in assiette integrierte künstliche Intelligenz. Keine Einrichtung erforderlich."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text and photo estimates and recipe imports use Assiette’s built-in AI. Nothing to set up."
+            "value": "Text and photo estimates and recipe imports use assiette’s built-in AI. Nothing to set up."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La estimación por texto y foto y la importación de recetas utilizan la inteligencia artificial integrada en Assiette. No hay nada que configurar."
+            "value": "La estimación por texto y foto y la importación de recetas utilizan la inteligencia artificial integrada en assiette. No hay nada que configurar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer."
+            "value": "L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La stima da testo e foto e l'importazione delle ricette usano l'intelligenza artificiale integrata in Assiette. Niente da configurare."
+            "value": "La stima da testo e foto e l'importazione delle ricette usano l'intelligenza artificiale integrata in assiette. Niente da configurare."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "テキストや写真による推定、レシピのインポートにはAssiette内蔵のAIを使用します。設定は不要です。"
+            "value": "テキストや写真による推定、レシピのインポートにはassiette内蔵のAIを使用します。設定は不要です。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оценка по тексту и фото, а также импорт рецептов используют встроенный в Assiette искусственный интеллект. Настраивать ничего не нужно."
+            "value": "Оценка по тексту и фото, а также импорт рецептов используют встроенный в assiette искусственный интеллект. Настраивать ничего не нужно."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文字和照片估算以及食谱导入均使用 Assiette 内置的人工智能。无需任何设置。"
+            "value": "文字和照片估算以及食谱导入均使用 assiette 内置的人工智能。无需任何设置。"
           }
         }
       }

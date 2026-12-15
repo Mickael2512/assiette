@@ -129,7 +129,7 @@ struct OnboardingView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
-            .navigationTitle("Bienvenue dans Assiette")
+            .navigationTitle("Bienvenue dans assiette")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -337,5 +337,6 @@ struct OnboardingView: View {
         }
     }
 }
+
 
 

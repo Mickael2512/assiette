@@ -1,4 +1,4 @@
-/* Assiette — ru */
+/* assiette — ru */
 "0,25 kg / sem." = "0,25 кг / нед.";
 "0,5 kg / sem." = "0,5 кг / нед.";
 "0,75 kg / sem." = "0,75 кг / нед.";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "Сегодня";
 "Autre" = "Другое";
 "Bases alimentaires" = "Базы продуктов";
-"Bienvenue dans Assiette" = "Добро пожаловать в Assiette";
+"Bienvenue dans assiette" = "Добро пожаловать в assiette";
 "Calories" = "Калории";
 "Calories (kcal)" = "Калории (ккал)";
 "Calories, 7 derniers jours" = "Калории за последние 7 дней";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram, TikTok, блоги… Если ссылка заблокирована, вставьте описание публикации.";
 "Intelligence artificielle" = "Искусственный интеллект";
 "Jeûne intermittent" = "Интервальное голодание";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "Оценка по тексту и фото, а также импорт рецептов используют встроенный в Assiette искусственный интеллект. Настраивать ничего не нужно.";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "Оценка по тексту и фото, а также импорт рецептов используют встроенный в assiette искусственный интеллект. Настраивать ничего не нужно.";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "Ключ хранится в связке ключей вашего iPhone и никогда не сохраняется в открытом виде.";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "Голодание не меняет ваши цели по калориям: оно лишь распределяет приёмы пищи по временному окну. Если вы добавите продукт вне окна, приложение предупредит, но не запретит это.";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "Имя используется для приветствия в приложении. После изменения профиля не забудьте пересчитать цели в разделе «Мои цели».";
@@ -241,3 +241,4 @@
 "1 fruit" = "1 фрукт";
 "tranches" = "ломтики";
 "tranche" = "ломтик";
+

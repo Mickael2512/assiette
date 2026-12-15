@@ -1,4 +1,4 @@
-/* Assiette — zh-Hans */
+/* assiette — zh-Hans */
 "0,25 kg / sem." = "0.25 kg/周";
 "0,5 kg / sem." = "0.5 kg/周";
 "0,75 kg / sem." = "0.75 kg/周";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "今天";
 "Autre" = "其他";
 "Bases alimentaires" = "食物数据库";
-"Bienvenue dans Assiette" = "欢迎使用 Assiette";
+"Bienvenue dans assiette" = "欢迎使用 assiette";
 "Calories" = "热量";
 "Calories (kcal)" = "热量 (kcal)";
 "Calories, 7 derniers jours" = "热量，最近 7 天";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram、TikTok、博客…如果链接无法打开，请粘贴帖子描述。";
 "Intelligence artificielle" = "人工智能";
 "Jeûne intermittent" = "间歇性断食";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "文字和照片估算以及食谱导入均使用 Assiette 内置的人工智能。无需任何设置。";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "文字和照片估算以及食谱导入均使用 assiette 内置的人工智能。无需任何设置。";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "密钥保存在 iPhone 的钥匙串中，绝不以明文存储。";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "断食不会改变你的热量目标：它只是将用餐安排在特定时间窗口内。如果你在窗口外添加食物，App 会提醒你，但不会阻止你。";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "名字用于在 App 中向你问候。修改个人资料后，请记得在“我的目标”中重新计算目标。";
@@ -241,3 +241,4 @@
 "1 fruit" = "1 个水果";
 "tranches" = "片";
 "tranche" = "片";
+

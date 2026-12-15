@@ -1,4 +1,4 @@
-/* Assiette — de */
+/* assiette — de */
 "0,25 kg / sem." = "0,25 kg / Woche";
 "0,5 kg / sem." = "0,5 kg / Woche";
 "0,75 kg / sem." = "0,75 kg / Woche";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "Heute";
 "Autre" = "Sonstiges";
 "Bases alimentaires" = "Lebensmitteldatenbanken";
-"Bienvenue dans Assiette" = "Willkommen bei Assiette";
+"Bienvenue dans assiette" = "Willkommen bei assiette";
 "Calories" = "Kalorien";
 "Calories (kcal)" = "Kalorien (kcal)";
 "Calories, 7 derniers jours" = "Kalorien, letzte 7 Tage";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram, TikTok, Blogs… Wenn der Link blockiert ist, fügen Sie die Beschreibung des Beitrags ein.";
 "Intelligence artificielle" = "Künstliche Intelligenz";
 "Jeûne intermittent" = "Intervallfasten";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "Die Schätzung per Text und Foto sowie der Rezeptimport nutzen die in Assiette integrierte künstliche Intelligenz. Keine Einrichtung erforderlich.";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "Die Schätzung per Text und Foto sowie der Rezeptimport nutzen die in assiette integrierte künstliche Intelligenz. Keine Einrichtung erforderlich.";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "Der Schlüssel wird im Schlüsselbund Ihres iPhones gespeichert, niemals im Klartext.";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "Das Fasten ändert Ihre Kalorienziele nicht: Es ordnet Ihre Mahlzeiten nur einem Zeitfenster zu. Wenn Sie außerhalb des Fensters ein Lebensmittel hinzufügen, weist die App Sie darauf hin, ohne Sie daran zu hindern.";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "Der Vorname dient dazu, Sie in der App zu begrüßen. Denken Sie nach einer Profiländerung daran, Ihre Ziele unter „Meine Ziele“ neu zu berechnen.";
@@ -241,3 +241,4 @@
 "1 fruit" = "1 Stück Obst";
 "tranches" = "Scheiben";
 "tranche" = "Scheibe";
+

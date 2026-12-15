@@ -19,7 +19,7 @@ targets:
     info:
       path: Config/Info.plist
       properties:
-        CFBundleDisplayName: Assiette
+        CFBundleDisplayName: assiette
         CFBundleDevelopmentRegion: fr
         CFBundleLocalizations: [fr, en, es, it, de, ru, zh-Hans, ja]
         UILaunchScreen: {}
@@ -46,5 +46,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.ShareExtension
     entitlements:
       path: ShareExtension.entitlements
+
 
 

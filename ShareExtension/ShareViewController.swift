@@ -1,6 +1,6 @@
 import UIKit
 
-/// Extension de partage « Envoyer vers Assiette » (façon Mela) :
+/// Extension de partage « Envoyer vers assiette » (façon Mela) :
 /// récupère l'URL ou le texte partagé (Safari, Instagram…) et le dépose
 /// en JSON dans le groupe d'apps, pour que l'app principale l'importe.
 /// Sans groupe d'apps (sideload non configuré), le contenu est copié
@@ -16,7 +16,7 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        messageLabel.text = "Envoi vers Assiette…"
+        messageLabel.text = "Envoi vers assiette…"
         messageLabel.font = .preferredFont(forTextStyle: .headline)
         messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
@@ -80,12 +80,12 @@ final class ShareViewController: UIViewController {
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
             let file = dir.appendingPathComponent(fileName)
             if (try? data.write(to: file, options: .atomic)) != nil {
-                return finish("Recette envoyée vers Assiette.")
+                return finish("Recette envoyée vers assiette.")
             }
         }
         // Repli : groupe d'apps indisponible (sideload non configuré).
         UIPasteboard.general.string = url ?? text
-        finish("Groupe d'apps indisponible : lien copié dans le presse-papiers. Collez-le dans Assiette, onglet Recettes.")
+        finish("Groupe d'apps indisponible : lien copié dans le presse-papiers. Collez-le dans assiette, onglet Recettes.")
     }
 
     private func finish(_ message: String) {
@@ -97,3 +97,4 @@ final class ShareViewController: UIViewController {
         }
     }
 }
+

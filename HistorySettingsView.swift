@@ -294,7 +294,7 @@ struct SettingsView: View {
         case .unknown: return "Autorisation non demandée."
         case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
         case .authorized: return "Autorisé : vos nouveaux repas sont envoyés vers Santé."
-        case .denied: return "Refusé : autorisez Assiette dans Réglages > Santé > Accès aux données."
+        case .denied: return "Refusé : autorisez assiette dans Réglages > Santé > Accès aux données."
         }
     }
     /// Relit le statut Santé et garde le toggle cohérent avec l'autorisation.
@@ -341,7 +341,7 @@ struct SettingsView: View {
                 }
                 Section("Premium") {
                     NavigationLink { PaywallView() } label: {
-                        settingsRow("Assiette Premium", icon: "crown.fill", value: "2 €/mois · 20 €/an")
+                        settingsRow("assiette premium", icon: "crown.fill", value: "2 €/mois · 20 €/an")
                     }
                 }
                 Section("Autre") {
@@ -696,6 +696,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

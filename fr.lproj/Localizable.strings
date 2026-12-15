@@ -1,4 +1,4 @@
-/* Assiette — fr */
+/* assiette — fr */
 "0,25 kg / sem." = "0,25 kg / sem.";
 "0,5 kg / sem." = "0,5 kg / sem.";
 "0,75 kg / sem." = "0,75 kg / sem.";
@@ -30,7 +30,7 @@
 "Aujourd’hui" = "Aujourd’hui";
 "Autre" = "Autre";
 "Bases alimentaires" = "Bases alimentaires";
-"Bienvenue dans Assiette" = "Bienvenue dans Assiette";
+"Bienvenue dans assiette" = "Bienvenue dans assiette";
 "Calories" = "Calories";
 "Calories (kcal)" = "Calories (kcal)";
 "Calories, 7 derniers jours" = "Calories, 7 derniers jours";
@@ -79,7 +79,7 @@
 "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication." = "Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication.";
 "Intelligence artificielle" = "Intelligence artificielle";
 "Jeûne intermittent" = "Jeûne intermittent";
-"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer." = "L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer.";
+"L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer." = "L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à assiette. Rien à configurer.";
 "La clé est conservée dans le trousseau de votre iPhone, jamais en clair." = "La clé est conservée dans le trousseau de votre iPhone, jamais en clair.";
 "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher." = "Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.";
 "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs »." = "Le prénom sert à vous saluer dans l'app. Après un changement de profil, pensez à recalculer vos objectifs dans « Mes objectifs ».";
@@ -241,3 +241,4 @@
 "1 fruit" = "1 fruit";
 "tranches" = "tranches";
 "tranche" = "tranche";
+
