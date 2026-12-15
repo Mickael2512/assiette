@@ -371,6 +371,15 @@ struct SettingsView: View {
                     .onLongPressGesture(minimumDuration: 1.2) { devPremium.toggle() }
                     .sensoryFeedback(.success, trigger: devPremium)
                 }
+                // Signature du studio affranchi, commune à ses apps.
+                Section {
+                    Link(destination: URL(string: "https://affranchi.pages.dev")!) {
+                        Text(verbatim: "fait avec 💛 par affranchi.app")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .listRowBackground(Color.clear)
+                }
             }
             .scrollContentBackground(.hidden).background(Palette.cream)
             .navigationTitle("Réglages")
@@ -714,6 +723,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 
