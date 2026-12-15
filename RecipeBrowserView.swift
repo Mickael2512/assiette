@@ -176,8 +176,12 @@ struct RecipeBrowserView: View {
                 HStack(spacing: 8) {
                     ForEach(sites.indices, id: \.self) { i in
                         Button {
-                            site = i
-                            url = URL(string: sites[i].home)
+                            if site == i {
+                                site = -1
+                            } else {
+                                site = i
+                                url = URL(string: sites[i].home)
+                            }
                         } label: {
                             Text(sites[i].name)
                         }
@@ -196,20 +200,6 @@ struct RecipeBrowserView: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(.primary)
-                    Button("Tout le web") {
-                            site = -1
-                            let t = query.trimmingCharacters(in: .whitespaces)
-                            if t.isEmpty {
-                                url = URL(string: "https://www.google.com")
-                            } else {
-                                let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
-                                url = URL(string: "https://www.google.com/search?q=" + q)
-                            }
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(site == -1 ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
-                        .foregroundStyle(site == -1 ? .white : .primary)
                 }.padding(.horizontal)
                 }.padding(.vertical, 10)
                 if canAddCurrentSite, let domain = currentDomain {
