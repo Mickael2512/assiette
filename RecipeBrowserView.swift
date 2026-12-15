@@ -20,7 +20,6 @@ struct RecipeBrowserView: View {
     @State private var newSiteURL = ""
     @AppStorage("customRecipeSites") private var customSitesJSON = "[]"
     @AppStorage("hiddenRecipeSites") private var hiddenSitesJSON = "[]"
-    @AppStorage("favoriteRecipeSites") private var favoriteSitesJSON = "[]"
 
     typealias Site = (name: String, home: String, search: String)
 
@@ -118,22 +117,9 @@ struct RecipeBrowserView: View {
     var hiddenSites: Set<String> {
         Set((try? JSONSerialization.jsonObject(with: Data(hiddenSitesJSON.utf8))) as? [String] ?? [])
     }
-    var favoriteSites: Set<String> {
-        Set((try? JSONSerialization.jsonObject(with: Data(favoriteSitesJSON.utf8))) as? [String] ?? [])
-    }
     var sites: [Site] {
-        let all = (Self.defaultSites(for: Self.userLanguage) + customSites).filter { !hiddenSites.contains($0.name) }
-        // Favoris en premier, ordre d'origine conservé dans chaque groupe.
-        return all.filter { favoriteSites.contains($0.name) } + all.filter { !favoriteSites.contains($0.name) }
+        (Self.defaultSites(for: Self.userLanguage) + customSites).filter { !hiddenSites.contains($0.name) }
     }
-    func toggleFavorite(_ name: String) {
-        let currentName = (site >= 0 && site < sites.count) ? sites[site].name : nil
-        var favs = favoriteSites
-        if favs.contains(name) { favs.remove(name) } else { favs.insert(name) }
-        favoriteSitesJSON = String(data: (try? JSONSerialization.data(withJSONObject: Array(favs))) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
-        if let currentName, let idx = sites.firstIndex(where: { $0.name == currentName }) { site = idx }
-    }
-
     func removeSite(_ name: String) {
         if customSites.contains(where: { $0.name == name }) {
             let raw = (try? JSONSerialization.jsonObject(with: Data(customSitesJSON.utf8))) as? [[String]] ?? []
@@ -159,6 +145,30 @@ struct RecipeBrowserView: View {
         newSiteName = ""; newSiteURL = ""
     }
 
+    /// Domaine propre de la page ouverte (sans www), nil sur Google.
+    var currentDomain: String? {
+        guard let host = currentURL?.host?.lowercased() else { return nil }
+        let clean = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        if clean == "google.com" || clean.hasPrefix("google.") { return nil }
+        return clean
+    }
+    /// Le site ouvert n'est pas encore dans la barre des sites.
+    var canAddCurrentSite: Bool {
+        guard let domain = currentDomain else { return false }
+        return !sites.contains { s in
+            guard let h = URL(string: s.home)?.host?.lowercased() else { return false }
+            let clean = h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
+            return clean == domain || domain.hasSuffix("." + clean) || clean.hasSuffix("." + domain)
+        }
+    }
+    func addCurrentSiteToBar() {
+        guard let domain = currentDomain, canAddCurrentSite else { return }
+        var raw = (try? JSONSerialization.jsonObject(with: Data(customSitesJSON.utf8))) as? [[String]] ?? []
+        raw.append([domain, "https://" + domain + "/"])
+        customSitesJSON = String(data: (try? JSONSerialization.data(withJSONObject: raw)) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
+        if let idx = sites.firstIndex(where: { $0.name == domain }) { site = idx }
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -169,22 +179,13 @@ struct RecipeBrowserView: View {
                             site = i
                             url = URL(string: sites[i].home)
                         } label: {
-                            HStack(spacing: 4) {
-                                if favoriteSites.contains(sites[i].name) {
-                                    Image(systemName: "star.fill").font(.caption2)
-                                }
-                                Text(sites[i].name)
-                            }
+                            Text(sites[i].name)
                         }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
                         .background(site == i ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(site == i ? .white : .primary)
                         .contextMenu {
-                            Button(favoriteSites.contains(sites[i].name) ? "Retirer des favoris" : "Ajouter aux favoris",
-                                   systemImage: favoriteSites.contains(sites[i].name) ? "star.slash" : "star") {
-                                toggleFavorite(sites[i].name)
-                            }
                             Button("Supprimer ce site", systemImage: "trash", role: .destructive) {
                                 removeSite(sites[i].name)
                             }
@@ -211,6 +212,17 @@ struct RecipeBrowserView: View {
                         .foregroundStyle(site == -1 ? .white : .primary)
                 }.padding(.horizontal)
                 }.padding(.vertical, 10)
+                if canAddCurrentSite, let domain = currentDomain {
+                    Button { addCurrentSiteToBar() } label: {
+                        Label("Ajouter \(domain) à la barre", systemImage: "plus.circle.fill")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                    }
+                    .background(Palette.primary.opacity(0.15), in: Capsule())
+                    .foregroundStyle(Palette.primary)
+                    .padding(.horizontal).padding(.bottom, 10)
+                }
                 if let url {
                     WebView(url: url, currentURL: $currentURL)
                 } else {
@@ -325,6 +337,7 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+
 
 
 
