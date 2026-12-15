@@ -10,6 +10,7 @@ struct RecipeBrowserView: View {
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
     @State private var site = 0
+    @State private var searchOnWeb = false
     @State private var query = ""
     @State private var url: URL?
     @State private var currentURL: URL?
@@ -172,14 +173,23 @@ struct RecipeBrowserView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                Picker("Recherche", selection: $searchOnWeb) {
+                    Text("Sur le site").tag(false)
+                    Text("Sur le web").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .tint(Palette.primary)
+                .padding(.horizontal).padding(.top, 10)
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(sites.indices, id: \.self) { i in
                         Button {
                             if site == i {
                                 site = -1
+                                searchOnWeb = true
                             } else {
                                 site = i
+                                searchOnWeb = false
                                 url = URL(string: sites[i].home)
                             }
                         } label: {
@@ -228,7 +238,7 @@ struct RecipeBrowserView: View {
                 if t.contains(".") && !t.contains(" ") {
                     // Adresse directe d'un autre site (ex. www.exemple.fr/recette)
                     url = URL(string: t.hasPrefix("http") ? t : "https://" + t)
-                } else if site < 0 {
+                } else if searchOnWeb || site < 0 || site >= sites.count {
                     let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
                     url = URL(string: "https://www.google.com/search?q=" + q)
                 } else {
@@ -327,6 +337,7 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+
 
 
 
