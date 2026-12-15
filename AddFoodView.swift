@@ -105,7 +105,7 @@ struct AddFoodView: View {
                 var off: [OFFResult] = []
                 var offError: Error?
                 do { off = try await FoodDB.search(q) } catch { offError = error }
-                hits = ciqual + off; cands = []; picked = nil
+                hits = FastFood.search(q) + ciqual + off; cands = []; picked = nil
                 if let offError {
                     let cause = Self.isNetworkError(offError)
                         ? "Pas de connexion internet"
@@ -155,6 +155,9 @@ struct AddFoodView: View {
     /// 100 g quand l'aliment se compte (« CIQUAL · 1 unité (120 g) : … »).
     /// La marque, quand il y en a une, s'affiche sur sa propre ligne.
     func hitSubtitle(_ h: OFFResult) -> String {
+        if let g = h.portionGrams, g != 100 {
+            return "1 portion (\(Int(g)) g) : \(h.per100.scaled(g / 100).line)"
+        }
         if let w = unitWeight(for: h.name) {
             return "1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
         }
@@ -164,8 +167,8 @@ struct AddFoodView: View {
     /// Ajout rapide depuis un résultat (bouton +) : 1 pièce si l'aliment
     /// se compte, sinon 100 g, sans passer par le sélecteur de quantité.
     func quickAdd(_ h: OFFResult) {
-        let w = unitWeight(for: h.name)
-        let detail = portionDetail(qty: w != nil ? 1 : 100,
+        let w = h.portionGrams ?? unitWeight(for: h.name)
+        let detail = h.portionGrams != nil ? "1 portion" : portionDetail(qty: w != nil ? 1 : 100,
                                    unit: w != nil ? .unite : .gramme,
                                    foodName: h.name)
         add(Cand(name: h.name,
@@ -306,7 +309,9 @@ struct AddFoodView: View {
     /// Quantité par défaut quand on choisit un nouvel aliment : 1 pièce
     /// pour les aliments qui se comptent (banane, œuf, pomme…), sinon 100 g.
     func resetQuantity() {
-        if let p = picked, unitWeight(for: p.name) != nil {
+        if let p = picked, let g = p.portionGrams {
+            qty = g; unit = .gramme
+        } else if let p = picked, unitWeight(for: p.name) != nil {
             qty = 1; unit = .unite
         } else {
             qty = 100; unit = .gramme
@@ -363,7 +368,7 @@ struct AddFoodView: View {
                     var offError: Error?
                     do { off = try await FoodDB.search(q) } catch { offError = error }
                     guard !Task.isCancelled else { return }
-                    hits = ciqual + off; cands = []; picked = nil
+                    hits = FastFood.search(q) + ciqual + off; cands = []; picked = nil
                     if let offError {
                         let cause = Self.isNetworkError(offError)
                             ? "Pas de connexion internet"

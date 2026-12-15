@@ -140,7 +140,7 @@ enum AI {
     }
 }
 
-struct OFFResult: Identifiable { let id = UUID(); var name: String; var brand: String; var per100: Macros; var source = "Open Food Facts" }
+struct OFFResult: Identifiable { let id = UUID(); var name: String; var brand: String; var per100: Macros; var source = "Open Food Facts"; var portionGrams: Double? = nil }
 
 enum FoodDB {
     /// Nettoie une marque Open Food Facts : retire le préfixe de langue
