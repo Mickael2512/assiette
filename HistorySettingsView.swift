@@ -194,6 +194,16 @@ struct SettingsView: View {
     @State private var showSupportMail = false
     @State private var showSupportFallback = false
     @AppStorage(DevPremium.key) private var devPremium = false
+    @AppStorage("snackEnabled") private var snackEnabled = true
+    @AppStorage("waterVisible") private var waterVisible = true
+    @AppStorage("waterGoalOverrideMl") private var waterGoalOverrideMl = 0
+    @AppStorage("glassMl") private var glassMl = 250
+    @AppStorage("glassLabel") private var glassLabel = "Verre"
+    @AppStorage("macroProfile") private var macroProfileRaw = "standard"
+    @AppStorage("unitWeight") private var unitWeight = "kg"
+    @AppStorage("unitHeight") private var unitHeight = "cm"
+    @AppStorage("unitEnergy") private var unitEnergy = "kcal"
+    @AppStorage("unitPortion") private var unitPortion = "g"
     @State private var nCiqual = Ciqual.rows.count
     // MARK: - Mon profil
     @State private var firstName = ""
@@ -214,8 +224,14 @@ struct SettingsView: View {
     @State private var customFastingHours = 16
     @State private var fastingLoaded = false
 
-    var parsedHeight: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
-    var parsedWeight: Double? { Double(weightText.replacingOccurrences(of: ",", with: ".")) }
+    var parsedHeight: Double? {
+        guard let v = Double(heightText.replacingOccurrences(of: ",", with: ".")) else { return nil }
+        return unitHeight == "in" ? v * 2.54 : v
+    }
+    var parsedWeight: Double? {
+        guard let v = Double(weightText.replacingOccurrences(of: ",", with: ".")) else { return nil }
+        return unitWeight == "lb" ? v / 2.20462 : v
+    }
     /// Poids cible saisi (nil si le champ est vide).
     var parsedTargetWeight: Double? {
         let t = targetWeightText.trimmingCharacters(in: .whitespaces)
@@ -251,7 +267,8 @@ struct SettingsView: View {
         guard !profileLoaded, let p = store.profile else { return }
         profileLoaded = true
         firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
-        heightText = "\(Int(p.heightCm))"; weightText = "\(Int(p.weightKg))"
+        heightText = unitHeight == "in" ? String(format: "%.0f", p.heightCm / 2.54) : "\(Int(p.heightCm))"
+        weightText = unitWeight == "lb" ? String(format: "%.0f", p.weightKg * 2.20462) : "\(Int(p.weightKg))"
         activity = p.activity; goal = p.goal
         pace = p.paceKgPerWeek
         targetWeightText = p.targetWeightKg.map { String(format: "%g", $0) } ?? ""
@@ -334,6 +351,18 @@ struct SettingsView: View {
                     NavigationLink { jeunePage } label: {
                         settingsRow("Jeûne intermittent", icon: "timer",
                                     value: fastingMode == .off ? "Désactivé" : fastingMode.title)
+                    }
+                    NavigationLink { repartitionPage } label: {
+                        settingsRow("Répartition des calories", icon: "chart.pie.fill",
+                                    value: snackEnabled ? "Avec collation" : "Sans collation")
+                    }
+                    NavigationLink { journalEauPage } label: {
+                        settingsRow("Journal et suivi de l'eau", icon: "drop.fill",
+                                    value: waterVisible ? "\(store.waterGoalMl) ml" : "Masqué")
+                    }
+                    NavigationLink { unitesPage } label: {
+                        settingsRow("Unités de mesure", icon: "ruler.fill",
+                                    value: "\(unitWeight) · \(unitHeight) · \(unitEnergy)")
                     }
                     NavigationLink { santePage } label: {
                         settingsRow("Apple Santé", icon: "heart.fill",
@@ -496,12 +525,12 @@ struct SettingsView: View {
                     .onChange(of: sex) { _, _ in syncProfileIfValid() }
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Taille (cm)").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text("Taille (\(unitHeight))").font(.inter(.footnote)).foregroundStyle(.secondary)
                         TextField("180", text: $heightText).keyboardType(.decimalPad)
                             .onChange(of: heightText) { _, _ in syncProfileIfValid() }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Poids (kg)").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text("Poids (\(unitWeight))").font(.inter(.footnote)).foregroundStyle(.secondary)
                         TextField("80", text: $weightText).keyboardType(.decimalPad)
                             .onChange(of: weightText) { _, _ in syncProfileIfValid() }
                     }
@@ -605,6 +634,28 @@ struct SettingsView: View {
                 }
             } header: { Text("Objectifs nutritionnels") } footer: {
                 Text("Grammes précis au clavier ou par pas de 1 g. Le pourcentage est la part de chaque macro dans l'objectif calorique.")
+            }
+            Section {
+                ForEach(MacroProfile.allCases) { prof in
+                    Button {
+                        macroProfileRaw = prof.rawValue
+                        store.goal = prof.apply(kcal: store.goal.kcal, weightKg: store.profile?.weightKg)
+                        store.save()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(prof.title).foregroundStyle(Palette.ink)
+                                Text(prof.detail).font(.inter(.footnote)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if macroProfileRaw == prof.rawValue {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.primary)
+                            }
+                        }
+                    }
+                }
+            } header: { Text("Profil d'objectifs nutritionnels") } footer: {
+                Text("Choisir un profil recalcule protéines, lipides et glucides pour vos calories actuelles, sans changer les calories. Vous pouvez ensuite ajuster les grammes à la main ci-dessus.")
             }
             Section {
                 if let msg = profileValidationMessage {
@@ -721,6 +772,108 @@ struct SettingsView: View {
         .navigationTitle("Intelligence artificielle")
     }
 
+
+    // MARK: - Répartition des calories et repas
+
+    var repartitionPage: some View {
+        let visible = Meal.visible(fasting: store.fasting) { _ in false }
+        return Form {
+            Section {
+                Toggle("Prendre une collation", isOn: $snackEnabled)
+            } header: { Text("Repas") } footer: {
+                Text("Sans collation, ses 10 % sont répartis sur les autres repas. Un repas qui contient déjà des aliments reste toujours visible dans le journal.")
+            }
+            Section {
+                ForEach(visible) { m in
+                    HStack {
+                        Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
+                        Spacer()
+                        Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visible)) kcal · \(Int((m.share(among: visible) * 100).rounded())) %")
+                            .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+            } header: { Text("Répartition suggérée") } footer: {
+                Text(store.fasting.mode == .off
+                     ? "Répartition de votre objectif du jour entre les repas affichés."
+                     : "Jeûne \(store.fasting.mode.title) actif : les repas hors de votre fenêtre de repas sont masqués et leurs calories réparties sur les repas restants.")
+            }
+        }
+        .navigationTitle("Répartition des calories")
+    }
+
+    // MARK: - Journal et suivi de l'eau
+
+    var journalEauPage: some View {
+        Form {
+            Section {
+                Toggle("Afficher le suivi de la consommation d'eau", isOn: $waterVisible)
+            } header: { Text("Suivi de l'eau") }
+            if waterVisible {
+                Section {
+                    HStack {
+                        Text("Objectif")
+                        Spacer()
+                        Text(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "\(store.waterGoalAutoMl) ml (automatique)")
+                            .foregroundStyle(.secondary)
+                    }
+                    Stepper("Objectif manuel : \(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "automatique")",
+                            value: Binding(get: { waterGoalOverrideMl > 0 ? waterGoalOverrideMl : store.waterGoalAutoMl },
+                                           set: { waterGoalOverrideMl = $0 }),
+                            in: 500...5000, step: 100)
+                    if waterGoalOverrideMl > 0 {
+                        Button("Revenir au calcul automatique") { waterGoalOverrideMl = 0 }
+                    }
+                } header: { Text("Objectif d'eau") } footer: {
+                    Text("Automatique : 35 ml par kilo de poids\(store.profile.map { " (\(Int($0.weightKg.rounded())) kg → \(store.waterGoalAutoMl) ml)" } ?? ""). Modifiez-le manuellement comme les calories si vous buvez plus ou moins.")
+                }
+                Section {
+                    Picker("Taille", selection: $glassLabel) {
+                        Text("Verre").tag("Verre")
+                        Text("Petite bouteille").tag("Petite bouteille")
+                        Text("Grande bouteille").tag("Grande bouteille")
+                        Text("Gourde").tag("Gourde")
+                    }
+                    .onChange(of: glassLabel) { _, v in
+                        switch v {
+                        case "Petite bouteille": glassMl = 500
+                        case "Grande bouteille": glassMl = 1000
+                        case "Gourde": glassMl = 750
+                        default: glassMl = 250
+                        }
+                    }
+                    Stepper("Volume : \(glassMl) ml", value: $glassMl, in: 50...2000, step: 50)
+                } header: { Text("Verre") } footer: {
+                    Text("Chaque goutte de la carte Eau vaut un \(glassLabel.lowercased()) de \(glassMl) ml.")
+                }
+            }
+        }
+        .navigationTitle("Journal et suivi de l'eau")
+    }
+
+    // MARK: - Unités de mesure
+
+    var unitesPage: some View {
+        Form {
+            Section {
+                Picker("Poids", selection: $unitWeight) {
+                    Text("kg").tag("kg"); Text("lb").tag("lb")
+                }
+                Picker("Taille", selection: $unitHeight) {
+                    Text("cm").tag("cm"); Text("in").tag("in")
+                }
+                Picker("Valeur énergétique", selection: $unitEnergy) {
+                    Text("kcal").tag("kcal"); Text("kJ").tag("kJ")
+                }
+                Picker("Portions", selection: $unitPortion) {
+                    Text("g, ml").tag("g"); Text("oz").tag("oz")
+                }
+            } footer: {
+                Text("Les unités changent l'affichage (accueil, profil, pesées). Vos données restent enregistrées en kg, cm, kcal et grammes.")
+            }
+        }
+        .navigationTitle("Unités de mesure")
+    }
+
     // MARK: - Bases alimentaires
 
     @AppStorage("foodCountry") private var foodCountry = "auto"
@@ -735,12 +888,16 @@ struct SettingsView: View {
             } footer: {
                 Text("Automatique suit la langue de l'iPhone. Le pays choisi pilote la base embarquée et la recherche de produits de marque.")
             }
+            .onChange(of: foodCountry) { _, _ in Ciqual.load() }
             Section {
                 Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
                 Text("Anglais : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
                 Text("Allemagne : BLS 4.0, 7 140 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("Italie : CREA, 900 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("Japon : MEXT, 2 477 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("Espagne : 221 génériques traduits").font(.inter(.footnote)).foregroundStyle(.secondary)
             } header: { Text("Bases alimentaires") } footer: {
-                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi. CIQUAL 2025 (ANSES, Licence Ouverte), USDA (CC0) et BLS (Max Rubner-Institut, CC BY 4.0) sont embarquées dans l'app.")
+                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi. Bases embarquées : CIQUAL 2025 (ANSES, Licence Ouverte), USDA FoodData Central (CC0), BLS 4.0 (Max Rubner-Institut, CC BY 4.0), CREA Centro di ricerca Alimenti e Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019 (Marletta et Camilli, alimentinutrizione.it), 日本食品標準成分表2020年版（八訂）（文部科学省）を加工して作成, et pour l'Espagne des valeurs CIQUAL 2025 dont les noms ont été traduits par affranchi.")
             }
         }
         .navigationTitle("Bases alimentaires")
@@ -750,6 +907,7 @@ struct SettingsView: View {
 /// Feuille de saisie d'une pesée.
 struct WeightEntryForm: View {
     @Environment(Store.self) var store
+    @AppStorage("unitWeight") private var unitWeight = "kg"
     @Environment(\.dismiss) var dismiss
     @State private var kg = 80.0
     @State private var date = Date()
@@ -759,7 +917,7 @@ struct WeightEntryForm: View {
             Form {
                 Section {
                     Stepper(value: $kg, in: 30...250, step: 0.1) {
-                        Text("\(kg, specifier: "%.1f") kg").font(.inter(.body).monospacedDigit())
+                        Text(Units.weightText(kg)).font(.inter(.body).monospacedDigit())
                     }
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
@@ -819,3 +977,4 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+

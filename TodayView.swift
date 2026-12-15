@@ -66,6 +66,16 @@ struct TodayView: View {
     @State private var expandedMeals: Set<Meal> = []
     @State private var analysisMeal: Meal?
     @State private var showDayAnalysis = false
+    @AppStorage("snackEnabled") private var snackEnabled = true
+    @AppStorage("waterVisible") private var waterVisible = true
+    @AppStorage("glassMl") private var glassMlPref = 250
+    @AppStorage("unitEnergy") private var unitEnergy = "kcal"
+    /// Repas affichés : collation et jeûne pris en compte, repas déjà
+    /// remplis toujours visibles.
+    var visibleMeals: [Meal] {
+        _ = snackEnabled
+        return Meal.visible(fasting: store.fasting) { !store.list(day, $0).isEmpty }
+    }
 
     /// Bandeau de dates horizontal, jour courant en pilule noire.
     var dateStrip: some View {
@@ -118,12 +128,12 @@ struct TodayView: View {
                 Ring(value: t.kcal, goal: g.kcal, lineWidth: 16)
                     .frame(width: 168, height: 168)
                 VStack(spacing: 2) {
-                    Text("\(Int(abs(g.kcal - t.kcal)))")
+                    Text("\(Int(Units.energyValue(abs(g.kcal - t.kcal)).rounded()))")
                         .font(.inter(size: 48, weight: .bold)).foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
-                    Text(g.kcal >= t.kcal ? "kcal restantes" : "kcal en trop")
+                    Text(g.kcal >= t.kcal ? "\(unitEnergy) restantes" : "\(unitEnergy) en trop")
                         .font(.inter(.caption)).foregroundStyle(.secondary)
-                    Text("\(Int(t.kcal)) / \(Int(g.kcal)) kcal")
+                    Text("\(Int(Units.energyValue(t.kcal).rounded())) / \(Int(Units.energyValue(g.kcal).rounded())) \(unitEnergy)")
                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
@@ -178,7 +188,7 @@ struct TodayView: View {
     func mealCardRow(_ m: Meal) -> some View {
         let items = store.list(day, m)
         let eaten = store.total(day, m).kcal
-        let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal)
+        let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)
         let expanded = expandedMeals.contains(m)
         let inTarget = !items.isEmpty && eaten >= Double(suggested) * 0.7 && eaten <= Double(suggested) * 1.1
         return HStack(spacing: 14) {
@@ -189,7 +199,7 @@ struct TodayView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.inter(.headline))
-                Text("\(Int(eaten)) / \(suggested) kcal")
+                Text("\(Int(Units.energyValue(eaten).rounded())) / \(Int(Units.energyValue(Double(suggested)).rounded())) \(unitEnergy)")
                     .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
                 if !items.isEmpty {
                     Text(mealSummary(items)).font(.inter(.caption)).foregroundStyle(.secondary)
@@ -219,11 +229,11 @@ struct TodayView: View {
     @ViewBuilder var suggestedSplitCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Répartition suggérée", systemImage: "chart.pie.fill").font(.inter(.headline))
-            ForEach(Meal.allCases) { m in
+            ForEach(visibleMeals) { m in
                 HStack {
                     Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
                     Spacer()
-                    Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal)) kcal · \(Int(m.suggestedShare * 100)) %")
+                    Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)) kcal · \(Int((m.share(among: visibleMeals) * 100).rounded())) %")
                         .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .font(.inter(.subheadline))
@@ -476,8 +486,9 @@ struct TodayView: View {
     @ViewBuilder var waterCard: some View {
         let goal = store.waterGoalMl
         let total = store.waterMl(day)
-        let glassCount = max(1, Int(ceil(Double(goal) / 250)))
-        let filled = total / 250
+        let glass = max(50, glassMlPref)
+        let glassCount = max(1, Int(ceil(Double(goal) / Double(glass))))
+        let filled = total / glass
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("Eau", systemImage: "drop.fill").font(.inter(.headline))
@@ -490,8 +501,8 @@ struct TodayView: View {
                       alignment: .leading, spacing: 6) {
                 ForEach(0..<glassCount, id: \.self) { i in
                     Button {
-                        if i < filled { store.addWaterMl(-250, day: day) }
-                        else { store.addWaterMl(250, day: day) }
+                        if i < filled { store.addWaterMl(-glass, day: day) }
+                        else { store.addWaterMl(glass, day: day) }
                     } label: {
                         Image(systemName: i < filled ? "drop.fill" : "drop")
                             .font(.inter(.title3))
@@ -524,7 +535,9 @@ struct TodayView: View {
                 }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 Section { PremiumCard().listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-                Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                if waterVisible {
+                    Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                }
                 if canCopyYesterday {
                     Section {
                         Button { showCopyYesterday = true } label: {
@@ -543,7 +556,7 @@ struct TodayView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                ForEach(Meal.allCases) { m in
+                ForEach(visibleMeals) { m in
                     Section { mealRows(m) }
                 }
             }
@@ -565,7 +578,7 @@ struct TodayView: View {
             .sheet(item: $editingEntry) { EditEntryView(entry: $0) }
             .sheet(item: $macroMeal) { m in
                 MacroDetailView(title: m.title, macros: store.total(day, m),
-                                goalKcal: Double(m.suggestedKcal(dailyGoal: store.goal.kcal)))
+                                goalKcal: Double(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)))
             }
             .sheet(item: $analysisMeal) { m in
                 AnalysisView(title: "Analyse du repas", prompt: mealAnalysisPrompt(m))
@@ -667,5 +680,6 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 

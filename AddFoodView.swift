@@ -410,7 +410,7 @@ struct AddFoodView: View {
     /// Sélecteur du repas (présélectionné par la section d'origine).
     @ViewBuilder private var mealPicker: some View {
         Picker("Repas", selection: $meal) {
-            ForEach(Meal.allCases) { Text($0.shortTitle).tag($0) }
+            ForEach(Meal.allCases.filter { $0 != .snack || AppPrefs.snackEnabled || meal == .snack }) { Text($0.shortTitle).tag($0) }
         }
         .pickerStyle(.segmented).listRowBackground(Color.clear)
     }
@@ -782,6 +782,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

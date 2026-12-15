@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// Les quatre repas de la journée, dans l'ordre d'affichage :
 /// petit déjeuner, déjeuner, dîner, collation.
@@ -748,6 +749,26 @@ private struct LossyArray<Element: Decodable>: Decodable {
             }
             try? d.write(to: Self.url, options: .atomic)
         }
+        writeWidgetSnapshot()
+    }
+
+    /// Petit snapshot du jour pour le widget, dans le groupe d'apps.
+    /// Silencieux si le groupe n'est pas accessible (LiveContainer).
+    private func writeWidgetSnapshot() {
+        guard let dir = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: "group.app.assiette.ios") else { return }
+        let t = total(Date())
+        let snap: [String: Any] = [
+            "dayKey": Self.dayKey(Date()),
+            "kcalEaten": t.kcal, "kcalGoal": goal.kcal,
+            "p": t.p, "l": t.l, "g": t.g,
+            "pGoal": goal.p, "lGoal": goal.l, "gGoal": goal.g,
+            "waterMl": waterMl(Date()), "waterGoalMl": waterGoalMl,
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: snap) {
+            try? d.write(to: dir.appending(path: "widget-snapshot.json"), options: .atomic)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // MARK: - Jeûne intermittent
@@ -764,10 +785,16 @@ private struct LossyArray<Element: Decodable>: Decodable {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
     }
-    /// Objectif d'eau : 35 ml par kg de poids (profil), sinon 2000 ml.
-    var waterGoalMl: Int {
+    /// Objectif d'eau automatique : 35 ml par kg de poids (profil),
+    /// sinon 2000 ml.
+    var waterGoalAutoMl: Int {
         if let w = profile?.weightKg { return Int((35 * w).rounded()) }
         return 2000
+    }
+    /// Objectif d'eau effectif : manuel si réglé, sinon automatique.
+    var waterGoalMl: Int {
+        let manual = AppPrefs.waterGoalOverrideMl
+        return manual > 0 ? manual : waterGoalAutoMl
     }
     func waterMl(_ day: Date) -> Int { waterByDay[Self.dayKey(day)] ?? 0 }
     func setWaterMl(_ ml: Int, day: Date) { waterByDay[Self.dayKey(day)] = max(0, ml); save() }
@@ -908,6 +935,7 @@ extension View {
         }
     }
 }
+
 
 
 

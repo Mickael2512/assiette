@@ -4,13 +4,16 @@ import VisionKit
 
 /// Pays de la base alimentaire : réglage manuel ou automatique (langue appareil).
 enum FoodCountry: String, CaseIterable {
-    case auto, fr, us, de
+    case auto, fr, us, de, it, jp, es
     var title: String {
         switch self {
         case .auto: return "Automatique"
         case .fr: return "France"
         case .us: return "États-Unis / anglais"
         case .de: return "Allemagne"
+        case .it: return "Italie"
+        case .jp: return "Japon"
+        case .es: return "Espagne"
         }
     }
     /// Base effective : fr, en ou de (repli fr).
@@ -20,9 +23,12 @@ enum FoodCountry: String, CaseIterable {
         case "fr": return "fr"
         case "us": return "en"
         case "de": return "de"
+        case "it": return "it"
+        case "jp": return "ja"
+        case "es": return "es"
         default:
             let lang = Locale.preferredLanguages.first?.prefix(2) ?? "fr"
-            return ["fr", "en", "de"].contains(String(lang)) ? String(lang) : "fr"
+            return ["fr", "en", "de", "it", "ja", "es"].contains(String(lang)) ? String(lang) : "fr"
         }
     }
     static var offLanguage: String { effective }
@@ -169,6 +175,12 @@ enum Ciqual {
         case "de":
             rows += parse(BlsData.csv1); rows += parse(BlsData.csv2)
             rows += parse(BlsData.csv3); rows += parse(BlsData.csv4)
+        case "it":
+            rows += parse(CreaData.csv1)
+        case "ja":
+            rows += parse(MextData.csv1); rows += parse(MextData.csv2)
+        case "es":
+            rows += parse(EsData.csv1)
         default:
             rows += parse(CiqualData.csv1); rows += parse(CiqualData.csv2)
             rows += parse(CiqualData.csv3); rows += parse(CiqualData.csv4)
@@ -256,3 +268,4 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
