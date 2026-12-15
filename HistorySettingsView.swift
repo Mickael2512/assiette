@@ -95,7 +95,15 @@ struct HistoryView: View {
                 if days.isEmpty {
                     ContentUnavailableView("Rien pour l’instant", systemImage: "clock", description: Text("Vos repas apparaîtront ici, jour par jour."))
                 } else {
-                    Section { weekSummary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                    Section {
+                        if UserDefaults.standard.bool(forKey: "isPremiumCached") {
+                            weekSummary.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                        } else {
+                            NavigationLink { PaywallView() } label: {
+                                Label("Résumé hebdomadaire détaillé — Premium", systemImage: "crown.fill")
+                            }.listRowBackground(Color.clear)
+                        }
+                    }
                     Section("Calories, 7 derniers jours") {
                         Chart {
                             ForEach(week) { w in
@@ -331,10 +339,21 @@ struct SettingsView: View {
                                     value: "Intégrée")
                     }
                 }
+                Section("Premium") {
+                    NavigationLink { PaywallView() } label: {
+                        settingsRow("Assiette Premium", icon: "crown.fill", value: "2 €/mois · 20 €/an")
+                    }
+                }
                 Section("Autre") {
                     NavigationLink { basesPage } label: {
                         settingsRow("Bases alimentaires", icon: "book.fill",
                                     value: "CIQUAL · \(nCiqual) aliments")
+                    }
+                    NavigationLink { LegalTextView(title: "Confidentialité", body_: LegalTexts.privacy) } label: {
+                        settingsRow("Politique de confidentialité", icon: "lock.fill", value: "")
+                    }
+                    NavigationLink { LegalTextView(title: "Conditions", body_: LegalTexts.terms) } label: {
+                        settingsRow("Conditions d'utilisation", icon: "doc.text.fill", value: "")
                     }
                     Button(role: .destructive) { wipe = true } label: {
                         Label("Effacer tout le journal", systemImage: "trash")
@@ -591,12 +610,19 @@ struct SettingsView: View {
 
     // MARK: - Intelligence artificielle
 
+    @AppStorage("aiConsent") private var aiConsent = "unknown"
     var iaPage: some View {
         Form {
             Section {
                 Label("IA intégrée, aucune clé requise", systemImage: "sparkles")
+                Toggle("Autoriser l'intelligence artificielle", isOn: Binding(
+                    get: { aiConsent == "granted" },
+                    set: { aiConsent = $0 ? "granted" : "refused" }))
             } footer: {
-                Text("L'estimation par texte, photo et l'import de recettes utilisent l'intelligence artificielle intégrée à Assiette. Rien à configurer.")
+                Text("L'estimation par texte ou photo, l'analyse de journée ou de repas et l'aide à l'import de recettes envoient le contenu que vous soumettez, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Rien à configurer, aucune clé requise. Désactivez pour couper toutes les fonctions d'IA ; le reste de l'app fonctionne normalement.")
+            }
+            Section("Avertissement santé") {
+                Text(healthDisclaimer).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Intelligence artificielle")
@@ -670,6 +696,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 

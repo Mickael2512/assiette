@@ -20,6 +20,17 @@ struct RecipeDTO: Decodable {
 
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
+        // IA = Premium dès le premier usage (pas d'essai gratuit).
+        if !UserDefaults.standard.bool(forKey: "isPremiumCached") {
+            let store = await PremiumStore()
+            await store.refreshStatus()
+            guard store.isPremium else {
+                throw AIError.bad("Cette fonction fait partie d'Assiette Premium (2 €/mois ou 20 €/an). Activez-la dans Réglages → Assiette Premium.")
+            }
+        }
+        guard AIConsent.granted else {
+            throw AIError.bad("Les fonctions d'intelligence artificielle sont désactivées. Vous pouvez les activer dans Réglages → Intelligence artificielle.")
+        }
         let ud = UserDefaults.standard
         // Texte : IA Apple sur l'appareil d'abord si l'iPhone est compatible
         // (gratuit, hors-ligne), repli silencieux sur le relais sinon.
@@ -310,6 +321,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 

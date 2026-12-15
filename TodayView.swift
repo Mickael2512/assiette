@@ -523,6 +523,7 @@ struct TodayView: View {
                     Section { fastingCard }
                 }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                Section { PremiumCard().listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 if canCopyYesterday {
                     Section {
@@ -609,6 +610,7 @@ struct AnalysisView: View {
                         block("Points forts", "checkmark.circle.fill", Palette.primary, r.points_forts)
                         block("À surveiller", "exclamationmark.triangle.fill", Palette.amber, r.desequilibres)
                         block("Pour rééquilibrer", "scale.3d", Palette.teal, r.conseils)
+                        Text(healthDisclaimer).font(.footnote).foregroundStyle(.secondary)
                     } else if let error {
                         Label(error, systemImage: "wifi.exclamationmark")
                             .foregroundStyle(.secondary)
@@ -665,3 +667,4 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+

@@ -4,11 +4,22 @@ import SwiftUI
 struct AssietteApp: App {
     @State private var store = Store()
     @AppStorage("hasOnboarded") private var done = false
+    @AppStorage("aiConsent") private var aiConsent = "unknown"
+    @AppStorage("paywallShownAfterOnboarding") private var paywallShown = false
     var body: some Scene {
         WindowGroup {
             RootView().environment(store).tint(Palette.primary).preferredColorScheme(.light)
                 .fullScreenCover(isPresented: Binding(get: { !done }, set: { if !$0 { done = true } })) {
                     OnboardingView().environment(store)
+                }
+                .sheet(isPresented: Binding(get: { done && aiConsent == "unknown" }, set: { _ in })) {
+                    ConsentView()
+                }
+                .sheet(isPresented: Binding(
+                    get: { done && aiConsent != "unknown" && !paywallShown
+                        && !UserDefaults.standard.bool(forKey: "isPremiumCached") },
+                    set: { if !$0 { paywallShown = true } })) {
+                    NavigationStack { PaywallView() }
                 }
         }
     }
@@ -57,6 +68,7 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: text)
     }
 }
+
 
 
 
