@@ -12,7 +12,8 @@ import CoreText
 /// en base64 (InterFontData1/2.swift, subset latin + cyrillique couvrant
 /// les langues de l'app hors chinois/japonais, qui retombent sur la
 /// police système) et enregistrées au lancement. Si l'enregistrement
-/// échoue, Font.custom retombe silencieusement sur la police système.
+/// échoue, Font.custom retombe silencieusement sur la police système,
+/// jamais de crash ni de texte invisible.
 enum InterFont {
     private static var registered = false
 
