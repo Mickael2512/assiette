@@ -65,12 +65,17 @@ enum FastFood {
         OFFResult(name: "Boxmaster Original", brand: "KFC", per100: Macros(kcal: 685.6, p: 30.1, l: 35.7, g: 59.2), source: "Fast-food", portionGrams: 100),
         OFFResult(name: "2 Tenders", brand: "KFC", per100: Macros(kcal: 292.1, p: 20.2, l: 17, g: 14), source: "Fast-food", portionGrams: 100),
         OFFResult(name: "3 Hot Wings", brand: "KFC", per100: Macros(kcal: 485.8, p: 22.7, l: 36.2, g: 17.4), source: "Fast-food", portionGrams: 100),
+        OFFResult(name: "Coca-Cola moyen 40 cl", brand: "McDonald's", per100: Macros(kcal: 40.5, p: 0, l: 0, g: 10.6), source: "Fast-food", portionGrams: 400),
+        OFFResult(name: "Coca-Cola Cherry moyen 40 cl", brand: "McDonald's", per100: Macros(kcal: 42, p: 0, l: 0, g: 10.6), source: "Fast-food", portionGrams: 400),
+        OFFResult(name: "Coca-Cola sans sucres moyen 40 cl", brand: "McDonald's", per100: Macros(kcal: 0.5, p: 0, l: 0, g: 0), source: "Fast-food", portionGrams: 400),
+        OFFResult(name: "Sundae vanille nappage chocolat", brand: "McDonald's", per100: Macros(kcal: 209, p: 4.77, l: 7.68, g: 29.7), source: "Fast-food", portionGrams: 155),
+        OFFResult(name: "Sundae vanille nappage caramel", brand: "McDonald's", per100: Macros(kcal: 210, p: 4.8, l: 6.1, g: 34.8), source: "Fast-food", portionGrams: 155),
     ]
 
     static func search(_ q: String) -> [OFFResult] {
         let needle = q.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
         return rows.filter {
-            ($0.name + " " + $0.brand).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(needle)
+            ($0.name + " " + $0.brand).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).replacingOccurrences(of: " ", with: "").contains(needle.replacingOccurrences(of: " ", with: ""))
         }
     }
 }
