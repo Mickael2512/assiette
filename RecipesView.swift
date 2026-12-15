@@ -114,7 +114,7 @@ struct RecipesView: View {
             .background(Palette.cream)
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
-            .navigationDestination(isPresented: $browsingWeb) { RecipeBrowserView() }
+            .fullScreenCover(isPresented: $browsingWeb) { RecipeBrowserView() }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
             .sheet(isPresented: $importing) { ImportView() }
         }
@@ -527,6 +527,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 

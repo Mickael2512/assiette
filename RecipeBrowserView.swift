@@ -175,7 +175,12 @@ struct RecipeBrowserView: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(.primary)
-                    Button("Tout le web") { site = -1 }
+                    Button("Tout le web") {
+                            site = -1
+                            let t = query.trimmingCharacters(in: .whitespaces)
+                            let q = ("recette " + t).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "recette"
+                            url = URL(string: "https://www.google.com/search?q=" + q)
+                        }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
                         .background(site == -1 ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
@@ -296,4 +301,5 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+
 
