@@ -1,6 +1,33 @@
 import SwiftUI
 import VisionKit
 
+
+/// Pays de la base alimentaire : réglage manuel ou automatique (langue appareil).
+enum FoodCountry: String, CaseIterable {
+    case auto, fr, us, de
+    var title: String {
+        switch self {
+        case .auto: return "Automatique"
+        case .fr: return "France"
+        case .us: return "États-Unis / anglais"
+        case .de: return "Allemagne"
+        }
+    }
+    /// Base effective : fr, en ou de (repli fr).
+    static var effective: String {
+        let saved = UserDefaults.standard.string(forKey: "foodCountry") ?? "auto"
+        switch saved {
+        case "fr": return "fr"
+        case "us": return "en"
+        case "de": return "de"
+        default:
+            let lang = Locale.preferredLanguages.first?.prefix(2) ?? "fr"
+            return ["fr", "en", "de"].contains(String(lang)) ? String(lang) : "fr"
+        }
+    }
+    static var offLanguage: String { effective }
+}
+
 extension FoodDB {
     /// Recherche d'un produit par code-barres dans Open Food Facts.
     /// Nom clair façon Yazio : catégorie en tête si absente (« Compote
@@ -24,7 +51,7 @@ extension FoodDB {
     }
 
     static func barcode(_ code: String) async throws -> OFFResult? {
-        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_fr,generic_name_fr,categories_tags_fr,brands,nutriments")!)
+        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments")!)
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["product"] as? [String: Any],
@@ -35,7 +62,7 @@ extension FoodDB {
         // Nutriments détaillés (batch 9) : Open Food Facts les donne en g/100 g ;
         // conversion en mg (× 1 000) ou µg (× 1 000 000) selon le champ Macros.
         // Champ absent = inconnu (nil). L'eau n'est pas fournie par OFF.
-        let name = clearName(p["product_name_fr"] as? String ?? p["product_name"] as? String ?? "Produit", generic: p["generic_name_fr"] as? String, categories: p["categories_tags_fr"] as? [String] ?? [])
+        let name = clearName(p["product_name_\(FoodCountry.offLanguage)"] as? String ?? p["product_name"] as? String ?? "Produit", generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
         return OFFResult(name: name, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
@@ -125,10 +152,17 @@ enum Ciqual {
         //    embarquée en dur dans le code (CiqualData, 4 fichiers, 23 valeurs par
         //    aliment depuis le batch 9) : les fichiers CSV n'étaient pas retrouvés
         //    dans le bundle à l'exécution (0 aliments affichés).
-        rows += parse(CiqualData.csv1)
-        rows += parse(CiqualData.csv2)
-        rows += parse(CiqualData.csv3)
-        rows += parse(CiqualData.csv4)
+        switch FoodCountry.effective {
+        case "en":
+            rows += parse(UsdaData.csv1); rows += parse(UsdaData.csv2)
+            rows += parse(UsdaData.csv3); rows += parse(UsdaData.csv4)
+        case "de":
+            rows += parse(BlsData.csv1); rows += parse(BlsData.csv2)
+            rows += parse(BlsData.csv3); rows += parse(BlsData.csv4)
+        default:
+            rows += parse(CiqualData.csv1); rows += parse(CiqualData.csv2)
+            rows += parse(CiqualData.csv3); rows += parse(CiqualData.csv4)
+        }
         // 2. Fichier importé manuellement : il prime et remplace la base embarquée.
         if let d = try? Data(contentsOf: file),
            let t = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) {
@@ -203,6 +237,7 @@ struct CameraView: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { p.dismiss() }
     }
 }
+
 
 
 

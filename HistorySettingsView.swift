@@ -179,6 +179,7 @@ struct SettingsView: View {
     @AppStorage("aiProvider") private var aiProvider = "gemini"
     @AppStorage("geminiModel") private var model = "gemini-3.5-flash-lite"
     @AppStorage("healthSyncEnabled") private var healthSync = false
+    @AppStorage("foodCountry") private var foodCountry = "auto"
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
     @State private var nCiqual = Ciqual.rows.count
@@ -334,7 +335,7 @@ struct SettingsView: View {
                 Section("Autre") {
                     NavigationLink { basesPage } label: {
                         settingsRow("Bases alimentaires", icon: "book.fill",
-                                    value: "CIQUAL · \(nCiqual) aliments")
+                                    value: FoodCountry(rawValue: foodCountry)?.title ?? "Automatique")
                     }
                     Button(role: .destructive) { wipe = true } label: {
                         Label("Effacer tout le journal", systemImage: "trash")
@@ -607,9 +608,18 @@ struct SettingsView: View {
     var basesPage: some View {
         Form {
             Section {
-                Text("CIQUAL 2025 embarquée : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
+                Picker("Pays pour la base de données des aliments", selection: $foodCountry) {
+                    ForEach(FoodCountry.allCases, id: \.rawValue) { c in
+                        Text(c.title).tag(c.rawValue)
+                    }
+                }
+                .onChange(of: foodCountry) { _, _ in
+                    Ciqual.load()
+                    nCiqual = Ciqual.rows.count
+                }
+                Text("Base active : \(nCiqual) aliments").font(.footnote).foregroundStyle(.secondary)
             } header: { Text("Bases alimentaires") } footer: {
-                Text("Open Food Facts est interrogée en ligne. La base CIQUAL 2025 (ANSES, Licence Ouverte) est embarquée dans l'app.")
+                Text("Automatique suit la langue de l'appareil. France : CIQUAL 2025 (ANSES, Licence Ouverte). États-Unis : USDA FoodData Central (CC0). Allemagne : Bundeslebensmittelschlüssel BLS 4.0, Max Rubner-Institut (CC BY 4.0). Produits de marque : Open Food Facts, interrogée en ligne dans la langue du pays choisi.")
             }
         }
         .navigationTitle("Bases alimentaires")
@@ -658,6 +668,7 @@ struct WeightEntryForm: View {
         }
     }
 }
+
 
 
 
