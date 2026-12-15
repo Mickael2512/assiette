@@ -107,7 +107,7 @@ enum LegalTexts {
     Les recettes importées depuis le web le sont à votre initiative, pour votre collection personnelle. Vous vous engagez à respecter les droits des auteurs et éditeurs ; ne redistribuez pas les contenus importés. Les marques citées dans les bases d'aliments appartiennent à leurs détenteurs respectifs ; leur mention est descriptive.
 
     6. Abonnement Premium
-    Assiette Premium est un abonnement à renouvellement automatique : 2 € par mois ou 20 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
+    Assiette Premium est un abonnement à renouvellement automatique : 2 € par mois ou 20 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Un accès à vie en paiement unique (achat non consommable) peut aussi être proposé ; il débloque Premium sans renouvellement. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée ou à vie, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
 
     7. Responsabilité
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
@@ -151,7 +151,7 @@ enum LegalTexts {
 
     Recipes imported from the web are imported at your initiative for your personal collection; respect authors' rights and do not redistribute imported content. Trademarks mentioned in food databases belong to their owners; mentions are descriptive.
 
-    Assiette Premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Restore purchases is available in the app. Apple's terms of sale apply.
+    Assiette Premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. A one-time lifetime purchase (non-consumable) may also be offered, unlocking Premium with no renewal. Offer codes may grant Premium for a set period or for life, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
 
     The app is provided "as is"; to the extent permitted by law we are not liable for damages arising from use of the estimates or analyses provided. French law applies. Contact: mickael.civet440@gmail.com.
     """
@@ -168,6 +168,9 @@ enum LegalTexts {
 final class PremiumStore {
     static let monthlyID = "app.assiette.premium.monthly"
     static let yearlyID = "app.assiette.premium.yearly"
+    /// Accès à vie : achat non consommable, paiement unique.
+    static let lifetimeID = "app.assiette.premium.lifetime"
+    static let allIDs = [monthlyID, yearlyID, lifetimeID]
     var products: [Product] = []
     var isPremium = false
     var loadFailed = false
@@ -176,7 +179,7 @@ final class PremiumStore {
 
     func load() async {
         do {
-            products = try await Product.products(for: [Self.monthlyID, Self.yearlyID])
+            products = try await Product.products(for: Self.allIDs)
                 .sorted { $0.price < $1.price }
             loadFailed = products.isEmpty
         } catch { loadFailed = true }
@@ -187,7 +190,7 @@ final class PremiumStore {
         var active = false
         for await result in Transaction.currentEntitlements {
             if case .verified(let t) = result,
-               [Self.monthlyID, Self.yearlyID].contains(t.productID),
+               Self.allIDs.contains(t.productID),
                t.revocationDate == nil { active = true }
         }
         isPremium = active
@@ -214,12 +217,13 @@ final class PremiumStore {
         busy = true; defer { busy = false }
         try? await AppStore.sync()
         await refreshStatus()
-        message = isPremium ? "Achats restaurés, Premium est actif." : "Aucun abonnement actif trouvé sur ce compte Apple."
+        message = isPremium ? "Achats restaurés, Premium est actif." : "Aucun achat Premium actif trouvé sur ce compte Apple."
     }
 }
 
 struct PaywallView: View {
     @State private var store = PremiumStore()
+    @State private var showCodeRedemption = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -234,6 +238,7 @@ struct PaywallView: View {
                     // prix décidés affichés, achat indisponible sans crash.
                     planRow(title: "Mensuel", price: "2 € / mois")
                     planRow(title: "Annuel", price: "20 € / an")
+                    planRow(title: "À vie", price: "Bientôt disponible")
                     Text("L'abonnement sera bientôt disponible.").font(.footnote).foregroundStyle(.secondary)
                 } else {
                     ForEach(store.products, id: \.id) { p in
@@ -253,6 +258,11 @@ struct PaywallView: View {
                 Button { Task { await store.restore() } } label: {
                     Text("Restaurer mes achats").frame(maxWidth: .infinity)
                 }.buttonStyle(.bordered).disabled(store.busy)
+                // Codes d'offre Apple (1 mois, 3 mois, à vie…) créés dans
+                // App Store Connect ; feuille de saisie système, iOS 16+.
+                Button { showCodeRedemption = true } label: {
+                    Text("Utiliser un code").frame(maxWidth: .infinity)
+                }.buttonStyle(.bordered)
                 if !store.message.isEmpty { Text(store.message).font(.footnote) }
                 Text("Abonnement à renouvellement automatique : 2 € par mois ou 20 € par an. Le paiement est débité de votre compte Apple à la confirmation. Renouvellement automatique sauf désactivation au moins 24 heures avant la fin de la période, dans Réglages iOS → [votre nom] → Abonnements.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -266,6 +276,9 @@ struct PaywallView: View {
         }.background(Palette.cream)
             .navigationTitle("Premium").navigationBarTitleDisplayMode(.inline)
             .task { await store.load() }
+            .offerCodeRedemption(isPresented: $showCodeRedemption) { _ in
+                Task { await store.refreshStatus() }
+            }
     }
 
     func planRow(title: String, price: String) -> some View {
@@ -301,3 +314,4 @@ struct PremiumCard: View {
         }
     }
 }
+
