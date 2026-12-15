@@ -474,16 +474,6 @@ struct ImportView: View {
             .keyboardDismissToolbar()
             .navigationTitle("Nouvelle recette").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
-            .onChange(of: servings) { old, new in
-                // Le total de la recette ne change pas : les macros par
-                // portion sont recalculées proportionnellement.
-                guard loaded, old > 0, new > 0, old != new else { return }
-                let f = Double(old) / Double(new)
-                kcal = "\(Int((num(kcal) * f).rounded()))"
-                prot = "\(Int((num(prot) * f).rounded()))"
-                lip = "\(Int((num(lip) * f).rounded()))"
-                gluc = "\(Int((num(gluc) * f).rounded()))"
-            }
             .onChange(of: photo) { _, item in book(item) }
             .fullScreenCover(isPresented: $cam) { CameraView { bookImage($0) }.ignoresSafeArea() }
         }
@@ -529,4 +519,5 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
