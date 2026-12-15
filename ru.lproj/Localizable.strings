@@ -242,3 +242,7 @@
 "tranches" = "ломтики";
 "tranche" = "ломтик";
 
+
+"Signaler un problème ou une suggestion" = "Сообщить о проблеме или предложить идею";
+"Aucun compte mail configuré" = "Почтовый аккаунт не настроен";
+"L'adresse contact.affranchi.app@gmail.com et les informations techniques ont été copiées. Collez-les dans votre application mail." = "Адрес contact.affranchi.app@gmail.com и технические данные скопированы. Вставьте их в своё почтовое приложение.";

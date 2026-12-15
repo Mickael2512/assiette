@@ -1,5 +1,7 @@
 import SwiftUI
 import Charts
+import MessageUI
+import UIKit
 
 struct DayKcal: Identifiable { let id: Date; let kcal: Double }
 struct MacroSlice: Identifiable { let id: String; let v: Double }
@@ -189,6 +191,8 @@ struct SettingsView: View {
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
+    @State private var showSupportMail = false
+    @State private var showSupportFallback = false
     @AppStorage(DevPremium.key) private var devPremium = false
     @State private var nCiqual = Ciqual.rows.count
     // MARK: - Mon profil
@@ -356,6 +360,16 @@ struct SettingsView: View {
                     NavigationLink { LegalTextView(title: "Conditions", body_: LegalTexts.terms) } label: {
                         settingsRow("Conditions d'utilisation", icon: "doc.text.fill", value: "")
                     }
+                    Button { openSupportMail() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "envelope.fill").font(.inter(.subheadline, .semibold)).foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(Palette.teal, in: Circle())
+                            Text("Signaler un problème ou une suggestion").foregroundStyle(Palette.ink)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                        }
+                    }
                     Button(role: .destructive) { wipe = true } label: {
                         Label("Effacer tout le journal", systemImage: "trash")
                     }
@@ -391,8 +405,60 @@ struct SettingsView: View {
             .confirmationDialog("Effacer tout le journal ?", isPresented: $wipe, titleVisibility: .visible) {
                 Button("Effacer", role: .destructive) { store.entries = []; store.save() }
             }
+            .sheet(isPresented: $showSupportMail) {
+                SupportMailView(isPresented: $showSupportMail,
+                                recipient: "contact.affranchi.app@gmail.com",
+                                subject: supportSubject, body: supportBody)
+                    .ignoresSafeArea()
+            }
+            .alert("Aucun compte mail configuré", isPresented: $showSupportFallback) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("L'adresse contact.affranchi.app@gmail.com et les informations techniques ont été copiées. Collez-les dans votre application mail.")
+            }
         }
         .keyboardDismissToolbar()
+    }
+
+    // MARK: - Support (problème / suggestion)
+
+    var supportSubject: String { "assiette — problème / suggestion" }
+
+    /// Corps pré-rempli : espace libre en haut pour écrire, informations
+    /// techniques en bas pour aider au diagnostic.
+    var supportBody: String {
+        """
+        \n\n
+        —
+        assiette \(appVersion)
+        Modèle : \(deviceModelIdentifier)
+        iOS : \(UIDevice.current.systemVersion)
+        """
+    }
+
+    var deviceModelIdentifier: String {
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let identifier = withUnsafePointer(to: &systemInfo.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(validatingUTF8: $0) }
+        }
+        return identifier ?? UIDevice.current.model
+    }
+
+    func openSupportMail() {
+        if MFMailComposeViewController.canSendMail() {
+            showSupportMail = true
+        } else {
+            // Repli sans compte mail : adresse, objet et corps copiés,
+            // à coller dans n'importe quelle application mail.
+            UIPasteboard.general.string = """
+            contact.affranchi.app@gmail.com
+
+            Objet : \(supportSubject)
+            \(supportBody)
+            """
+            showSupportFallback = true
+        }
     }
 
     var appVersion: String {
@@ -724,18 +790,32 @@ struct WeightEntryForm: View {
     }
 }
 
+/// Composeur mail système pré-rempli (support assiette).
+struct SupportMailView: UIViewControllerRepresentable {
+    @Binding var isPresented: Bool
+    let recipient: String
+    let subject: String
+    let body: String
 
+    func makeCoordinator() -> Coordinator { Coordinator(isPresented: $isPresented) }
 
+    func makeUIViewController(context: Context) -> MFMailComposeViewController {
+        let composer = MFMailComposeViewController()
+        composer.mailComposeDelegate = context.coordinator
+        composer.setToRecipients([recipient])
+        composer.setSubject(subject)
+        composer.setMessageBody(body, isHTML: false)
+        return composer
+    }
 
+    func updateUIViewController(_ uiViewController: MFMailComposeViewController, context: Context) { }
 
-
-
-
-
-
-
-
-
-
-
-
+    final class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
+        @Binding var isPresented: Bool
+        init(isPresented: Binding<Bool>) { _isPresented = isPresented }
+        func mailComposeController(_ controller: MFMailComposeViewController,
+                                   didFinishWith result: MFMailComposeResult, error: Error?) {
+            isPresented = false
+        }
+    }
+}
