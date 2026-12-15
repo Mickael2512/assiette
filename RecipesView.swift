@@ -82,22 +82,25 @@ struct RecipesView: View {
                         }
                     }.padding(.horizontal)
                 }
-                Button { browsingWeb = true } label: {
-                    HStack {
-                        Image(systemName: "safari.fill")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Recettes du web").font(.headline)
-                            Text("Les meilleurs sites de recettes, import en un tap")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                // Carte entièrement tappable : fond plein + contentShape sur
+                // toute la surface + onTapGesture (le Button ne répondait
+                // qu'à droite chez l'utilisateur).
+                HStack(spacing: 12) {
+                    Image(systemName: "safari.fill").font(.title3).foregroundStyle(Palette.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Recettes du web").font(.headline).foregroundStyle(Palette.ink)
+                        Text("Les meilleurs sites de recettes, import en un tap")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal).padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .onTapGesture { browsingWeb = true }
+                .padding(.horizontal)
                 if shown.isEmpty {
                     ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
                         .padding(.top, 60)
@@ -527,6 +530,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 

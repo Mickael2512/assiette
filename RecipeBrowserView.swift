@@ -20,6 +20,7 @@ struct RecipeBrowserView: View {
     @State private var newSiteURL = ""
     @AppStorage("customRecipeSites") private var customSitesJSON = "[]"
     @AppStorage("hiddenRecipeSites") private var hiddenSitesJSON = "[]"
+    @AppStorage("favoriteRecipeSites") private var favoriteSitesJSON = "[]"
 
     typealias Site = (name: String, home: String, search: String)
 
@@ -91,10 +92,6 @@ struct RecipeBrowserView: View {
             ("Chefclub", "https://www.chefclub.tv/fr/recettes",
              "https://www.chefclub.tv/fr/recettes?search="),
             g("Ptitchef", "https://www.ptitchef.com/recettes", "ptitchef.com", "recette"),
-            ("Hervé Cuisine", "https://www.hervecuisine.com/recettes/",
-             "https://www.hervecuisine.com/?s="),
-            ("Yumelise", "https://yumelise.fr/recettes/", "https://yumelise.fr/?s="),
-            g("Jow", "https://jow.fr/", "jow.fr", "recette"),
         ]
         }
     }
@@ -121,8 +118,20 @@ struct RecipeBrowserView: View {
     var hiddenSites: Set<String> {
         Set((try? JSONSerialization.jsonObject(with: Data(hiddenSitesJSON.utf8))) as? [String] ?? [])
     }
+    var favoriteSites: Set<String> {
+        Set((try? JSONSerialization.jsonObject(with: Data(favoriteSitesJSON.utf8))) as? [String] ?? [])
+    }
     var sites: [Site] {
-        (Self.defaultSites(for: Self.userLanguage) + customSites).filter { !hiddenSites.contains($0.name) }
+        let all = (Self.defaultSites(for: Self.userLanguage) + customSites).filter { !hiddenSites.contains($0.name) }
+        // Favoris en premier, ordre d'origine conservé dans chaque groupe.
+        return all.filter { favoriteSites.contains($0.name) } + all.filter { !favoriteSites.contains($0.name) }
+    }
+    func toggleFavorite(_ name: String) {
+        let currentName = (site >= 0 && site < sites.count) ? sites[site].name : nil
+        var favs = favoriteSites
+        if favs.contains(name) { favs.remove(name) } else { favs.insert(name) }
+        favoriteSitesJSON = String(data: (try? JSONSerialization.data(withJSONObject: Array(favs))) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
+        if let currentName, let idx = sites.firstIndex(where: { $0.name == currentName }) { site = idx }
     }
 
     func removeSite(_ name: String) {
@@ -156,15 +165,26 @@ struct RecipeBrowserView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(sites.indices, id: \.self) { i in
-                        Button(sites[i].name) {
+                        Button {
                             site = i
                             url = URL(string: sites[i].home)
+                        } label: {
+                            HStack(spacing: 4) {
+                                if favoriteSites.contains(sites[i].name) {
+                                    Image(systemName: "star.fill").font(.caption2)
+                                }
+                                Text(sites[i].name)
+                            }
                         }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
                         .background(site == i ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(site == i ? .white : .primary)
                         .contextMenu {
+                            Button(favoriteSites.contains(sites[i].name) ? "Retirer des favoris" : "Ajouter aux favoris",
+                                   systemImage: favoriteSites.contains(sites[i].name) ? "star.slash" : "star") {
+                                toggleFavorite(sites[i].name)
+                            }
                             Button("Supprimer ce site", systemImage: "trash", role: .destructive) {
                                 removeSite(sites[i].name)
                             }
@@ -178,8 +198,12 @@ struct RecipeBrowserView: View {
                     Button("Tout le web") {
                             site = -1
                             let t = query.trimmingCharacters(in: .whitespaces)
-                            let q = ("recette " + t).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "recette"
-                            url = URL(string: "https://www.google.com/search?q=" + q)
+                            if t.isEmpty {
+                                url = URL(string: "https://www.google.com")
+                            } else {
+                                let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
+                                url = URL(string: "https://www.google.com/search?q=" + q)
+                            }
                         }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
@@ -203,7 +227,7 @@ struct RecipeBrowserView: View {
                     // Adresse directe d'un autre site (ex. www.exemple.fr/recette)
                     url = URL(string: t.hasPrefix("http") ? t : "https://" + t)
                 } else if site < 0 {
-                    let q = ("recette " + t).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
+                    let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
                     url = URL(string: "https://www.google.com/search?q=" + q)
                 } else {
                     let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
@@ -301,5 +325,6 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+
 
 
