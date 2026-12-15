@@ -335,14 +335,18 @@ struct AddFoodView: View {
                 actionTiles
                 if mode == 1 { photoModeButtons } else { searchSection }
                 statusRows
-                quantitySection
-                savedMealsSection
-                recipesSection
-                favoritesSection
-                customFoodsSection
-                recentsSection
+                // Résultats dynamiques juste sous la recherche, visibles
+                // au-dessus du clavier.
                 hitRows
                 candidateRows
+                quantitySection
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    savedMealsSection
+                    recipesSection
+                    favoritesSection
+                    customFoodsSection
+                    recentsSection
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden).background(Palette.cream)

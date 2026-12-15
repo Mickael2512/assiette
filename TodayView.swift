@@ -73,7 +73,7 @@ struct TodayView: View {
         let today = cal.startOfDay(for: Date())
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(-6...0, id: \.self) { offset in
+                ForEach(-3...3, id: \.self) { offset in
                     let d = cal.date(byAdding: .day, value: offset, to: today) ?? today
                     let selected = cal.isDate(d, inSameDayAs: day)
                     Button { day = d } label: {
@@ -523,7 +523,6 @@ struct TodayView: View {
                     Section { fastingCard }
                 }
                 Section { summary.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-                Section { suggestedSplitCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 Section { waterCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 if canCopyYesterday {
                     Section {
@@ -543,8 +542,11 @@ struct TodayView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                ForEach(Meal.allCases) { m in
+                    Section { mealRows(m) }
+                }
                 Section {
-                    ForEach(Meal.allCases) { m in mealRows(m) }
+                    EmptyView()
                 } header: {
                     Text("Alimentation").font(.title3.weight(.bold)).foregroundStyle(.primary)
                         .textCase(nil)
@@ -554,7 +556,7 @@ struct TodayView: View {
             .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
             .scrollContentBackground(.hidden)
             .background(Palette.cream)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { shift(-1) } label: { Image(systemName: "chevron.left") }

@@ -5,6 +5,12 @@ import Foundation
 /// sources dans fastfood-recherche.md). Subway écarté : données trop anciennes.
 enum FastFood {
     static let rows: [OFFResult] = [
+        // Aliments simples, en premier dans la recherche.
+        OFFResult(name: "Pomme", brand: "", per100: Macros(kcal: 52, p: 0.3, l: 0.2, g: 14), source: "Simple", portionGrams: 150),
+        OFFResult(name: "Banane", brand: "", per100: Macros(kcal: 89, p: 1.1, l: 0.3, g: 23), source: "Simple", portionGrams: 120),
+        OFFResult(name: "Orange", brand: "", per100: Macros(kcal: 47, p: 0.9, l: 0.1, g: 12), source: "Simple", portionGrams: 150),
+        OFFResult(name: "Œuf", brand: "", per100: Macros(kcal: 143, p: 13, l: 10, g: 1), source: "Simple", portionGrams: 60),
+        OFFResult(name: "Yaourt nature", brand: "", per100: Macros(kcal: 61, p: 3.5, l: 3.3, g: 4.7), source: "Simple", portionGrams: 125),
         OFFResult(name: "Big Mac", brand: "McDonald's", per100: Macros(kcal: 228.4, p: 11.64, l: 11.64, g: 18.10), source: "Fast-food", portionGrams: 232),
         OFFResult(name: "McChicken", brand: "McDonald's", per100: Macros(kcal: 230.9, p: 10.11, l: 10.11, g: 23.94), source: "Fast-food", portionGrams: 188),
         OFFResult(name: "Cheeseburger", brand: "McDonald's", per100: Macros(kcal: 252.1, p: 13.45, l: 10.92, g: 25.21), source: "Fast-food", portionGrams: 119),
