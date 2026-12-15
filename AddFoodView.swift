@@ -109,12 +109,12 @@ struct AddFoodView: View {
                 if let offError {
                     let cause = Self.isNetworkError(offError)
                         ? "Pas de connexion internet"
-                        : "Open Food Facts injoignable pour le moment"
+                        : "Recherche en ligne injoignable pour le moment"
                     err = hits.isEmpty
-                        ? "\(cause), et aucun résultat CIQUAL pour cette recherche."
-                        : "\(cause) : seuls les résultats CIQUAL sont affichés."
+                        ? "\(cause), et aucun résultat pour cette recherche."
+                        : "\(cause) : seuls les résultats hors-ligne sont affichés."
                 } else if hits.isEmpty {
-                    err = "Aucun résultat dans Open Food Facts et CIQUAL."
+                    err = "Aucun résultat pour cette recherche."
                 }
             } else { cands = try await AI.estimate(q, nil); hits = [] }
         }
@@ -133,7 +133,7 @@ struct AddFoodView: View {
         run {
             do {
                 if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; cands = []; resetQuantity() }
-                else { err = "Produit introuvable dans Open Food Facts." }
+                else { err = "Produit introuvable." }
             } catch {
                 err = Self.isNetworkError(error)
                     ? "Pas de connexion internet : impossible de vérifier ce code-barres."
@@ -156,9 +156,9 @@ struct AddFoodView: View {
     /// La marque, quand il y en a une, s'affiche sur sa propre ligne.
     func hitSubtitle(_ h: OFFResult) -> String {
         if let w = unitWeight(for: h.name) {
-            return "\(h.source) · 1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
+            return "1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
         }
-        return "\(h.source) · 100 g : \(h.per100.line)"
+        return "100 g : \(h.per100.line)"
     }
 
     /// Ajout rapide depuis un résultat (bouton +) : 1 pièce si l'aliment
@@ -367,10 +367,10 @@ struct AddFoodView: View {
                     if let offError {
                         let cause = Self.isNetworkError(offError)
                             ? "Pas de connexion internet"
-                            : "Open Food Facts injoignable pour le moment"
+                            : "Recherche en ligne injoignable pour le moment"
                         err = hits.isEmpty
-                            ? "\(cause), et aucun résultat CIQUAL pour cette recherche."
-                            : "\(cause) : seuls les résultats CIQUAL sont affichés."
+                            ? "\(cause), et aucun résultat pour cette recherche."
+                            : "\(cause) : seuls les résultats hors-ligne sont affichés."
                     } else {
                         err = ""
                     }
