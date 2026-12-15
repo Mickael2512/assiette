@@ -15,45 +15,170 @@ struct RecipeBrowserView: View {
     @State private var currentURL: URL?
     @State private var importing = false
     @State private var message: String?
+    @State private var addingSite = false
+    @State private var newSiteName = ""
+    @State private var newSiteURL = ""
+    @AppStorage("customRecipeSites") private var customSitesJSON = "[]"
+    @AppStorage("hiddenRecipeSites") private var hiddenSitesJSON = "[]"
 
-    static let sites: [(name: String, home: String, search: String)] = [
-        ("Marmiton", "https://www.marmiton.org/recettes/",
-         "https://www.marmiton.org/recettes/recherche.aspx?aqt="),
-        ("750g", "https://www.750g.com/",
-         "https://www.google.com/search?q=site%3A750g.com+recette+"),
-        ("CuisineAZ", "https://www.cuisineaz.com/",
-         "https://www.google.com/search?q=site%3Acuisineaz.com+recette+"),
-        ("Chefclub", "https://www.chefclub.tv/fr/recettes",
-         "https://www.chefclub.tv/fr/recettes?search="),
-        ("Ptitchef", "https://www.ptitchef.com/recettes",
-         "https://www.google.com/search?q=site%3Aptitchef.com+recette+"),
-        ("Hervé Cuisine", "https://www.hervecuisine.com/recettes/",
-         "https://www.hervecuisine.com/?s="),
-        ("Yumelise", "https://yumelise.fr/recettes/",
-         "https://yumelise.fr/?s="),
-        ("Jow", "https://jow.fr/",
-         "https://www.google.com/search?q=site%3Ajow.fr+recette+"),
-    ]
+    typealias Site = (name: String, home: String, search: String)
+
+    /// Sites par pays/langue de l'utilisateur (réglage pays ou langue appareil).
+    static func defaultSites(for lang: String) -> [Site] {
+        func g(_ name: String, _ home: String, _ domain: String, _ word: String) -> Site {
+            (name, home, "https://www.google.com/search?q=site%3A\(domain)+\(word)+")
+        }
+        switch lang {
+        case "en": return [
+            ("BBC Good Food", "https://www.bbcgoodfood.com/recipes", "https://www.bbcgoodfood.com/search?q="),
+            g("Allrecipes", "https://www.allrecipes.com/", "allrecipes.com", "recipe"),
+            g("Serious Eats", "https://www.seriouseats.com/", "seriouseats.com", "recipe"),
+            ("NYT Cooking", "https://cooking.nytimes.com/", "https://cooking.nytimes.com/search?q="),
+            g("Food Network", "https://www.foodnetwork.com/", "foodnetwork.com", "recipe"),
+            g("Jamie Oliver", "https://www.jamieoliver.com/recipes/", "jamieoliver.com", "recipe"),
+            g("Delish", "https://www.delish.com/cooking/recipe-ideas/", "delish.com", "recipe"),
+            g("Taste", "https://www.taste.com.au/recipes", "taste.com.au", "recipe"),
+        ]
+        case "de": return [
+            g("Chefkoch", "https://www.chefkoch.de/", "chefkoch.de", "Rezept"),
+            g("Lecker", "https://www.lecker.de/", "lecker.de", "Rezept"),
+            g("Springlane", "https://www.springlane.de/rezepte/", "springlane.de", "Rezept"),
+            g("EatSmarter", "https://eatsmarter.de/rezepte", "eatsmarter.de", "Rezept"),
+            g("Kochbar", "https://www.kochbar.de/", "kochbar.de", "Rezept"),
+            g("DasKochrezept", "https://www.daskochrezept.de/", "daskochrezept.de", "Rezept"),
+        ]
+        case "es": return [
+            g("Recetas de Rechupete", "https://www.recetasderechupete.com/", "recetasderechupete.com", "receta"),
+            g("Directo al Paladar", "https://www.directoalpaladar.com/", "directoalpaladar.com", "receta"),
+            g("Recetas Gratis", "https://www.recetasgratis.net/", "recetasgratis.net", "receta"),
+            g("Divina Cocina", "https://divinacocina.es/", "divinacocina.es", "receta"),
+            g("Pequerecetas", "https://www.pequerecetas.com/", "pequerecetas.com", "receta"),
+            g("Cocina Delirante", "https://www.cocinadelirante.com/", "cocinadelirante.com", "receta"),
+        ]
+        case "it": return [
+            g("GialloZafferano", "https://www.giallozafferano.it/", "giallozafferano.it", "ricetta"),
+            g("Fatto in Casa da Benedetta", "https://www.fattoincasadabenedetta.it/", "fattoincasadabenedetta.it", "ricetta"),
+            g("Misya", "https://www.misya.info/", "misya.info", "ricetta"),
+            g("Cucchiaio d'Argento", "https://www.cucchiaio.it/", "cucchiaio.it", "ricetta"),
+            g("Sale&Pepe", "https://www.salepepe.it/", "salepepe.it", "ricetta"),
+            g("Ricette della Nonna", "https://www.ricettedellanonna.net/", "ricettedellanonna.net", "ricetta"),
+        ]
+        case "ja": return [
+            ("Cookpad", "https://cookpad.com/", "https://cookpad.com/search/"),
+            g("Kurashiru", "https://www.kurashiru.com/", "kurashiru.com", ""),
+            g("Nadia", "https://oceans-nadia.com/", "oceans-nadia.com", ""),
+            g("Delish Kitchen", "https://delishkitchen.tv/", "delishkitchen.tv", ""),
+            g("Orange Page", "https://www.orangepage.net/", "orangepage.net", ""),
+        ]
+        case "ru": return [
+            g("Povarenok", "https://www.povarenok.ru/", "povarenok.ru", ""),
+            g("RussianFood", "https://www.russianfood.com/", "russianfood.com", ""),
+            g("Gastronom", "https://www.gastronom.ru/", "gastronom.ru", ""),
+            g("Edimdoma", "https://www.edimdoma.ru/", "edimdoma.ru", ""),
+            g("1000.menu", "https://1000.menu/", "1000.menu", ""),
+        ]
+        case "zh": return [
+            ("Xiachufang", "https://www.xiachufang.com/", "https://www.xiachufang.com/search/?keyword="),
+            g("Douguo", "https://www.douguo.com/", "douguo.com", ""),
+            g("Meishichina", "https://www.meishichina.com/", "meishichina.com", ""),
+            g("Xiangha", "https://www.xiangha.com/", "xiangha.com", ""),
+        ]
+        default: return [
+            ("Marmiton", "https://www.marmiton.org/recettes/",
+             "https://www.marmiton.org/recettes/recherche.aspx?aqt="),
+            g("750g", "https://www.750g.com/", "750g.com", "recette"),
+            g("CuisineAZ", "https://www.cuisineaz.com/", "cuisineaz.com", "recette"),
+            ("Chefclub", "https://www.chefclub.tv/fr/recettes",
+             "https://www.chefclub.tv/fr/recettes?search="),
+            g("Ptitchef", "https://www.ptitchef.com/recettes", "ptitchef.com", "recette"),
+            ("Hervé Cuisine", "https://www.hervecuisine.com/recettes/",
+             "https://www.hervecuisine.com/?s="),
+            ("Yumelise", "https://yumelise.fr/recettes/", "https://yumelise.fr/?s="),
+            g("Jow", "https://jow.fr/", "jow.fr", "recette"),
+        ]
+        }
+    }
+
+    static var userLanguage: String {
+        let saved = UserDefaults.standard.string(forKey: "foodCountry") ?? "auto"
+        switch saved {
+        case "fr": return "fr"
+        case "us": return "en"
+        case "de": return "de"
+        default:
+            let lang = String(Locale.preferredLanguages.first?.prefix(2) ?? "fr")
+            return ["fr", "en", "de", "es", "it", "ja", "ru", "zh"].contains(lang) ? lang : "fr"
+        }
+    }
+
+    var customSites: [Site] {
+        let raw = (try? JSONSerialization.jsonObject(with: Data(customSitesJSON.utf8))) as? [[String]] ?? []
+        return raw.compactMap { pair in
+            guard pair.count == 2, let host = URL(string: pair[1])?.host else { return nil }
+            return (pair[0], pair[1], "https://www.google.com/search?q=site%3A\(host)+")
+        }
+    }
+    var hiddenSites: Set<String> {
+        Set((try? JSONSerialization.jsonObject(with: Data(hiddenSitesJSON.utf8))) as? [String] ?? [])
+    }
+    var sites: [Site] {
+        (Self.defaultSites(for: Self.userLanguage) + customSites).filter { !hiddenSites.contains($0.name) }
+    }
+
+    func removeSite(_ name: String) {
+        if customSites.contains(where: { $0.name == name }) {
+            let raw = (try? JSONSerialization.jsonObject(with: Data(customSitesJSON.utf8))) as? [[String]] ?? []
+            let kept = raw.filter { $0.first != name }
+            customSitesJSON = String(data: (try? JSONSerialization.data(withJSONObject: kept)) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
+        } else {
+            var hidden = hiddenSites; hidden.insert(name)
+            hiddenSitesJSON = String(data: (try? JSONSerialization.data(withJSONObject: Array(hidden))) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
+        }
+        site = 0
+        if let first = sites.first { url = URL(string: first.home) }
+    }
+
+    func addSite() {
+        let name = newSiteName.trimmingCharacters(in: .whitespaces)
+        var addr = newSiteURL.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !addr.isEmpty else { return }
+        if !addr.hasPrefix("http") { addr = "https://" + addr }
+        guard URL(string: addr)?.host != nil else { return }
+        var raw = (try? JSONSerialization.jsonObject(with: Data(customSitesJSON.utf8))) as? [[String]] ?? []
+        raw.append([name, addr])
+        customSitesJSON = String(data: (try? JSONSerialization.data(withJSONObject: raw)) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
+        newSiteName = ""; newSiteURL = ""
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(Self.sites.indices, id: \.self) { i in
-                        Button(Self.sites[i].name) {
+                    ForEach(sites.indices, id: \.self) { i in
+                        Button(sites[i].name) {
                             site = i
-                            url = URL(string: Self.sites[i].home)
+                            url = URL(string: sites[i].home)
                         }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(site == i ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
+                        .background(site == i ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(site == i ? .white : .primary)
+                        .contextMenu {
+                            Button("Supprimer ce site", systemImage: "trash", role: .destructive) {
+                                removeSite(sites[i].name)
+                            }
+                        }
                     }
+                    Button { addingSite = true } label: { Image(systemName: "plus") }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                        .foregroundStyle(.primary)
                     Button("Tout le web") { site = -1 }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(site == -1 ? Color.green : Color(.secondarySystemGroupedBackground), in: Capsule())
+                        .background(site == -1 ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
                         .foregroundStyle(site == -1 ? .white : .primary)
                 }.padding(.horizontal)
                 }.padding(.vertical, 10)
@@ -77,7 +202,7 @@ struct RecipeBrowserView: View {
                     url = URL(string: "https://www.google.com/search?q=" + q)
                 } else {
                     let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
-                    url = URL(string: Self.sites[site].search + q)
+                    url = URL(string: sites[site].search + q)
                 }
             }
             .toolbar {
@@ -93,10 +218,27 @@ struct RecipeBrowserView: View {
                     .disabled(importing || currentURL == nil)
                 }
             }
+            .sheet(isPresented: $addingSite) {
+                NavigationStack {
+                    Form {
+                        TextField("Nom du site", text: $newSiteName)
+                        TextField("Adresse (ex. www.exemple.fr)", text: $newSiteURL)
+                            .keyboardType(.URL).autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    }
+                    .navigationTitle("Ajouter un site").navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Annuler") { addingSite = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Ajouter") { addSite(); addingSite = false }
+                        }
+                    }
+                }.presentationDetents([.medium])
+            }
             .alert("Import", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { if message?.hasPrefix("Recette importée") == true { dismiss() } }
             } message: { Text(message ?? "") }
-            .onAppear { if url == nil { url = URL(string: Self.sites[0].home) } }
+            .onAppear { if url == nil, let first = sites.first { url = URL(string: first.home) } }
         }
     }
 
@@ -154,3 +296,4 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+

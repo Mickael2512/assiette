@@ -82,7 +82,7 @@ struct RecipesView: View {
                         }
                     }.padding(.horizontal)
                 }
-                NavigationLink { RecipeBrowserView() } label: {
+                Button { browsingWeb = true } label: {
                     HStack {
                         Image(systemName: "safari.fill")
                         VStack(alignment: .leading, spacing: 2) {
@@ -92,7 +92,10 @@ struct RecipesView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }.padding(.horizontal).padding(.vertical, 10).contentShape(Rectangle())
+                    }
+                    .padding(.horizontal).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 if shown.isEmpty {
@@ -111,6 +114,7 @@ struct RecipesView: View {
             .background(Palette.cream)
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
+            .navigationDestination(isPresented: $browsingWeb) { RecipeBrowserView() }
             .toolbar { Button { importing = true } label: { Image(systemName: "plus") } }
             .sheet(isPresented: $importing) { ImportView() }
         }
@@ -523,6 +527,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 
