@@ -273,7 +273,7 @@ struct RecipeEditorView: View {
     @State private var photo: PhotosPickerItem?
     @State private var imageData: Data?
     @State private var loaded = true
-    static let cats
+    static let cats = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
 
     init(recipe: Recipe) {
         self.recipe = recipe
@@ -288,7 +288,7 @@ struct RecipeEditorView: View {
         _gluc = State(initialValue: "\(Int(recipe.m.g))")
         _prep = State(initialValue: recipe.prepMinutes.map { "\($0)" } ?? "")
         _cook = State(initialValue: recipe.cookMinutes.map { "\($0)" } ?? "")
-    } = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
+    }
 
     var body: some View {
         NavigationStack {
@@ -523,6 +523,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 
