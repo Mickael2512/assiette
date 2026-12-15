@@ -6,7 +6,7 @@ struct AssietteApp: App {
     @AppStorage("hasOnboarded") private var done = false
     var body: some Scene {
         WindowGroup {
-            RootView().environment(store).tint(Palette.primary).preferredColorScheme(.light).environment(\.locale, Locale(identifier: "fr_FR"))
+            RootView().environment(store).tint(Palette.primary).preferredColorScheme(.light)
                 .fullScreenCover(isPresented: Binding(get: { !done }, set: { if !$0 { done = true } })) {
                     OnboardingView().environment(store)
                 }
@@ -57,6 +57,7 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: text)
     }
 }
+
 
 
 

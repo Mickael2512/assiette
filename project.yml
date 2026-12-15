@@ -20,6 +20,8 @@ targets:
       path: Config/Info.plist
       properties:
         CFBundleDisplayName: Assiette
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr, en, es, it, de, ru, zh-Hans, ja]
         UILaunchScreen: {}
         NSCameraUsageDescription: Pour photographier vos plats, recettes et codes-barres.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -44,4 +46,5 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.ShareExtension
     entitlements:
       path: ShareExtension.entitlements
+
 
