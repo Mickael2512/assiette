@@ -107,7 +107,7 @@ enum LegalTexts {
     Les recettes importées depuis le web le sont à votre initiative, pour votre collection personnelle. Vous vous engagez à respecter les droits des auteurs et éditeurs ; ne redistribuez pas les contenus importés. Les marques citées dans les bases d'aliments appartiennent à leurs détenteurs respectifs ; leur mention est descriptive.
 
     6. Abonnement Premium
-    Assiette Premium est un abonnement à renouvellement automatique : 2 € par mois ou 20 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Un accès à vie en paiement unique (achat non consommable) peut aussi être proposé ; il débloque Premium sans renouvellement. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée ou à vie, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
+    Assiette Premium est un abonnement à renouvellement automatique : 2 € par mois ou 20 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
 
     7. Responsabilité
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
@@ -151,7 +151,7 @@ enum LegalTexts {
 
     Recipes imported from the web are imported at your initiative for your personal collection; respect authors' rights and do not redistribute imported content. Trademarks mentioned in food databases belong to their owners; mentions are descriptive.
 
-    Assiette Premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. A one-time lifetime purchase (non-consumable) may also be offered, unlocking Premium with no renewal. Offer codes may grant Premium for a set period or for life, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
+    Assiette Premium is an auto-renewing subscription: €2 per month or €20 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
 
     The app is provided "as is"; to the extent permitted by law we are not liable for damages arising from use of the estimates or analyses provided. French law applies. Contact: mickael.civet440@gmail.com.
     """
@@ -238,10 +238,9 @@ struct PaywallView: View {
                     // prix décidés affichés, achat indisponible sans crash.
                     planRow(title: "Mensuel", price: "2 € / mois")
                     planRow(title: "Annuel", price: "20 € / an")
-                    planRow(title: "À vie", price: "Bientôt disponible")
                     Text("L'abonnement sera bientôt disponible.").font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    ForEach(store.products, id: \.id) { p in
+                    ForEach(store.products.filter { $0.id != PremiumStore.lifetimeID }, id: \.id) { p in
                         Button { Task { await store.buy(p) } } label: {
                             HStack {
                                 VStack(alignment: .leading) {
