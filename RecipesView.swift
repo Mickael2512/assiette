@@ -272,8 +272,23 @@ struct RecipeEditorView: View {
     @State private var cook = ""
     @State private var photo: PhotosPickerItem?
     @State private var imageData: Data?
-    @State private var loaded = false
-    static let cats = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
+    @State private var loaded = true
+    static let cats
+
+    init(recipe: Recipe) {
+        self.recipe = recipe
+        _title = State(initialValue: recipe.title)
+        _servings = State(initialValue: recipe.servings)
+        _category = State(initialValue: recipe.category ?? "Plats")
+        _ingredients = State(initialValue: recipe.ingredients)
+        _steps = State(initialValue: recipe.steps)
+        _kcal = State(initialValue: "\(Int(recipe.m.kcal))")
+        _prot = State(initialValue: "\(Int(recipe.m.p))")
+        _lip = State(initialValue: "\(Int(recipe.m.l))")
+        _gluc = State(initialValue: "\(Int(recipe.m.g))")
+        _prep = State(initialValue: recipe.prepMinutes.map { "\($0)" } ?? "")
+        _cook = State(initialValue: recipe.cookMinutes.map { "\($0)" } ?? "")
+    } = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
 
     var body: some View {
         NavigationStack {
@@ -326,17 +341,6 @@ struct RecipeEditorView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Enregistrer") { save() }.bold() }
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
-            }
-            .onAppear {
-                guard !loaded else { return }
-                title = recipe.title; servings = recipe.servings
-                category = recipe.category ?? "Plats"
-                ingredients = recipe.ingredients; steps = recipe.steps
-                kcal = "\(Int(recipe.m.kcal))"; prot = "\(Int(recipe.m.p))"
-                lip = "\(Int(recipe.m.l))"; gluc = "\(Int(recipe.m.g))"
-                prep = recipe.prepMinutes.map { "\($0)" } ?? ""
-                cook = recipe.cookMinutes.map { "\($0)" } ?? ""
-                loaded = true
             }
             .onChange(of: servings) { old, new in
                 // Le total de la recette ne change pas : les macros par
@@ -519,5 +523,6 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
