@@ -7,10 +7,10 @@ enum Meal: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .breakfast: return NSLocalizedString("Petit déjeuner", comment: "")
-        case .lunch: return NSLocalizedString("Déjeuner", comment: "")
-        case .dinner: return NSLocalizedString("Dîner", comment: "")
-        case .snack: return NSLocalizedString("Collation", comment: "")
+        case .breakfast: return "Petit déjeuner"
+        case .lunch: return "Déjeuner"
+        case .dinner: return "Dîner"
+        case .snack: return "Collation"
         }
     }
     var icon: String {
@@ -32,10 +32,10 @@ enum Meal: String, Codable, CaseIterable, Identifiable {
     /// Libellé court pour le sélecteur de repas de l'écran d'ajout.
     var shortTitle: String {
         switch self {
-        case .breakfast: return NSLocalizedString("Petit déj.", comment: "")
-        case .lunch: return NSLocalizedString("Déjeuner", comment: "")
-        case .dinner: return NSLocalizedString("Dîner", comment: "")
-        case .snack: return NSLocalizedString("Collation", comment: "")
+        case .breakfast: return "Petit déj."
+        case .lunch: return "Déjeuner"
+        case .dinner: return "Dîner"
+        case .snack: return "Collation"
         }
     }
 
@@ -165,7 +165,7 @@ struct Macros: Codable, Hashable {
 enum Sexe: String, Codable, CaseIterable, Identifiable {
     case homme, femme
     var id: String { rawValue }
-    var title: String { self == .homme ? NSLocalizedString("Homme", comment: "") : NSLocalizedString("Femme", comment: "") }
+    var title: String { self == .homme ? "Homme" : "Femme" }
     /// Ajustement du métabolisme de base : + 5 pour un homme, − 161 pour une femme.
     var bmrOffset: Double { self == .homme ? 5 : -161 }
 }
@@ -177,18 +177,18 @@ enum ActivityLevel: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .sedentary: return NSLocalizedString("Sédentaire", comment: "")
-        case .light: return NSLocalizedString("Peu actif", comment: "")
-        case .moderate: return NSLocalizedString("Moyennement actif", comment: "")
-        case .veryActive: return NSLocalizedString("Très actif", comment: "")
+        case .sedentary: return "Sédentaire"
+        case .light: return "Peu actif"
+        case .moderate: return "Moyennement actif"
+        case .veryActive: return "Très actif"
         }
     }
     var detail: String {
         switch self {
-        case .sedentary: return NSLocalizedString("Je travaille assis(e) au bureau et je marche peu", comment: "")
-        case .light: return NSLocalizedString("Je marche un peu chaque jour, quelques déplacements", comment: "")
-        case .moderate: return NSLocalizedString("Je suis souvent debout ou je marche beaucoup (p. ex. : professeur, vendeur)", comment: "")
-        case .veryActive: return NSLocalizedString("Métier physique ou sport intense régulier (p. ex. : ouvrier)", comment: "")
+        case .sedentary: return "Je travaille assis(e) au bureau et je marche peu"
+        case .light: return "Je marche un peu chaque jour, quelques déplacements"
+        case .moderate: return "Je suis souvent debout ou je marche beaucoup (p. ex. : professeur, vendeur)"
+        case .veryActive: return "Métier physique ou sport intense régulier (p. ex. : ouvrier)"
         }
     }
     var factor: Double {
@@ -209,26 +209,26 @@ enum Goal: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .lose: return NSLocalizedString("Perdre du poids", comment: "")
-        case .maintain: return NSLocalizedString("Stabiliser son poids", comment: "")
-        case .gain: return NSLocalizedString("Prendre du poids", comment: "")
-        case .muscle: return NSLocalizedString("Se muscler", comment: "")
+        case .lose: return "Perdre du poids"
+        case .maintain: return "Stabiliser son poids"
+        case .gain: return "Prendre du poids"
+        case .muscle: return "Se muscler"
         }
     }
     var detail: String {
         switch self {
-        case .lose: return NSLocalizedString("Brûler les graisses, en douceur et durablement", comment: "")
-        case .maintain: return NSLocalizedString("Garder mon poids actuel", comment: "")
-        case .gain: return NSLocalizedString("Prendre de la masse, progressivement", comment: "")
-        case .muscle: return NSLocalizedString("Prendre du muscle, avec plus de protéines", comment: "")
+        case .lose: return "Brûler les graisses, en douceur et durablement"
+        case .maintain: return "Garder mon poids actuel"
+        case .gain: return "Prendre de la masse, progressivement"
+        case .muscle: return "Prendre du muscle, avec plus de protéines"
         }
     }
     var shortTitle: String {
         switch self {
-        case .lose: return NSLocalizedString("Perdre", comment: "")
-        case .maintain: return NSLocalizedString("Stabiliser", comment: "")
-        case .gain: return NSLocalizedString("Prendre", comment: "")
-        case .muscle: return NSLocalizedString("Muscler", comment: "")
+        case .lose: return "Perdre"
+        case .maintain: return "Stabiliser"
+        case .gain: return "Prendre"
+        case .muscle: return "Muscler"
         }
     }
     /// Facteur conservé pour compatibilité (l'objectif calorique est
@@ -251,12 +251,12 @@ enum FastingMode: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .off: return NSLocalizedString("Pas de jeûne", comment: "")
+        case .off: return "Pas de jeûne"
         case .fast16: return "16:8"
         case .fast18: return "18:6"
         case .fast20: return "20:4"
         case .omad: return "OMAD 23:1"
-        case .custom: return NSLocalizedString("Personnalisé", comment: "")
+        case .custom: return "Personnalisé"
         }
     }
     /// Heures de jeûne du mode prédéfini (nil pour « Pas de jeûne » et « Personnalisé »).
@@ -873,7 +873,7 @@ private struct LossyArray<Element: Decodable>: Decodable {
 }
 
 func frDate(_ d: Date, _ f: String) -> String {
-    let x = DateFormatter(); x.locale = Locale.current; x.dateFormat = f
+    let x = DateFormatter(); x.locale = Locale(identifier: "fr_FR"); x.dateFormat = f
     let s = x.string(from: d)
     return s.prefix(1).uppercased() + s.dropFirst()
 }
