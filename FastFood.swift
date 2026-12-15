@@ -94,6 +94,20 @@ enum FastFood {
         OFFResult(name: "Brownie", brand: "Dessert", per100: Macros(kcal: 458, p: 5.94, l: 25.4, g: 50.6), source: "Dessert", portionGrams: 60),
         OFFResult(name: "Crêpe au sucre", brand: "Dessert", per100: Macros(kcal: 406, p: 6.62, l: 15.8, g: 58.7), source: "Dessert", portionGrams: 80),
         OFFResult(name: "Gaufre", brand: "Dessert", per100: Macros(kcal: 301, p: 8, l: 13.4, g: 36.1), source: "Dessert", portionGrams: 100),
+        OFFResult(name: "Crêpe au Nutella", brand: "Dessert", per100: Macros(kcal: 388, p: 7.76, l: 15.1, g: 54.3), source: "Dessert", portionGrams: 100),
+        OFFResult(name: "Cookie", brand: "Dessert", per100: Macros(kcal: 480, p: 6, l: 24, g: 60), source: "Dessert", portionGrams: 50),
+        OFFResult(name: "Donut", brand: "Dessert", per100: Macros(kcal: 450, p: 6, l: 25, g: 50), source: "Dessert", portionGrams: 60),
+        OFFResult(name: "Chocolat viennois", brand: "Boisson", per100: Macros(kcal: 110, p: 3, l: 6, g: 12), source: "Boisson", portionGrams: 250),
+        OFFResult(name: "Bubble tea", brand: "Boisson", per100: Macros(kcal: 90, p: 1, l: 2, g: 18), source: "Boisson", portionGrams: 500),
+        OFFResult(name: "Pinte de bière", brand: "Boisson", per100: Macros(kcal: 43, p: 0.5, l: 0, g: 3.6), source: "Boisson", portionGrams: 500),
+        OFFResult(name: "Demi de bière", brand: "Boisson", per100: Macros(kcal: 43, p: 0.5, l: 0, g: 3.6), source: "Boisson", portionGrams: 250),
+        OFFResult(name: "Jus de fruits pressé", brand: "Boisson", per100: Macros(kcal: 45, p: 0.7, l: 0.2, g: 10), source: "Boisson", portionGrams: 250),
+        OFFResult(name: "Cappuccino", brand: "Boisson", per100: Macros(kcal: 40, p: 2, l: 2, g: 3.5), source: "Boisson", portionGrams: 200),
+        OFFResult(name: "Latte", brand: "Boisson", per100: Macros(kcal: 55, p: 2.8, l: 2.8, g: 4.5), source: "Boisson", portionGrams: 300),
+        OFFResult(name: "Verre de vin rouge", brand: "Boisson", per100: Macros(kcal: 85, p: 0.1, l: 0, g: 2.6), source: "Boisson", portionGrams: 150),
+        OFFResult(name: "Verre de vin blanc", brand: "Boisson", per100: Macros(kcal: 82, p: 0.1, l: 0, g: 2.5), source: "Boisson", portionGrams: 150),
+        OFFResult(name: "Mojito", brand: "Boisson", per100: Macros(kcal: 80, p: 0, l: 0, g: 12), source: "Boisson", portionGrams: 250),
+        OFFResult(name: "Milkshake", brand: "Boisson", per100: Macros(kcal: 110, p: 3, l: 4, g: 16), source: "Boisson", portionGrams: 400),
     ]
 
     static func search(_ q: String) -> [OFFResult] {
