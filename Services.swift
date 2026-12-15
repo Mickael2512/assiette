@@ -25,7 +25,7 @@ enum AI {
             let store = await PremiumStore()
             await store.refreshStatus()
             guard await store.isPremium else {
-                throw AIError.bad("Cette fonction fait partie d'assiette premium (2 €/mois ou 20 €/an). Activez-la dans Réglages → assiette premium.")
+                throw AIError.bad("Cette fonction fait partie d'assiette premium (1,99 €/mois ou 19,99 €/an). Activez-la dans Réglages → assiette premium.")
             }
         }
         guard AIConsent.granted else {
@@ -331,6 +331,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 

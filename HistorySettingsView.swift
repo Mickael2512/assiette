@@ -375,7 +375,7 @@ struct SettingsView: View {
                 }
                 Section("Premium") {
                     NavigationLink { PaywallView() } label: {
-                        settingsRow("assiette premium", icon: "crown.fill", value: "2 €/mois · 20 €/an")
+                        settingsRow("assiette premium", icon: "crown.fill", value: "1,99 €/mois\n19,99 €/an")
                     }
                 }
                 Section("Autre") {
@@ -977,4 +977,5 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
