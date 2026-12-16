@@ -107,7 +107,7 @@ struct MacroDetailView: View {
                 Text(value).font((bold ? Font.inter(.headline) : Font.inter(.body)).monospacedDigit())
             }
             if let detail {
-                Text(detail).font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text(detail).font(.inter(.footnote)).foregroundStyle(Palette.muted)
             }
             if let goalValue, goalValue > 0 {
                 ProgressView(value: min(consumed, goalValue), total: goalValue)

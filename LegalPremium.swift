@@ -23,10 +23,10 @@ struct ConsentView: View {
                     Image(systemName: "sparkles").font(.inter(.largeTitle)).foregroundStyle(Palette.primary)
                     Text("Intelligence artificielle et santé").font(.inter(.title2, .bold))
                     Text("Certaines fonctions d'assiette utilisent l'intelligence artificielle : estimation d'un plat depuis une photo ou un texte, analyse de votre journée ou d'un repas, et aide à l'import de recettes.")
-                    Text("Pour cela, le contenu que vous soumettez (photo, texte décrivant un repas, recette) est envoyé, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Ce contenu n'est pas utilisé à des fins publicitaires et n'est pas vendu. Selon le service qui répond, il peut être conservé temporairement par ce prestataire conformément à ses propres conditions.")
+                    Text("Pour cela, le contenu que vous soumettez — photo de plat, texte décrivant un repas, texte ou photo de recette à importer, et pour l'analyse le résumé de votre journée ou de votre semaine avec vos objectifs — est envoyé, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Ce contenu n'est pas utilisé à des fins publicitaires et n'est pas vendu. Selon le service qui répond, il peut être conservé temporairement par ce prestataire conformément à ses propres conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. N'envoyez pas d'informations sensibles ou identifiantes dans ces contenus.")
                     Text("Vous pouvez refuser : les fonctions d'intelligence artificielle seront alors désactivées, le reste de l'app (journal, bases alimentaires, recettes, suivi) fonctionne normalement. Vous pourrez changer d'avis à tout moment dans Réglages → Intelligence artificielle.")
                     Divider()
-                    Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(.secondary)
+                    Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     Button { AIConsent.set(true); dismiss() } label: {
                         Text("J'accepte").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).tint(Palette.primary)
@@ -54,7 +54,7 @@ struct LegalTextView: View {
 enum LegalTexts {
     static let privacyFR = """
     Politique de confidentialité — assiette
-    Dernière mise à jour : 15 décembre 2026
+    Dernière mise à jour : 16 décembre 2026
 
     1. Qui sommes-nous
     assiette est une application de suivi alimentaire éditée par Mickaël Civet (ci-après « nous »). Contact : contact.affranchi.app@gmail.com.
@@ -63,13 +63,13 @@ enum LegalTexts {
     Votre profil (prénom, date de naissance, sexe, taille, poids, niveau d'activité, objectif), votre journal alimentaire, vos recettes, vos favoris et vos réglages sont stockés localement sur votre iPhone. Nous n'avons pas accès à ces données : il n'y a pas de compte assiette et aucun serveur ne conserve votre journal.
 
     3. Apple Santé (HealthKit)
-    Si vous activez la synchronisation, assiette écrit vos calories et macronutriments dans Apple Santé. Ces données restent dans l'app Santé d'Apple, sous votre contrôle. Elles ne sont jamais utilisées à des fins publicitaires ou marketing, jamais vendues, et jamais transmises à des tiers. Vous pouvez révoquer l'accès à tout moment dans Réglages iOS → Santé → Accès aux données.
+    Si vous activez la synchronisation, assiette lit dans Apple Santé votre poids et votre activité (pas, distance, calories brûlées, exercices), et y écrit votre eau, vos pesées, votre taille et les nutriments de vos repas (calories, macros, fibres, vitamines et minéraux connus). Supprimer ou modifier une entrée du journal supprime aussi les échantillons Santé écrits par assiette pour cette entrée ; une pesée remplacée le même jour ne crée pas de doublon. Ces données restent dans l'app Santé d'Apple, sous votre contrôle. Elles ne sont jamais utilisées à des fins publicitaires ou marketing, jamais vendues, et jamais transmises à des tiers. Vous pouvez révoquer l'accès à tout moment dans Réglages iOS → Santé → Accès aux données.
 
     4. Intelligence artificielle
     Si vous y consentez, le contenu que vous soumettez aux fonctions d'IA (photo de plat, texte décrivant un repas, recette à importer, résumé de votre journée pour analyse) est transmis, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour générer la réponse demandée. Nous ne nommons pas ces prestataires dans l'app mais ils agissent comme sous-traitants techniques ; selon le prestataire qui répond, le contenu peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. N'envoyez pas d'informations sensibles ou identifiantes dans ces contenus. Vous pouvez retirer votre consentement à tout moment dans Réglages → Intelligence artificielle ; les fonctions d'IA seront alors désactivées.
 
     5. Bases alimentaires en ligne
-    La recherche de produits de marque et le scan de code-barres interrogent Open Food Facts : seuls le terme recherché ou le code-barres sont transmis, sans identifiant de compte. Les bases génériques (CIQUAL, USDA, BLS) sont embarquées dans l'app et fonctionnent hors ligne.
+    La recherche de produits de marque et le scan de code-barres interrogent Open Food Facts : seuls le terme recherché ou le code-barres sont transmis, sans identifiant de compte. Les bases génériques sont embarquées dans l'app et fonctionnent hors ligne (attributions et licences dans Réglages → Bases alimentaires).
 
     6. Recettes du web
     Le navigateur intégré affiche des sites de recettes tiers, soumis à leurs propres politiques de confidentialité et cookies. Les recettes que vous importez sont conservées localement, pour votre usage personnel.
@@ -107,7 +107,7 @@ enum LegalTexts {
     Les recettes importées depuis le web le sont à votre initiative, pour votre collection personnelle. Vous vous engagez à respecter les droits des auteurs et éditeurs ; ne redistribuez pas les contenus importés. Les marques citées dans les bases d'aliments appartiennent à leurs détenteurs respectifs ; leur mention est descriptive.
 
     6. Abonnement Premium
-    assiette premium est un abonnement à renouvellement automatique : 1,99 € par mois ou 19,99 € par an, prix TTC susceptibles de varier selon le pays et la devise. Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
+    assiette premium est un abonnement à renouvellement automatique : en France, 1,99 € par mois ou 19,99 € par an, prix TTC susceptibles de varier selon le pays et la devise (le prix affiché dans l'app au moment de l'achat fait foi). Le paiement est débité de votre compte Apple à la confirmation. L'abonnement se renouvelle automatiquement sauf désactivation au moins 24 heures avant la fin de la période, dans les réglages de votre compte Apple. La gestion et la résiliation se font dans Réglages iOS → [votre nom] → Abonnements. Des codes d'offre peuvent donner droit à Premium pour une durée déterminée, selon les conditions de chaque code. La restauration des achats est disponible dans l'app. Les conditions de vente d'Apple s'appliquent.
 
     7. Responsabilité
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
@@ -121,13 +121,13 @@ enum LegalTexts {
 
     static let privacyEN = """
     Privacy Policy — assiette
-    Last updated: 15 December 2026
+    Last updated: 16 December 2026
 
     assiette is a food-tracking app published by Mickaël Civet. Contact: contact.affranchi.app@gmail.com.
 
     Your profile, food journal, recipes and settings are stored locally on your iPhone. There is no assiette account and no server holding your journal.
 
-    If you enable Apple Health sync, assiette writes calories and macronutrients to Apple Health. Health data is never used for advertising or marketing, never sold, and never shared with third parties.
+    If you enable Apple Health sync, assiette reads your weight and activity (steps, distance, active calories, workouts) from Apple Health, and writes your water, weigh-ins, height and meal nutrients (calories, macros, fibre, known vitamins and minerals). Deleting or editing a journal entry also deletes the Health samples assiette wrote for that entry; a weigh-in replaced the same day does not create a duplicate. Health data is never used for advertising or marketing, never sold, and never shared with third parties.
 
     With your consent, content you submit to AI features (meal photo or text, recipe to import, day summary for analysis) is sent through our relay server to third-party AI services that process it solely to generate the requested answer. Depending on the provider that responds, content may be retained temporarily under its terms, and some free services may use data to improve their models. Do not submit sensitive or identifying information. You can withdraw consent anytime in Settings → Artificial intelligence.
 
@@ -154,7 +154,7 @@ enum LegalTexts {
 
     Recipes imported from the web are imported at your initiative for your personal collection; respect authors' rights and do not redistribute imported content. Trademarks mentioned in food databases belong to their owners; mentions are descriptive.
 
-    assiette premium is an auto-renewing subscription: €1.99 per month or €19.99 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
+    assiette premium is an auto-renewing subscription: in France, €1.99 per month or €19.99 per year, taxes included; prices may vary by country and currency (the price shown in the app at purchase prevails). Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
 
     © 2026 Mickaël Civet / affranchi — all rights reserved. No open-source licence is granted for the code, texts, visuals or identity of assiette and affranchi. Third-party databases and content remain subject to their respective licences.
 
@@ -197,7 +197,29 @@ final class PremiumStore {
     var busy = false
     var message = ""
 
+    private var updatesTask: Task<Void, Never>?
+
+    /// Écoute les mises à jour de transactions (renouvellement,
+    /// remboursement, achat sur un autre appareil, code d'offre) et
+    /// rafraîchit le statut. Les transactions non vérifiées sont
+    /// ignorées pour le statut et terminées pour ne pas boucler.
+    func startListening() {
+        guard updatesTask == nil else { return }
+        updatesTask = Task { [weak self] in
+            for await result in Transaction.updates {
+                switch result {
+                case .verified(let t):
+                    await t.finish()
+                case .unverified(let t, _):
+                    await t.finish()
+                }
+                await self?.refreshStatus()
+            }
+        }
+    }
+
     func load() async {
+        startListening()
         loading = true; defer { loading = false }
         do {
             products = try await Product.products(for: Self.allIDs)
@@ -224,7 +246,12 @@ final class PremiumStore {
             let result = try await product.purchase()
             switch result {
             case .success(let verification):
-                if case .verified(let t) = verification { await t.finish() }
+                switch verification {
+                case .verified(let t): await t.finish()
+                case .unverified(let t, _):
+                    await t.finish()
+                    message = "Achat non vérifié par Apple, Premium n'a pas été activé."
+                }
                 await refreshStatus()
                 message = isPremium ? "Merci ! Premium est actif." : ""
             case .userCancelled: break
@@ -250,19 +277,19 @@ struct PaywallView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: "crown.fill").font(.inter(.largeTitle)).foregroundStyle(Palette.amber)
                 Text("assiette premium").font(.inter(.title2, .bold))
-                Text("Le journal, la recherche, le code-barres, les recettes et le suivi restent gratuits sans limite. Premium débloque tout ce qui utilise l'intelligence artificielle : estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté et portions intelligentes.")
+                Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.")
                 if store.isPremium {
                     Label(DevPremium.isOn ? "Premium actif (mode test)" : "Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Palette.primary).font(.inter(.headline))
                 } else if store.products.isEmpty {
                     // Produits non chargés (App Store Connect pas encore
                     // actif ou hors ligne) : prix affichés, réessai possible.
-                    planRow(title: "Mensuel", price: "1,99 € / mois")
-                    planRow(title: "Annuel", price: "19,99 € / an")
+                    planRow(title: "Mensuel — 1 mois", price: "En France : 1,99 € / mois")
+                    planRow(title: "Annuel — 1 an", price: "En France : 19,99 € / an")
                     if store.loading {
                         ProgressView("Chargement des offres…")
                     } else {
-                        Text("Offres momentanément indisponibles.").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text("Offres momentanément indisponibles.").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         Button { Task { await store.load() } } label: {
                             Text("Réessayer").frame(maxWidth: .infinity)
                         }.buttonStyle(.bordered)
@@ -273,10 +300,13 @@ struct PaywallView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text(p.displayName).font(.inter(.headline))
-                                    Text(p.description).font(.inter(.footnote)).foregroundStyle(.secondary)
+                                    Text(p.description).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()
-                                Text(p.displayPrice).font(.inter(.headline))
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text(p.displayPrice).font(.inter(.headline))
+                                    Text(durationLabel(p)).font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                                }
                             }.padding().frame(maxWidth: .infinity)
                                 .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
                         }.buttonStyle(.plain).disabled(store.busy)
@@ -291,12 +321,16 @@ struct PaywallView: View {
                     Text("Utiliser un code").frame(maxWidth: .infinity)
                 }.buttonStyle(.bordered)
                 if !store.message.isEmpty { Text(store.message).font(.inter(.footnote)) }
-                Text("Abonnement à renouvellement automatique : 1,99 € par mois ou 19,99 € par an. Le paiement est débité de votre compte Apple à la confirmation. Renouvellement automatique sauf désactivation au moins 24 heures avant la fin de la période, dans Réglages iOS → [votre nom] → Abonnements.")
-                    .font(.inter(.footnote)).foregroundStyle(.secondary)
-                NavigationLink("Politique de confidentialité") {
+                Text("Abonnement à renouvellement automatique, au prix et pour la durée affichés ci-dessus (en France : 1,99 € pour 1 mois ou 19,99 € pour 1 an). Le paiement est débité de votre compte Apple à la confirmation. Renouvellement automatique sauf désactivation au moins 24 heures avant la fin de la période, dans Réglages iOS → [votre nom] → Abonnements.")
+                    .font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Link("Politique de confidentialité",
+                     destination: URL(string: "https://affranchi.pages.dev/confidentialite.html")!)
+                Link("Conditions d'utilisation",
+                     destination: URL(string: "https://affranchi.pages.dev/conditions.html")!)
+                NavigationLink("Lire la politique dans l'app") {
                     LegalTextView(title: "Confidentialité", body_: LegalTexts.privacy)
                 }
-                NavigationLink("Conditions d'utilisation") {
+                NavigationLink("Lire les conditions dans l'app") {
                     LegalTextView(title: "Conditions", body_: LegalTexts.terms)
                 }
             }.padding(20)
@@ -306,6 +340,19 @@ struct PaywallView: View {
             .offerCodeRedemption(isPresented: $showCodeRedemption) { _ in
                 Task { await store.refreshStatus() }
             }
+    }
+
+    /// Durée de l'abonnement chargé depuis Apple, affichée avec le prix.
+    func durationLabel(_ p: Product) -> String {
+        guard let period = p.subscription?.subscriptionPeriod else { return "" }
+        let n = period.value
+        switch period.unit {
+        case .day: return n == 1 ? "pour 1 jour" : "pour \(n) jours"
+        case .week: return n == 1 ? "pour 1 semaine" : "pour \(n) semaines"
+        case .month: return n == 1 ? "pour 1 mois" : "pour \(n) mois"
+        case .year: return n == 1 ? "pour 1 an" : "pour \(n) ans"
+        @unknown default: return ""
+        }
     }
 
     func planRow(title: String, price: String) -> some View {
@@ -326,15 +373,15 @@ struct PremiumCard: View {
                 Image(systemName: "crown.fill").foregroundStyle(Palette.amber)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("assiette premium").font(.inter(.headline))
-                    Text("Estimation IA par photo ou texte, analyse de vos journées : 1,99 €/mois ou 19,99 €/an.")
-                        .font(.inter(.footnote)).foregroundStyle(.secondary)
+                    Text("Estimation IA par photo ou texte, analyse de vos journées, recettes illimitées : en France 1,99 €/mois ou 19,99 €/an.")
+                        .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     NavigationLink("Découvrir Premium") { PaywallView() }
                         .font(.inter(.footnote, .semibold))
                 }
                 Spacer()
                 Button {
                     dismissedUntil = Date().addingTimeInterval(7 * 24 * 3600).timeIntervalSince1970
-                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
                     .buttonStyle(.plain)
             }
             .padding(16)

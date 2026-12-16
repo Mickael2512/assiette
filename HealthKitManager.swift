@@ -176,7 +176,7 @@ import HealthKit
         let m = entry.m
         var samples: [HKQuantitySample] = []
         func add(_ id: HKQuantityTypeIdentifier, _ value: Double?, _ unit: HKUnit) {
-            guard let value, value > 0 else { return }
+            guard let value, value.isFinite, value > 0, value < 1000000 else { return }
             let type = Self.q(id)
             guard store.authorizationStatus(for: type) == .sharingAuthorized else { return }
             samples.append(HKQuantitySample(
@@ -210,6 +210,50 @@ import HealthKit
         add(.dietaryWater, m.water, .literUnit(with: .milli))
         guard !samples.isEmpty else { return }
         try? await store.save(samples)
+    }
+
+    /// Supprime dans Santé les échantillons écrits par assiette pour
+    /// ces entrées du journal (métadonnée assietteEntryID, source par
+    /// défaut uniquement : jamais les données d'autres apps).
+    func deleteEntrySamples(ids: [UUID]) async {
+        guard HKHealthStore.isHealthDataAvailable(), !ids.isEmpty else { return }
+        let wanted = Set(ids.map { $0.uuidString })
+        for type in Self.nutritionTypes {
+            guard store.authorizationStatus(for: type) == .sharingAuthorized else { continue }
+            let predicate = HKQuery.predicateForObjects(from: HKSource.default())
+            let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in
+                let query = HKSampleQuery(sampleType: type, predicate: predicate,
+                                          limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, results, _ in
+                    continuation.resume(returning: (results as? [HKQuantitySample]) ?? [])
+                }
+                store.execute(query)
+            }
+            let targets = samples.filter {
+                ($0.metadata?["assietteEntryID"] as? String).map { wanted.contains($0) } ?? false
+            }
+            if !targets.isEmpty { try? await store.delete(targets) }
+        }
+    }
+
+    /// Supprime les pesées Santé écrites par assiette ce jour-là
+    /// (source par défaut uniquement : jamais celles d'autres apps).
+    func deleteWeightSamples(day: Date) async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        guard store.authorizationStatus(for: Self.bodyMassType) == .sharingAuthorized else { return }
+        let start = Calendar.current.startOfDay(for: day)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? day
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForSamples(withStart: start, end: end),
+            HKQuery.predicateForObjects(from: HKSource.default())
+        ])
+        let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: Self.bodyMassType, predicate: predicate,
+                                      limit: 100, sortDescriptors: nil) { _, results, _ in
+                continuation.resume(returning: (results as? [HKQuantitySample]) ?? [])
+            }
+            store.execute(query)
+        }
+        if !samples.isEmpty { try? await store.delete(samples) }
     }
 
     // MARK: - Eau bue
@@ -263,7 +307,8 @@ import HealthKit
         let sample = HKQuantitySample(
             type: Self.bodyMassType,
             quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: entry.kg),
-            start: entry.date, end: entry.date)
+            start: entry.date, end: entry.date,
+            metadata: ["assietteKind": "weight"])
         try? await store.save(sample)
     }
 

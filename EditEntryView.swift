@@ -246,7 +246,7 @@ struct EditEntryView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.name).font(.inter(.headline))
                         Text("\(entry.detail) · \(entry.meal.title)")
-                            .font(.inter(.footnote)).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     }
                 }
                 Section("Quantité") {
@@ -271,14 +271,14 @@ struct EditEntryView: View {
                             .font(.inter(.title3, .semibold))
                             .frame(width: 90)
                         Text(unitDisplayLabel(unit, foodName: entry.name, qty: qty))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.muted)
                         Spacer()
                         Stepper("", value: $qty, in: unit.range, step: unit.step)
                             .labelsHidden()
                     }
                     if unit != .gramme, let g = currentGrams {
                         Text("soit \(Int(g.rounded())) g")
-                            .font(.inter(.footnote)).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     }
                     HStack(spacing: 10) {
                         ForEach([0.5, 1.5, 2.0], id: \.self) { f in
@@ -343,7 +343,7 @@ struct EditEntryView: View {
         HStack {
             Text(name)
             Spacer()
-            Text(value).font(.inter(.body).monospacedDigit()).foregroundStyle(.secondary)
+            Text(value).font(.inter(.body).monospacedDigit()).foregroundStyle(Palette.muted)
         }
     }
 

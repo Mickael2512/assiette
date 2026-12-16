@@ -154,10 +154,27 @@ enum FastFood {
         OFFResult(name: "Apéritif chips et cacahuètes", brand: "Restaurant", per100: Macros(kcal: 562, p: 12.5, l: 37.5, g: 43.8), source: "Restaurant", portionGrams: 80),
     ]
 
+    /// Même classement que la base générique : exact/simple d'abord,
+    /// préparations ensuite (score partagé, frontière de mot quand
+    /// c'est possible, sous-chaîne admise pour les noms composés).
     static func search(_ q: String) -> [OFFResult] {
-        let needle = q.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        return rows.filter {
-            ($0.name + " " + $0.brand).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).replacingOccurrences(of: " ", with: "").contains(needle.replacingOccurrences(of: " ", with: ""))
+        let needle = normalizeFoodName(q).trimmingCharacters(in: .whitespaces)
+        guard !needle.isEmpty else { return [] }
+        let matched = rows.enumerated().filter { (_, r) in
+            foodNameRank(name: r.name, query: q) < 4
+                || foodNameRank(name: r.brand, query: q) < 3
+                || normalizeFoodName(r.name + " " + r.brand)
+                    .replacingOccurrences(of: " ", with: "")
+                    .contains(needle.replacingOccurrences(of: " ", with: ""))
         }
+        return matched.sorted { a, b in
+            let ka = (foodNameRank(name: a.element.name, query: q) == 0 ? 0 : 1,
+                      simpleFoodScore(name: a.element.name, query: q),
+                      foodNameRank(name: a.element.name, query: q), a.offset)
+            let kb = (foodNameRank(name: b.element.name, query: q) == 0 ? 0 : 1,
+                      simpleFoodScore(name: b.element.name, query: q),
+                      foodNameRank(name: b.element.name, query: q), b.offset)
+            return ka < kb
+        }.map { $0.element }
     }
 }

@@ -1,4 +1,4 @@
-# Assiette
+# assiette
 
 Application iOS de suivi alimentaire (SwiftUI, iOS 17+), dans l'esprit de Yazio
 pour le journal et de Mela pour les recettes.
@@ -35,8 +35,8 @@ pour le journal et de Mela pour les recettes.
   regroupés, lignes à cocher) et s'envoie dans l'app Rappels.
 - **Apple Santé** : vos calories et macros sont écrites dans l'app Santé
   (optionnel, nouveaux repas seulement).
-- **Partager vers Assiette** : depuis Safari ou Instagram, « Partager →
-  Assiette » envoie le lien vers l'app, qui ouvre l'import de recette.
+- **Partager vers assiette** : depuis Safari ou Instagram, « Partager →
+  assiette » envoie le lien vers l'app, qui ouvre l'import de recette.
 - **Historique** : résumé de la semaine (moyenne kcal/jour, jours suivis, série),
   calories des 7 derniers jours et répartition des macros.
 
@@ -48,30 +48,39 @@ La recherche combine trois sources, sans compte :
 | --- | --- | --- |
 | CIQUAL 2025 (ANSES) | 3 341 aliments génériques français | Embarquée dans l'app, hors ligne |
 | Open Food Facts | Produits du commerce (code-barres, marques) | En ligne, nouvelle API de recherche |
-| USDA FoodData Central | Base américaine, en anglais | En ligne, seulement avec votre propre clé API |
+| USDA FoodData Central | Base américaine, en anglais | Embarquée dans l'app, hors ligne |
+| BLS 4.0 | Base allemande | Embarquée dans l'app, hors ligne |
+| CREA | Base italienne | Embarquée dans l'app, hors ligne |
+| MEXT | Base japonaise | Embarquée dans l'app, hors ligne |
 
 La base CIQUAL embarquée (3 341 aliments) vient de la table officielle
 ANSES, DOI [10.57745/RDMHWY](https://doi.org/10.57745/RDMHWY) (19/11/2025),
-Licence Ouverte Etalab 2.0. Elle est intégrée directement dans le code
-(`CiqualData1.swift` / `CiqualData2.swift`), générée depuis
-`ciqual-compact-1.csv` et `ciqual-compact-2.csv` qui restent la source de
-vérité. Vous pouvez importer une table CIQUAL plus récente
-au format CSV depuis Réglages : elle remplacera la base embarquée.
+Licence Ouverte Etalab 2.0.
 
-Open Food Facts est sous licence ODbL. USDA est dans le domaine public américain.
+Attributions : Open Food Facts, données © les contributeurs, sous licence
+Open Database License (ODbL). USDA FoodData Central, domaine public (CC0).
+BLS 4.0 (Max Rubner-Institut), CC BY 4.0, données modifiées par affranchi
+(sélection, conversion, intégration). CREA — Centro di ricerca Alimenti e
+Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019
+(Marletta et Camilli, alimentinutrizione.it). 日本食品標準成分表2020年版
+（八訂）（文部科学省）を加工して作成. Les portions fast-food, boulangerie
+et restaurant sont indicatives, issues des informations publiques des
+enseignes.
 
-## Intelligence artificielle (optionnelle)
+## Intelligence artificielle (premium)
 
-La photo d'un plat, l'estimation d'un repas en texte et l'import de recettes
-utilisent Gemini (Google). Sans clé, la recherche, le code-barres et les
-recettes manuelles fonctionnent quand même.
-
-1. Créez une clé gratuite sur [Google AI Studio](https://aistudio.google.com).
-2. Collez-la dans Réglages (ou lors du premier lancement).
-3. La clé est conservée dans le trousseau de votre iPhone, jamais en clair.
-
-Le palier gratuit de Gemini est limité en débit, et Google peut utiliser les
-textes et photos envoyés.
+La photo d'un plat, l'estimation d'un repas en texte, l'analyse de journée
+ou de repas, le résumé hebdomadaire et l'aide à l'import de recettes
+utilisent l'intelligence artificielle, incluse dans assiette premium :
+aucune clé à saisir, rien à configurer. Ces fonctions demandent votre
+consentement (modifiable dans Réglages → Intelligence artificielle) ; le
+contenu que vous soumettez est alors envoyé, via notre serveur relais, à
+des services d'intelligence artificielle tiers, uniquement pour produire
+la réponse. Selon le service qui répond, il peut être conservé
+temporairement conformément à ses conditions, et certains services
+gratuits peuvent utiliser les données pour améliorer leurs modèles. Sans
+consentement, la recherche, le code-barres et les recettes manuelles
+fonctionnent normalement.
 
 ## Profil et objectifs calculés
 
@@ -153,11 +162,14 @@ modifiables à la main (page d'objectifs du premier lancement, ou Réglages).
 ## Apple Santé et partage
 
 - **Apple Santé** : activez « Synchroniser avec Apple Santé » dans Réglages.
-  Chaque nouveau repas écrit ses calories et ses macros (protéines, lipides,
-  glucides) dans l'app Santé. L'historique déjà saisi n'est pas renvoyé. Les
-  données restent sur votre iPhone.
-- **Partager vers Assiette** : dans Safari, Instagram ou un blog, touchez
-  Partager puis « Assiette ». Le lien est déposé dans l'app, qui ouvre
+  assiette lit votre poids et votre activité, et écrit votre eau, vos
+  pesées, votre taille et les nutriments de vos repas (calories, macros,
+  fibres, vitamines et minéraux connus). Supprimer ou modifier une entrée
+  supprime aussi les échantillons Santé écrits par assiette pour cette
+  entrée. L'historique déjà saisi n'est pas renvoyé. Les données restent
+  sur votre iPhone.
+- **Partager vers assiette** : dans Safari, Instagram ou un blog, touchez
+  Partager puis « assiette ». Le lien est déposé dans l'app, qui ouvre
   l'import de recette au prochain lancement (ou retour au premier plan). Si le
   groupe d'apps n'est pas configuré (installation par sideload), le lien est
   copié dans le presse-papiers : collez-le dans l'onglet Recettes.
@@ -188,9 +200,10 @@ pas la permission Actions, elle ne peut donc pas modifier ce fichier).
 
 Le journal et les recettes sont stockés localement sur l'iPhone
 (`assiette.json` dans Documents, images des recettes dans
-`Documents/recipe-images/`). Aucun compte, aucune donnée envoyée ailleurs que
-vers Open Food Facts et Gemini selon les fonctions utilisées.
+`Documents/recipe-images/`). Aucun compte. Les seules données envoyées sont le terme de recherche ou le
+code-barres vers Open Food Facts, et, avec votre consentement, le contenu
+soumis aux fonctions d'IA via notre serveur relais.
 
 ## Droits
 
-© 2026 Mickaël Civet / affranchi — tous droits réservés. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi.
+© 2026 Mickaël Civet / affranchi — tous droits réservés, voir `LICENSE`. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi.

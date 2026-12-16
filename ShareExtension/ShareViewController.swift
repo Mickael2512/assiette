@@ -15,7 +15,9 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        overrideUserInterfaceStyle = .light
+        view.backgroundColor = UIColor(red: 1.0, green: 0.973, blue: 0.925, alpha: 1)
+        messageLabel.textColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1)
         messageLabel.text = "Envoi vers assiette…"
         messageLabel.font = .preferredFont(forTextStyle: .headline)
         messageLabel.textAlignment = .center

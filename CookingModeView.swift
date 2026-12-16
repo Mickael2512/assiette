@@ -188,10 +188,10 @@ struct CookingModeView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Ingrédients").font(.inter(.largeTitle, .bold))
             Text("Pour \(recipe.servings) portion\(recipe.servings > 1 ? "s" : "")")
-                .font(.inter(.subheadline)).foregroundStyle(.secondary)
+                .font(.inter(.subheadline)).foregroundStyle(Palette.muted)
             VStack(alignment: .leading, spacing: 10) {
                 if recipe.ingredients.isEmpty {
-                    Text("Aucun ingrédient listé.").foregroundStyle(.secondary)
+                    Text("Aucun ingrédient listé.").foregroundStyle(Palette.muted)
                 } else {
                     ForEach(recipe.ingredients, id: \.self) { Text("• \($0)") }
                 }
@@ -258,7 +258,7 @@ struct CookingModeView: View {
                     HStack {
                         Text(progressTitle).font(.inter(.headline))
                         Spacer()
-                        Text("\(page) / \(stepCount)").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                        Text("\(page) / \(stepCount)").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                     }
                     ProgressView(value: Double(page), total: Double(max(1, stepCount)))
                 }

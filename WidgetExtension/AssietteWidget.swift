@@ -10,7 +10,7 @@ import SwiftUI
 enum WPalette {
     static let cream = Color(red: 1.0, green: 0.973, blue: 0.925)
     static let ink = Color(red: 0.10, green: 0.10, blue: 0.10)
-    static let secondary = Color(red: 0.10, green: 0.10, blue: 0.10).opacity(0.62)
+    static let secondary = Color(red: 0.373, green: 0.353, blue: 0.322) // #5F5A52
     static let primary = Color(red: 0.38, green: 0.62, blue: 0.32)
     static let coral = Color(red: 0.93, green: 0.42, blue: 0.30)
     static let amber = Color(red: 0.91, green: 0.63, blue: 0.23)

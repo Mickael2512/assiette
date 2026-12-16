@@ -6,6 +6,8 @@ import PhotosUI
 enum Palette {
     static let cream = Color(red: 1.0, green: 0.973, blue: 0.925)
     static let ink = Color(red: 0.10, green: 0.10, blue: 0.10)
+    /// Texte secondaire lisible sur crème (#5F5A52), remplace .secondary.
+    static let muted = Color(red: 0.373, green: 0.353, blue: 0.322)
     static let citron = Color(red: 0.42, green: 0.65, blue: 0.10)
     static let soleil = Color(red: 1.0, green: 0.79, blue: 0.23)
     static let primary = Color(red: 0.38, green: 0.62, blue: 0.32)   // vert citron doux
@@ -42,7 +44,7 @@ struct MacroBar: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(name).font(.inter(.subheadline, .medium)); Spacer()
-                Text("\(Int(v)) / \(Int(goal)) g").font(.inter(.footnote, .semibold).monospacedDigit()).foregroundStyle(Palette.ink).foregroundStyle(.secondary)
+                Text("\(Int(v)) / \(Int(goal)) g").font(.inter(.footnote, .semibold).monospacedDigit()).foregroundStyle(Palette.ink).foregroundStyle(Palette.muted)
             }
             ProgressView(value: min(v, goal), total: max(goal, 1)).tint(color).padding(.horizontal, 10)
         }
@@ -145,12 +147,13 @@ struct TodayView: View {
                     .frame(width: 168, height: 168)
                 VStack(spacing: 2) {
                     Text("\(Int(Units.energyValue(abs(budget - t.kcal)).rounded()))")
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .font(.inter(size: 48, weight: .bold)).foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
                     Text(budget >= t.kcal ? "\(unitEnergy) restantes" : "\(unitEnergy) en trop")
-                        .font(.inter(.caption)).foregroundStyle(.secondary)
+                        .font(.inter(.caption)).foregroundStyle(Palette.muted)
                     Text("\(Int(Units.energyValue(t.kcal).rounded())) / \(Int(Units.energyValue(budget).rounded())) \(unitEnergy)")
-                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
             }
             HStack(spacing: 10) {
@@ -158,6 +161,8 @@ struct TodayView: View {
                 macroPill("Lipides", t.l, g.l, Palette.amber)
                 macroPill("Glucides", t.g, g.g, Palette.teal)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Macros du jour : protéines \(Int(t.p)) sur \(Int(g.p)) grammes, lipides \(Int(t.l)) sur \(Int(g.l)) grammes, glucides \(Int(t.g)) sur \(Int(g.g)) grammes")
             Button { showDayAnalysis = true } label: {
                 Label("Analyser ma journée", systemImage: "sparkles")
                     .font(.inter(.subheadline, .semibold))
@@ -173,11 +178,13 @@ struct TodayView: View {
         .card(24)
         .overlay(alignment: .topTrailing) {
             Image(systemName: "chevron.right")
-                .font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
                 .padding(10)
         }
         .contentShape(Rectangle())
         .onTapGesture { showDayMacros = true }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Budget du jour : \(Int(t.kcal)) calories consommées sur \(Int(budget)), \(Int(abs(budget - t.kcal))) \(budget >= t.kcal ? "restantes" : "en trop")")
     }
 
     func macroPill(_ name: String, _ v: Double, _ goal: Double, _ color: Color) -> some View {
@@ -216,19 +223,20 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.inter(.headline))
                 Text("\(Int(Units.energyValue(eaten).rounded())) / \(Int(Units.energyValue(Double(suggested)).rounded())) \(unitEnergy)")
-                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                 if !items.isEmpty {
-                    Text(mealSummary(items)).font(.inter(.caption)).foregroundStyle(.secondary)
+                    Text(mealSummary(items)).font(.inter(.caption)).foregroundStyle(Palette.muted)
                         .lineLimit(1)
                 }
             }
             Spacer()
             Button { adding = m } label: {
                 Image(systemName: "plus.circle.fill").font(.inter(.title)).foregroundStyle(Palette.ink)
+                    .frame(minWidth: 44, minHeight: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).accessibilityLabel("Ajouter un aliment au \(m.title)")
             Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                .font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
         }
         .padding(.vertical, 4)
         .listRowBackground(Palette.mealTint(m).opacity(inTarget ? 0.55 : 0.35))
@@ -250,7 +258,7 @@ struct TodayView: View {
                     Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
                     Spacer()
                     Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)) kcal · \(Int((m.share(among: visibleMeals) * 100).rounded())) %")
-                        .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
                 .font(.inter(.subheadline))
             }
@@ -268,7 +276,7 @@ struct TodayView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name).font(.inter(.body, .medium))
-                Text(e.detail + "  " + e.m.line).font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
+                Text(e.detail + "  " + e.m.line).font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
             }
             Spacer()
             Text("\(Int(e.m.kcal)) kcal").font(.inter(.subheadline).monospacedDigit().weight(.semibold))
@@ -376,7 +384,7 @@ struct TodayView: View {
             List {
                 if store.recipes.isEmpty {
                     Text("Aucune recette pour l'instant. Crée-en une dans l'onglet Recettes.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.muted)
                 }
                 ForEach(store.recipes) { r in
                     Button {
@@ -386,10 +394,10 @@ struct TodayView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.title).font(.inter(.body, .medium))
-                                Text("\(Int(r.m.kcal)) kcal").font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
+                                Text("\(Int(r.m.kcal)) kcal").font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
                         }
                     }
                     .buttonStyle(.plain)
@@ -411,7 +419,7 @@ struct TodayView: View {
             List {
                 if store.savedMeals.isEmpty {
                     Text("Aucun repas type enregistré. Enregistre un repas depuis un créneau rempli avec « Enregistrer ce repas ».")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.muted)
                 }
                 ForEach(store.savedMeals) { meal in
                     Button {
@@ -422,10 +430,10 @@ struct TodayView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(meal.name).font(.inter(.body, .medium))
                                 Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
-                                    .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
+                                    .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
                         }
                     }
                     .buttonStyle(.plain)
@@ -485,7 +493,7 @@ struct TodayView: View {
                                 .foregroundStyle(status.isEating ? Palette.primary : Palette.amber)
                         }
                         Text(fastingStatusLine(status, at: context.date))
-                            .font(.inter(.subheadline)).foregroundStyle(.secondary)
+                            .font(.inter(.subheadline)).foregroundStyle(Palette.muted)
                     }
                     .padding(18)
                     .card(24)
@@ -508,7 +516,7 @@ struct TodayView: View {
                 Label("Activité", systemImage: "figure.walk").font(.inter(.headline))
                 Spacer()
                 Text("\(Int(activity.steps)) / \(goal) pas")
-                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
             }
             ProgressView(value: min(activity.steps, Double(goal)), total: Double(goal))
                 .tint(Palette.primary)
@@ -526,10 +534,10 @@ struct TodayView: View {
                 }
             }
             .font(.inter(.footnote).monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.muted)
             if activityBudgetKcal > 0 {
                 Text("Activité déduite du budget : +\(Int(Units.energyValue(activityBudgetKcal).rounded())) \(unitEnergy)")
-                    .font(.inter(.caption)).foregroundStyle(.secondary)
+                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
             }
         }
         .padding(18)
@@ -550,7 +558,7 @@ struct TodayView: View {
             HStack {
                 Label("Eau", systemImage: "drop.fill").font(.inter(.headline))
                 Spacer()
-                Text("\(total) / \(goal) ml").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(total) / \(goal) ml").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
             }
             // Grille qui passe à la ligne : à ~100 kg (objectif 3 500 ml =
             // 14 verres), un HStack débordait de l'écran.
@@ -604,10 +612,10 @@ struct TodayView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Reprendre les repas d'hier").font(.inter(.body, .semibold))
                                     Text("\(yesterdayEntries.count) aliment\(yesterdayEntries.count > 1 ? "s" : "") · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
-                                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
+                                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
                             }
                         }
                         .buttonStyle(.plain)
@@ -628,8 +636,8 @@ struct TodayView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { shift(-1) } label: { Image(systemName: "chevron.left") }
-                    Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                    Button { shift(-1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Jour précédent")
+                    Button { shift(1) } label: { Image(systemName: "chevron.right") }.accessibilityLabel("Jour suivant")
                 }
             }
             .sheet(item: $adding) { AddFoodView(meal: $0, day: day) }
@@ -693,17 +701,17 @@ struct AnalysisView: View {
                         block("Points forts", "checkmark.circle.fill", Palette.primary, r.points_forts)
                         block("À surveiller", "exclamationmark.triangle.fill", Palette.amber, r.desequilibres)
                         block("Pour rééquilibrer", "scale.3d", Palette.teal, r.conseils)
-                        Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     } else if let error {
                         Label(error, systemImage: "wifi.exclamationmark")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.muted)
                         Button("Réessayer") { Task { await load() } }
                     } else {
                         VStack(spacing: 12) {
                             ProgressView()
-                            Text("Analyse en cours…").foregroundStyle(.secondary)
+                            Text("Analyse en cours…").foregroundStyle(Palette.muted)
                             Text("Veuillez patienter, cette action prend généralement moins d'une minute.")
-                                .font(.inter(.footnote)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                                .font(.inter(.footnote)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)

@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Accès à la clé API Gemini dans le trousseau iOS (jamais en clair dans UserDefaults).
+/// Trousseau iOS, conservé uniquement pour la migration des anciennes clés (jamais en clair dans UserDefaults).
 enum Keychain {
     private static let service = "app.assiette"
     

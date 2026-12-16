@@ -4,12 +4,17 @@ import SwiftUI
 struct AssietteApp: App {
     init() { InterFont.register() }
     @State private var store = Store()
+    @State private var premium = PremiumStore()
     @AppStorage("hasOnboarded") private var done = false
     @AppStorage("aiConsent") private var aiConsent = "unknown"
     @AppStorage("paywallShownAfterOnboarding") private var paywallShown = false
     var body: some Scene {
         WindowGroup {
             RootView().environment(store).tint(Palette.primary).preferredColorScheme(.light)
+                .task {
+                    premium.startListening()
+                    await premium.refreshStatus()
+                }
                 .font(.inter(.body))
                 .fullScreenCover(isPresented: Binding(get: { !done }, set: { if !$0 { done = true } })) {
                     OnboardingView().environment(store).font(.inter(.body))

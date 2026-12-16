@@ -104,6 +104,63 @@ struct Macros: Codable, Hashable {
     var vitaminE: Double? = nil            // mg
     var vitaminK: Double? = nil            // µg
 
+    /// Valeur assainie : jamais NaN/infini/négative/énorme, pour que
+    /// les `Int(...)` d'affichage ne plantent jamais (IA, saisie,
+    /// fichier relu). Bornes très au-delà de tout aliment réel.
+    static func sane(_ v: Double, max cap: Double = 100000) -> Double {
+        v.isFinite ? min(max(v, 0), cap) : 0
+    }
+    static func sane(_ v: Double?, max cap: Double = 1000000) -> Double? {
+        v.map { sane($0, max: cap) }
+    }
+
+    init(kcal: Double = 0, p: Double = 0, l: Double = 0, g: Double = 0,
+         water: Double? = nil, sugars: Double? = nil, fibers: Double? = nil,
+         alcohol: Double? = nil, saturatedFat: Double? = nil,
+         monounsaturatedFat: Double? = nil, polyunsaturatedFat: Double? = nil,
+         cholesterol: Double? = nil, salt: Double? = nil, sodium: Double? = nil,
+         calcium: Double? = nil, iron: Double? = nil, magnesium: Double? = nil,
+         potassium: Double? = nil, zinc: Double? = nil, vitaminC: Double? = nil,
+         vitaminD: Double? = nil, vitaminE: Double? = nil, vitaminK: Double? = nil) {
+        self.kcal = Self.sane(kcal)
+        self.p = Self.sane(p, max: 10000)
+        self.l = Self.sane(l, max: 10000)
+        self.g = Self.sane(g, max: 10000)
+        self.water = Self.sane(water); self.sugars = Self.sane(sugars)
+        self.fibers = Self.sane(fibers); self.alcohol = Self.sane(alcohol)
+        self.saturatedFat = Self.sane(saturatedFat)
+        self.monounsaturatedFat = Self.sane(monounsaturatedFat)
+        self.polyunsaturatedFat = Self.sane(polyunsaturatedFat)
+        self.cholesterol = Self.sane(cholesterol); self.salt = Self.sane(salt)
+        self.sodium = Self.sane(sodium); self.calcium = Self.sane(calcium)
+        self.iron = Self.sane(iron); self.magnesium = Self.sane(magnesium)
+        self.potassium = Self.sane(potassium); self.zinc = Self.sane(zinc)
+        self.vitaminC = Self.sane(vitaminC); self.vitaminD = Self.sane(vitaminD)
+        self.vitaminE = Self.sane(vitaminE); self.vitaminK = Self.sane(vitaminK)
+    }
+
+    /// Décodage tolérant et assaini (anciens fichiers, valeurs extrêmes).
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func d(_ k: CodingKeys) -> Double { (try? c.decodeIfPresent(Double.self, forKey: k)) ?? nil ?? 0 }
+        func o(_ k: CodingKeys) -> Double? { (try? c.decodeIfPresent(Double.self, forKey: k)) ?? nil }
+        self.init(kcal: d(.kcal), p: d(.p), l: d(.l), g: d(.g),
+                  water: o(.water), sugars: o(.sugars), fibers: o(.fibers),
+                  alcohol: o(.alcohol), saturatedFat: o(.saturatedFat),
+                  monounsaturatedFat: o(.monounsaturatedFat),
+                  polyunsaturatedFat: o(.polyunsaturatedFat),
+                  cholesterol: o(.cholesterol), salt: o(.salt), sodium: o(.sodium),
+                  calcium: o(.calcium), iron: o(.iron), magnesium: o(.magnesium),
+                  potassium: o(.potassium), zinc: o(.zinc), vitaminC: o(.vitaminC),
+                  vitaminD: o(.vitaminD), vitaminE: o(.vitaminE), vitaminK: o(.vitaminK))
+    }
+    private enum CodingKeys: String, CodingKey {
+        case kcal, p, l, g, water, sugars, fibers, alcohol, saturatedFat
+        case monounsaturatedFat, polyunsaturatedFat, cholesterol, salt, sodium
+        case calcium, iron, magnesium, potassium, zinc, vitaminC, vitaminD
+        case vitaminE, vitaminK
+    }
+
     /// Somme de deux valeurs détaillées : le total ne compte que les
     /// valeurs connues ; inconnu + inconnu reste inconnu.
     private static func add(_ a: Double?, _ b: Double?) -> Double? {
@@ -138,7 +195,8 @@ struct Macros: Codable, Hashable {
                vitaminK: add(a.vitaminK, b.vitaminK))
     }
     func scaled(_ f: Double) -> Macros {
-        Macros(kcal: kcal * f, p: p * f, l: l * f, g: g * f,
+        let f = f.isFinite ? min(max(f, 0), 1000) : 0
+        return Macros(kcal: kcal * f, p: p * f, l: l * f, g: g * f,
                water: water.map { $0 * f },
                sugars: sugars.map { $0 * f },
                fibers: fibers.map { $0 * f },
@@ -937,15 +995,31 @@ private struct LossyArray<Element: Decodable>: Decodable {
     /// Ajoute une pesée (une seule par jour : celle du même jour est remplacée).
     /// Si la synchro Santé est activée, la pesée est aussi écrite dans Santé.
     func addWeightEntry(_ e: WeightEntry) {
+        // Remplacement même jour : l'ancienne pesée assiette du jour
+        // est retirée de Santé avant d'écrire la nouvelle (pas de
+        // doublon). Les pesées d'autres sources ne sont pas touchées.
+        let replaced = weightEntries.contains {
+            Calendar.current.isDate($0.date, inSameDayAs: e.date)
+        }
         weightEntries.removeAll { Calendar.current.isDate($0.date, inSameDayAs: e.date) }
         weightEntries.append(e)
         weightEntries.sort { $0.date < $1.date }
         save()
         if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
-            Task { await HealthKitManager.shared.saveWeight(e) }
+            Task { @MainActor in
+                if replaced { await HealthKitManager.shared.deleteWeightSamples(day: e.date) }
+                await HealthKitManager.shared.saveWeight(e)
+            }
         }
     }
-    func removeWeightEntry(_ id: UUID) { weightEntries.removeAll { $0.id == id }; save() }
+    func removeWeightEntry(_ id: UUID) {
+        let removed = weightEntries.first { $0.id == id }
+        weightEntries.removeAll { $0.id == id }
+        save()
+        if let removed, UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+            Task { await HealthKitManager.shared.deleteWeightSamples(day: removed.date) }
+        }
+    }
 
     /// Fusionne les pesées lues dans Santé, sans toucher à l'historique :
     /// - un jour absent de l'app est ajouté (la courbe se complète) ;
@@ -1069,13 +1143,29 @@ private struct LossyArray<Element: Decodable>: Decodable {
             Task { await HealthKitManager.shared.save(e) }
         }
     }
-    func remove(_ ids: [UUID]) { entries.removeAll { ids.contains($0.id) }; save() }
-    /// Remplace une entrée du journal (même id, ex. quantité modifiée) et
-    /// sauvegarde. Ne touche pas à Santé (même comportement que la suppression).
+    /// Supprime des entrées et, si la synchro Santé est activée, les
+    /// échantillons Santé écrits par assiette pour ces entrées
+    /// (métadonnée assietteEntryID) : Santé ne double-compte plus.
+    func remove(_ ids: [UUID]) {
+        entries.removeAll { ids.contains($0.id) }
+        save()
+        if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+            Task { await HealthKitManager.shared.deleteEntrySamples(ids: ids) }
+        }
+    }
+    /// Remplace une entrée du journal (même id, ex. quantité modifiée),
+    /// sauvegarde, et répercute dans Santé : anciens échantillons de
+    /// l'entrée supprimés, nouveaux écrits (si synchro activée).
     func update(_ entry: Entry) {
         if let i = entries.firstIndex(where: { $0.id == entry.id }) {
             entries[i] = entry
             save()
+            if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+                Task { @MainActor in
+                    await HealthKitManager.shared.deleteEntrySamples(ids: [entry.id])
+                    await HealthKitManager.shared.save(entry)
+                }
+            }
         }
     }
     func put(_ r: Recipe) {

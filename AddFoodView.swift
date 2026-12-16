@@ -105,7 +105,7 @@ struct AddFoodView: View {
                 var off: [OFFResult] = []
                 var offError: Error?
                 do { off = try await FoodDB.search(q) } catch { offError = error }
-                hits = FoodDB.deduplicated(FastFood.search(q) + ciqual + off); cands = []; picked = nil
+                hits = mergedHits(q, ciqual: ciqual, off: off); cands = []; picked = nil
                 if let offError {
                     let cause = Self.isNetworkError(offError)
                         ? "Pas de connexion internet"
@@ -143,6 +143,13 @@ struct AddFoodView: View {
     }
 
     // MARK: - Aliments personnalisés et favoris
+
+    /// Favoris filtrés par la recherche (tous si le champ est vide).
+    var favoriteMatches: [FavFood] {
+        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return store.favorites }
+        return store.favorites.filter { $0.name.localizedCaseInsensitiveContains(q) }
+    }
 
     /// Aliments perso filtrés par la recherche (tous si le champ est vide).
     var customMatches: [CustomFood] {
@@ -218,9 +225,12 @@ struct AddFoodView: View {
     func starButton(name: String, source: String, fav: FavFood) -> some View {
         Button { store.toggleFavorite(fav) } label: {
             Image(systemName: store.isFavorite(name: name, source: source, detail: fav.detail) ? "star.fill" : "star")
-                .foregroundStyle(store.isFavorite(name: name, source: source, detail: fav.detail) ? .yellow : .secondary)
+                .foregroundStyle(store.isFavorite(name: name, source: source, detail: fav.detail) ? Palette.amber : Palette.muted)
+                .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(store.isFavorite(name: name, source: source, detail: fav.detail)
+                            ? "Retirer \(name) des favoris" : "Ajouter \(name) aux favoris")
     }
 
     /// Toucher un favori ouvre le sélecteur de quantité comme un résultat OFF
@@ -282,34 +292,46 @@ struct AddFoodView: View {
         normalizeFoodName(s).trimmingCharacters(in: .whitespaces)
     }
 
-    /// Recherche CIQUAL triée par pertinence : correspondance exacte d'abord,
-    /// puis commence-par, puis contient en début de mot (ainsi « oeuf » ne
-    /// ramène pas les plats de « boeuf »). La requête est aussi essayée au
-    /// singulier (« oeufs » retrouve « Oeuf cru »). Ordre d'origine conservé
-    /// dans chaque groupe. Limite : 15 résultats, comme `Ciqual.search`.
+    /// Recherche dans la base générique embarquée, triée « aliment
+    /// simple/cru d'abord » : exact en tête, puis score de simplicité
+    /// (pénalités de préparation, bonus cru/nature — voir
+    /// `simpleFoodScore`), puis rang de correspondance à frontière de
+    /// mot (« poire » ne ramène plus « poireau »), ordre d'origine en
+    /// dernier recours. Limite : 15 résultats. Tri d'affichage
+    /// uniquement, les données ne sont pas touchées.
     func rankedCiqual(_ q: String) -> [OFFResult] {
         let nq = normSearch(q)
         guard !nq.isEmpty else { return [] }
-        let nqSingular = nq.split(separator: " ").map { w -> String in
-            let s = String(w)
-            return s.count > 2 && s.hasSuffix("s") ? String(s.dropLast()) : s
-        }.joined(separator: " ")
-        func rank(of n: String) -> Int? {
-            for query in [nq, nqSingular] {
-                if n == query { return 0 }
-                // Aliment de base avec précisions (« Banane, chair sans
-                // peau, crue ») avant les noms composés (« Banane plantain »).
-                if n.hasPrefix(query + ",") { return 1 }
-                if n.hasPrefix(query) { return 2 }
-                if n.contains(" \(query)") { return 3 }
-            }
-            return nil
+        let scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Int, Double, Int, Int, OFFResult)? in
+            let rank = foodNameRank(name: r.name, query: q)
+            guard rank <= 2 else { return nil }
+            return (rank == 0 ? 0 : 1, simpleFoodScore(name: r.name, query: q), rank, i, r)
         }
-        let scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Int, Int, OFFResult)? in
-            guard let rank = rank(of: normSearch(r.name)) else { return nil }
-            return (rank, i, r)
+        return Array(scored.sorted { ($0.0, $0.1, $0.2, $0.3) < ($1.0, $1.1, $1.2, $1.3) }
+            .map { $0.4 }.prefix(15))
+    }
+
+    /// Fusion des trois sources sous le même classement : exact
+    /// d'abord, puis produit de marque dont la marque est dans la
+    /// requête (remonté avant le générique), puis score de simplicité
+    /// et rang, ordre d'origine en dernier recours.
+    func mergedHits(_ q: String, ciqual: [OFFResult], off: [OFFResult]) -> [OFFResult] {
+        let all = FastFood.search(q) + ciqual + off
+        let queryWords = Set(normSearch(q).split(separator: " ").map(String.init))
+        func tier(_ r: OFFResult) -> Int {
+            if foodNameRank(name: r.name, query: q) == 0 { return 0 }
+            let brandWords = Set(normSearch(r.brand).split(separator: " ").map(String.init))
+            if !brandWords.isEmpty && !brandWords.intersection(queryWords).isEmpty { return 1 }
+            return 2
         }
-        return Array(scored.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }.prefix(15))
+        let sorted = all.enumerated().sorted { a, b in
+            let ka = (tier(a.element), simpleFoodScore(name: a.element.name, query: q),
+                      foodNameRank(name: a.element.name, query: q), a.offset)
+            let kb = (tier(b.element), simpleFoodScore(name: b.element.name, query: q),
+                      foodNameRank(name: b.element.name, query: q), b.offset)
+            return ka < kb
+        }.map { $0.element }
+        return FoodDB.deduplicated(sorted)
     }
 
     /// Grammes de la portion choisie (quantité × grammes par unité).
@@ -361,6 +383,12 @@ struct AddFoodView: View {
                 // l'ajout. Le bouton + de chaque ligne reste l'ajout
                 // rapide à la quantité par défaut.
                 quantitySection
+                // Perso et favoris correspondants, visibles aussi
+                // pendant la recherche, avant les résultats des bases.
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    favoritesSection
+                    customFoodsSection
+                }
                 // Résultats dynamiques juste sous la recherche, visibles
                 // au-dessus du clavier.
                 hitRows
@@ -397,7 +425,7 @@ struct AddFoodView: View {
                     var offError: Error?
                     do { off = try await FoodDB.search(q) } catch { offError = error }
                     guard !Task.isCancelled else { return }
-                    hits = FoodDB.deduplicated(FastFood.search(q) + ciqual + off); cands = []; picked = nil
+                    hits = mergedHits(q, ciqual: ciqual, off: off); cands = []; picked = nil
                     if let offError {
                         let cause = Self.isNetworkError(offError)
                             ? "Pas de connexion internet"
@@ -461,7 +489,7 @@ struct AddFoodView: View {
                     .foregroundStyle(selected ? Palette.primary : .primary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground),
+                    .background(Color.white,
                                 in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -494,12 +522,12 @@ struct AddFoodView: View {
     @ViewBuilder private var searchSection: some View {
         Section {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
                 TextField(searchPlaceholder, text: $text)
                     .font(.inter(.body))
                     .onSubmit(go)
                 if !text.isEmpty {
-                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }.accessibilityLabel("Effacer la recherche")
                 }
             }
             Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -508,7 +536,7 @@ struct AddFoodView: View {
 
     /// Indicateur de chargement et message d'erreur.
     @ViewBuilder private var statusRows: some View {
-        if busy { HStack { ProgressView(); Text("Analyse… veuillez patienter, moins d'une minute en général.").foregroundStyle(.secondary) } }
+        if busy { HStack { ProgressView(); Text("Analyse… veuillez patienter, moins d'une minute en général.").foregroundStyle(Palette.muted) } }
         if !err.isEmpty { Text(err).foregroundStyle(.red) }
     }
 
@@ -521,7 +549,7 @@ struct AddFoodView: View {
                 let parts = splitName(p.name)
                 Text(parts.short).font(.inter(.body))
                 if let qualifier = parts.qualifier {
-                    Text(qualifier).font(.inter(.footnote)).foregroundStyle(.secondary)
+                    Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
                 if !p.brand.isEmpty {
                     Text(p.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
@@ -549,13 +577,13 @@ struct AddFoodView: View {
                         .font(.inter(.title3, .semibold))
                         .frame(width: 90)
                         .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
-                    Text(unitDisplayLabel(unit, foodName: p.name, qty: qty)).foregroundStyle(.secondary)
+                    Text(unitDisplayLabel(unit, foodName: p.name, qty: qty)).foregroundStyle(Palette.muted)
                     Spacer()
                     Stepper("", value: $qty, in: unit.range, step: unit.step)
                         .labelsHidden()
                 }
                 Text("\(Int(portionGrams.rounded())) g · \(portionMacros.line)")
-                    .font(.inter(.caption)).foregroundStyle(.secondary)
+                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
                 Button("Ajouter \(splitName(p.name).short)") {
                     add(Cand(name: p.name, detail: pickedDetail(),
                              m: portionMacros, source: p.source))
@@ -568,7 +596,8 @@ struct AddFoodView: View {
     func plusButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: "plus.circle").font(.inter(.title3)).foregroundStyle(Palette.primary)
-        }.buttonStyle(.plain)
+                .frame(minWidth: 44, minHeight: 44)
+        }.buttonStyle(.plain).accessibilityLabel("Ajouter")
     }
 
     /// Repas types enregistrés (« Enregistrer ce repas » sur l'accueil) :
@@ -581,7 +610,7 @@ struct AddFoodView: View {
                         VStack(alignment: .leading) {
                             Text(meal.name).font(.inter(.body, .medium))
                             Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
-                                .font(.inter(.caption)).foregroundStyle(.secondary)
+                                .font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
                         plusButton {
@@ -610,7 +639,7 @@ struct AddFoodView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading) {
                             Text(r.title).font(.inter(.body, .medium)).lineLimit(1)
-                            Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.inter(.caption)).foregroundStyle(.secondary)
+                            Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
                         plusButton {
@@ -631,23 +660,23 @@ struct AddFoodView: View {
         }
     }
 
-    /// Favoris (quand aucune recherche n'est en cours) : toucher la ligne
-    /// ouvre la quantité, le + ajoute la portion favorite directement.
+    /// Favoris (tous sans recherche, correspondants pendant) : toucher
+    /// la ligne ouvre la quantité, le + ajoute la portion favorite.
     @ViewBuilder private var favoritesSection: some View {
-        if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.favorites.isEmpty {
+        if mode == 0 && !favoriteMatches.isEmpty {
             Section("Favoris") {
-                ForEach(store.favorites) { f in
+                ForEach(favoriteMatches) { f in
                     HStack {
                         Button { pickFavorite(f) } label: {
                             VStack(alignment: .leading) {
                                 Text(f.name).font(.inter(.body, .medium)).foregroundStyle(.primary)
-                                Text(f.detail).font(.inter(.caption)).foregroundStyle(.secondary)
+                                Text(f.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
                         }
                         Spacer()
-                        Text("\(Int(f.m.kcal.rounded())) kcal").foregroundStyle(.secondary)
+                        Text("\(Int(f.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
                         Button { store.removeFavorite(f.id) } label: {
-                            Image(systemName: "star.fill").foregroundStyle(.yellow)
+                            Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
                         plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source)) }
                     }
@@ -658,7 +687,7 @@ struct AddFoodView: View {
 
     /// Aliments personnalisés + création.
     @ViewBuilder private var customFoodsSection: some View {
-        if mode == 0 {
+        if mode == 0 && (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !customMatches.isEmpty) {
             Section("Mes aliments") {
                 ForEach(customMatches) { cf in
                     HStack {
@@ -668,7 +697,7 @@ struct AddFoodView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(cf.name).font(.inter(.body)).foregroundStyle(.primary)
-                                Text("Mes aliments · 100 g : \(cf.per100.line)").font(.inter(.caption)).foregroundStyle(.secondary)
+                                Text("100 g : \(cf.per100.line)").font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
                         }
                         Spacer()
@@ -686,7 +715,7 @@ struct AddFoodView: View {
                     Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? "Aucun aliment personnalisé pour l'instant."
                          : "Aucun aliment personnalisé ne correspond.")
-                        .font(.inter(.footnote)).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
                 Button { showingCreateFood = true } label: { Label("Créer un aliment", systemImage: "plus.circle") }
             }
@@ -702,10 +731,10 @@ struct AddFoodView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(c.name).font(.inter(.body, .medium))
-                            Text(c.detail).font(.inter(.caption)).foregroundStyle(.secondary)
+                            Text(c.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
-                        Text("\(Int(c.m.kcal.rounded())) kcal").foregroundStyle(.secondary)
+                        Text("\(Int(c.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
                         starButton(name: c.name, source: c.source,
                                    fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source))
                         plusButton { add(c) }
@@ -724,12 +753,12 @@ struct AddFoodView: View {
                     VStack(alignment: .leading) {
                         Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
                         if let qualifier = parts.qualifier {
-                            Text(qualifier).font(.inter(.footnote)).foregroundStyle(.secondary)
+                            Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         }
                         if !h.brand.isEmpty {
                             Text(h.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
                         }
-                        Text(hitSubtitle(h)).font(.inter(.caption)).foregroundStyle(.secondary)
+                        Text(hitSubtitle(h)).font(.inter(.caption)).foregroundStyle(Palette.muted)
                     }
                 }
                 Spacer()
@@ -748,7 +777,7 @@ struct AddFoodView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(c.name).font(.inter(.body, .medium))
-                        Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.inter(.caption)).foregroundStyle(.secondary)
+                        Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.inter(.caption)).foregroundStyle(Palette.muted)
                     }
                     Spacer()
                     Button("Ajouter") {
@@ -757,7 +786,7 @@ struct AddFoodView: View {
                     }.buttonStyle(.borderedProminent)
                 }
                 HStack(spacing: 6) {
-                    Text("Portion").font(.inter(.caption)).foregroundStyle(.secondary)
+                    Text("Portion").font(.inter(.caption)).foregroundStyle(Palette.muted)
                     Picker("", selection: Binding(get: { aiFactors[c.id] ?? 1 }, set: { aiFactors[c.id] = $0 })) {
                         Text("×0,5").tag(0.5); Text("×1").tag(1.0); Text("×1,5").tag(1.5); Text("×2").tag(2.0)
                     }
@@ -778,10 +807,18 @@ struct CustomFoodForm: View {
     @State private var l = ""
     @State private var g = ""
     var valid: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (Double(kcal.replacingOccurrences(of: ",", with: ".")) ?? 0) > 0
+        let k = Double(kcal.replacingOccurrences(of: ",", with: ".")) ?? 0
+        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && k.isFinite && k > 0 && k < 10000
+            && [p, l, g].allSatisfy { s in
+                let v = Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0
+                return v.isFinite && v >= 0 && v < 1000
+            }
     }
-    func num(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    func num(_ s: String) -> Double {
+        let v = Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0
+        return v.isFinite ? min(max(v, 0), 10000) : 0
+    }
     var body: some View {
         NavigationStack {
             Form {

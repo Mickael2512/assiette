@@ -1,10 +1,9 @@
 import SwiftUI
 
 enum AIError: LocalizedError {
-    case noKey, bad(String)
+    case bad(String)
     var errorDescription: String? {
         switch self {
-        case .noKey: return "Ajoutez votre clé Gemini gratuite dans Réglages."
         case .bad(let s): return s
         }
     }
@@ -25,45 +24,21 @@ enum AI {
             let store = await PremiumStore()
             await store.refreshStatus()
             guard await store.isPremium else {
-                throw AIError.bad("Cette fonction fait partie d'assiette premium (1,99 €/mois ou 19,99 €/an). Activez-la dans Réglages → assiette premium.")
+                throw AIError.bad("Cette fonction fait partie d'assiette premium (en France : 1,99 €/mois ou 19,99 €/an, prix selon le pays). Activez-la dans Réglages → assiette premium.")
             }
         }
         guard AIConsent.granted else {
             throw AIError.bad("Les fonctions d'intelligence artificielle sont désactivées. Vous pouvez les activer dans Réglages → Intelligence artificielle.")
         }
-        let ud = UserDefaults.standard
         // Texte : IA Apple sur l'appareil d'abord si l'iPhone est compatible
         // (gratuit, hors-ligne), repli silencieux sur le relais sinon.
         if image == nil, let r = await AppleAI.json(t, prompt: prompt) { return r }
-        return try await jsonGLM(t, prompt: prompt, image: image)
-        guard let key = Keychain.get()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { throw AIError.noKey }
-        let stored = ud.string(forKey: "geminiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
-        // Repli automatique si le modèle stocké n'existe plus chez Google.
-        var models = [stored]
-        for f in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"] where !models.contains(f) { models.append(f) }
-        var lastError: Error = AIError.bad("L'IA n'a pas répondu, réessayez.")
-        for model in models {
-            do {
-                let r: T = try await call(t, model: model, key: key, prompt: prompt, image: image)
-                if model != stored { ud.set(model, forKey: "geminiModel") }
-                return r
-            } catch let e as AIError {
-                lastError = e
-                if case .bad(let m) = e, !m.contains("Clé Gemini") && !m.contains("Quota") && !m.contains("connexion") { continue }
-                throw e
-            }
-        }
-        throw lastError
+        return try await jsonRelay(t, prompt: prompt, image: image)
     }
 
-    /// Fournisseur alternatif GLM-4.6V-Flash (Z.ai), vision gratuite,
-    /// API compatible OpenAI. Clé dans le trousseau, compte « glm ».
-    static func jsonGLM<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
-        let relais = true
-        let key = Keychain.get(account: "glm")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !relais && key.isEmpty {
-            throw AIError.bad("Clé GLM non définie. Ajoutez-la dans Réglages → Intelligence artificielle.")
-        }
+    /// Appel au serveur relais d'assiette (aucune clé côté app,
+    /// aucun fournisseur nommé à l'utilisateur). Erreurs génériques.
+    static func jsonRelay<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         var content: [[String: Any]] = [["type": "text", "text": prompt]]
         if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
             content.append(["type": "image_url",
@@ -75,14 +50,10 @@ enum AI {
             "response_format": ["type": "json_object"],
             "temperature": 0.2,
         ]
-        guard let url = URL(string: relais ? "https://assiette-relais.mickael-civet440.workers.dev" : "https://api.z.ai/api/paas/v4/chat/completions") else { throw AIError.bad("Adresse GLM invalide.") }
+        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad("L'IA n'a pas répondu, réessayez.") }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
-        if relais {
             req.setValue("f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f", forHTTPHeaderField: "x-app-token")
-        } else {
-            req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-        }
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let d: Data
@@ -92,56 +63,12 @@ enum AI {
         guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad("Réponse invalide.") }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            if code.contains("401") || code.contains("403") { throw AIError.bad("Clé GLM invalide. Vérifiez-la dans Réglages.") }
-            throw AIError.bad(code == "1305" ? "L'IA est momentanément saturée, réessayez dans un instant." : "L'IA n'a pas répondu, réessayez. (\(code))")
+            throw AIError.bad(code == "1305" ? "L'IA est momentanément saturée, réessayez dans un instant." : "L'IA n'a pas répondu, réessayez.")
         }
         let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad("Réponse illisible, réessayez.") }
         do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
         catch { throw AIError.bad("Réponse inattendue de l'IA, réessayez.") }
-    }
-
-    private static func call<T: Decodable>(_ t: T.Type, model: String, key: String, prompt: String, image: UIImage?) async throws -> T {
-        var parts: [[String: Any]] = [["text": prompt]]
-        if let d = image?.resized(1280).jpegData(compressionQuality: 0.8) {
-            parts.append(["inline_data": ["mime_type": "image/jpeg", "data": d.base64EncodedString()]])
-        }
-        let body: [String: Any] = ["contents": [["parts": parts]], "generationConfig": ["response_mime_type": "application/json"]]
-        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent") else { throw AIError.bad("Nom de modèle Gemini invalide dans Réglages.") }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"; req.timeoutInterval = 90
-        req.setValue(key, forHTTPHeaderField: "x-goog-api-key"); req.setValue("application/json", forHTTPHeaderField: "content-type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let d: Data
-        do { (d, _) = try await URLSession.shared.data(for: req) }
-        catch is URLError { throw AIError.bad("Pas de connexion, vérifiez le réseau et réessayez.") }
-        catch { throw AIError.bad("L'IA n'a pas répondu, réessayez.") }
-        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad("Réponse invalide.") }
-        if let e = o["error"] as? [String: Any] { throw AIError.bad(friendlyAPIError(e)) }
-        let c = (o["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any]
-        let text = ((c?["parts"] as? [[String: Any]])?.compactMap { $0["text"] as? String } ?? []).joined()
-        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad("Réponse illisible, réessayez.") }
-        do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
-        catch { throw AIError.bad("Réponse inattendue de l’IA, réessayez.") }
-    }
-
-    /// Traduit une erreur de l'API Gemini en message français convivial.
-    /// Le texte brut de l'API (en anglais) n'est jamais montré à l'utilisateur.
-    static func friendlyAPIError(_ e: [String: Any]) -> String {
-        let msg = (e["message"] as? String ?? "")
-        let status = (e["status"] as? String ?? "")
-        let code = (e["code"] as? Int) ?? 0
-        let hay = (msg + " " + status + " \(code)").lowercased()
-        if hay.contains("api key not valid") || hay.contains("api_key_invalid") || hay.contains("unauthenticated") {
-            return "Clé Gemini invalide. Vérifiez-la dans Réglages."
-        }
-        if hay.contains("quota") || hay.contains("rate limit") || hay.contains("resource_exhausted") || hay.contains("429") {
-            return "Quota Gemini atteint, réessayez plus tard."
-        }
-        if hay.contains("no longer available") || hay.contains("not found") || hay.contains("model") {
-            return "Le modèle d'IA a changé. Mettez à jour l'app ou choisissez un autre modèle dans Réglages. (\(code) \(status))"
-        }
-        return "L'IA n'a pas répondu, réessayez. (\(code) \(status))"
     }
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {

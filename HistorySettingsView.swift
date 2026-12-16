@@ -48,9 +48,12 @@ struct HistoryView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value).font(.inter(size: 22, weight: .bold).monospacedDigit())
-                Text(unit).font(.inter(.caption)).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.65).layoutPriority(1)
+                Text(unit).font(.inter(.caption)).foregroundStyle(Palette.muted)
+                    .lineLimit(1).minimumScaleFactor(0.65)
             }
-            Text(label).font(.inter(.caption2)).foregroundStyle(.secondary)
+            Text(label).font(.inter(.caption2)).foregroundStyle(Palette.muted)
+                .lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -82,9 +85,9 @@ struct HistoryView: View {
             }
             HStack(spacing: 0) {
                 weekStat(value: "\(Int(avgKcal))", unit: "kcal / jour", label: "Moyenne")
-                Divider().padding(.horizontal, 12)
+                Divider().padding(.horizontal, 8)
                 weekStat(value: "\(trackedDays.count)", unit: "/ 7 jours", label: "Jours suivis")
-                Divider().padding(.horizontal, 12)
+                Divider().padding(.horizontal, 8)
                 weekStat(value: "\(streak)", unit: streak > 1 ? "jours" : "jour", label: "Série")
             }
         }
@@ -112,7 +115,7 @@ struct HistoryView: View {
                                 BarMark(x: .value("Jour", w.id, unit: .day), y: .value("kcal", w.kcal))
                                     .foregroundStyle(w.kcal > store.goal.kcal ? Palette.amber : Palette.primary).cornerRadius(5)
                             }
-                            RuleMark(y: .value("Objectif", store.goal.kcal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(.secondary)
+                            RuleMark(y: .value("Objectif", store.goal.kcal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Palette.muted)
                         }
                         .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow).locale(Locale.current)) } }
                         .frame(height: 160)
@@ -127,7 +130,7 @@ struct HistoryView: View {
                 }
                 Section("Poids") {
                     if store.weightEntries.isEmpty {
-                        Text("Aucune pesée pour l'instant.").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text("Aucune pesée pour l'instant.").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         Button { showWeightForm = true } label: { Label("Ajouter une pesée", systemImage: "plus.circle.fill") }
                     } else {
                         if let latest = latestWeight {
@@ -137,7 +140,7 @@ struct HistoryView: View {
                                         .font(.inter(size: 22, weight: .bold).monospacedDigit())
                                     if let change = weightChange, let first = firstWeight {
                                         Text("\(change >= 0 ? "+" : "")\(String(format: "%.1f", change)) kg depuis le \(frDate(first.date, "d MMM"))")
-                                            .font(.inter(.footnote)).foregroundStyle(.secondary)
+                                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                     }
                                 }
                                 Spacer()
@@ -164,7 +167,7 @@ struct HistoryView: View {
                                     Image(systemName: m.icon).foregroundStyle(m.color).frame(width: 24)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(m.title).font(.inter(.subheadline, .semibold))
-                                        Text(items.map(\.name).joined(separator: ", ")).font(.inter(.footnote)).foregroundStyle(.secondary)
+                                        Text(items.map(\.name).joined(separator: ", ")).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                     }
                                     Spacer()
                                     Text("\(Int(store.total(d, m).kcal))").font(.inter(.footnote).monospacedDigit())
@@ -184,10 +187,6 @@ struct HistoryView: View {
 
 struct SettingsView: View {
     @Environment(Store.self) var store
-    @State private var gem = Keychain.get() ?? ""
-    @State private var glmKey = Keychain.get(account: "glm") ?? ""
-    @AppStorage("aiProvider") private var aiProvider = "gemini"
-    @AppStorage("geminiModel") private var model = "gemini-3.5-flash-lite"
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @AppStorage("healthActivityDeduct") private var healthActivityDeduct = false
     @AppStorage("healthStepsGoal") private var healthStepsGoal = 8000
@@ -394,7 +393,7 @@ struct SettingsView: View {
                 }
                 Section("Premium") {
                     NavigationLink { PaywallView() } label: {
-                        settingsRow("assiette premium", icon: "crown.fill", value: "1,99 €/mois\n19,99 €/an")
+                        settingsRow("assiette premium", icon: "crown.fill", value: "En France :\n1,99 €/mois · 19,99 €/an")
                     }
                 }
                 Section("Autre") {
@@ -410,12 +409,12 @@ struct SettingsView: View {
                     }
                     Button { openSupportMail() } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "envelope.fill").font(.inter(.subheadline, .semibold)).foregroundStyle(.white)
+                            Image(systemName: "envelope.fill").font(.inter(.subheadline, .semibold)).foregroundStyle(Palette.ink)
                                 .frame(width: 32, height: 32)
-                                .background(Palette.teal, in: Circle())
+                                .background(Palette.teal.opacity(0.28), in: Circle())
                             Text("Signaler un problème ou une suggestion").foregroundStyle(Palette.ink)
                             Spacer()
-                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
                         }
                     }
                     Button(role: .destructive) { wipe = true } label: {
@@ -427,7 +426,7 @@ struct SettingsView: View {
                         Text("Version").foregroundStyle(Palette.ink)
                         Spacer()
                         Text(appVersion + (devPremium ? " · premium test" : ""))
-                            .font(.inter(.footnote)).foregroundStyle(devPremium ? Palette.primary : .secondary)
+                            .font(.inter(.footnote)).foregroundStyle(devPremium ? Palette.primary : Palette.muted)
                     }
                     .contentShape(Rectangle())
                     .onLongPressGesture(minimumDuration: 1.2) { devPremium.toggle() }
@@ -438,10 +437,10 @@ struct SettingsView: View {
                     VStack(spacing: 4) {
                         Link(destination: URL(string: "https://affranchi.pages.dev")!) {
                             Text(verbatim: "fait avec 💛 par affranchi.app")
-                                .font(.inter(.footnote)).foregroundStyle(.secondary)
+                                .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         }
                         Text(verbatim: "© 2026 affranchi — tous droits réservés")
-                            .font(.inter(.caption2)).foregroundStyle(.secondary)
+                            .font(.inter(.caption2)).foregroundStyle(Palette.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .listRowBackground(Color.clear)
@@ -522,12 +521,12 @@ struct SettingsView: View {
     /// Ligne de catégorie : icône + titre à gauche, valeur actuelle à droite.
     func settingsRow(_ title: String, icon: String, value: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.inter(.subheadline, .semibold)).foregroundStyle(.white)
+            Image(systemName: icon).font(.inter(.subheadline, .semibold)).foregroundStyle(Palette.ink)
                 .frame(width: 32, height: 32)
-                .background([Palette.coral, Palette.primary, Palette.amber, Palette.lavender, Palette.teal][abs(title.hashValue) % 5], in: Circle())
+                .background([Palette.coral, Palette.primary, Palette.amber, Palette.lavender, Palette.teal][abs(title.hashValue) % 5].opacity(0.28), in: Circle())
             Text(title).foregroundStyle(Palette.ink)
             Spacer()
-            Text(value).font(.inter(.footnote)).foregroundStyle(.secondary)
+            Text(value).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.trailing)
         }
     }
@@ -548,12 +547,12 @@ struct SettingsView: View {
                     .onChange(of: sex) { _, _ in syncProfileIfValid() }
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Taille (\(unitHeight))").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text("Taille (\(unitHeight))").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         TextField("180", text: $heightText).keyboardType(.decimalPad)
                             .onChange(of: heightText) { _, _ in syncProfileIfValid() }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Poids (\(unitWeight))").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Text("Poids (\(unitWeight))").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         TextField("80", text: $weightText).keyboardType(.decimalPad)
                             .onChange(of: weightText) { _, _ in syncProfileIfValid() }
                     }
@@ -592,13 +591,13 @@ struct SettingsView: View {
             Text(title)
             Spacer()
             Text("\(macroPercent(store.goal[keyPath: keyPath] * kcalPerGram)) %")
-                .font(.inter(.subheadline)).foregroundStyle(.secondary)
+                .font(.inter(.subheadline)).foregroundStyle(Palette.muted)
             TextField("g", value: goalBinding(keyPath), format: .number.precision(.fractionLength(0)))
                 .id("\(title)-\(goalRevision)")
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 52)
-            Text("g").foregroundStyle(.secondary)
+            Text("g").foregroundStyle(Palette.muted)
             Stepper("", value: goalBinding(keyPath), in: range, step: 1).labelsHidden()
         }
     }
@@ -648,7 +647,7 @@ struct SettingsView: View {
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 70)
-                    Text("kcal").foregroundStyle(.secondary)
+                    Text("kcal").foregroundStyle(Palette.muted)
                     Stepper("", value: goalBinding(\.kcal), in: 1000...5000, step: 10).labelsHidden()
                 }
             } header: { Text("Objectif calorique") } footer: {
@@ -676,7 +675,7 @@ struct SettingsView: View {
                     Text("Total des macros")
                     Spacer()
                     Text("\(Int(macrosKcal)) kcal · \(macroPercent(macrosKcal)) %")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.muted)
                 }
                 if abs(macrosKcal - store.goal.kcal) > max(50, store.goal.kcal * 0.05) {
                     Text("Écart de \(Int(abs(macrosKcal - store.goal.kcal))) kcal avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre.")
@@ -693,11 +692,11 @@ struct SettingsView: View {
                     .disabled(!profileValid)
                 if let r = recalcResult {
                     Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
-                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
                 if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
                     Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
-                        .font(.inter(.footnote)).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
             } footer: {
                 Text("Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus) et remplace les valeurs saisies à la main.")
@@ -741,7 +740,7 @@ struct SettingsView: View {
                         Stepper("Jeûne : \(customFastingHours) h (repas : \(24 - customFastingHours) h)", value: $customFastingHours, in: 12...23)
                             .onChange(of: customFastingHours) { _, _ in syncFasting() }
                     }
-                    Text(fastingSummary).font(.inter(.footnote)).foregroundStyle(.secondary)
+                    Text(fastingSummary).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
             } header: { Text("Jeûne intermittent") } footer: {
                 Text("Le jeûne ne change pas vos objectifs de calories : il organise seulement vos repas dans une fenêtre. Choisir un jeûne propose automatiquement les repas de la fenêtre dans « Répartition des calories » (par exemple 16:8 de midi à 20 h enlève le petit déjeuner) ; vous pouvez ensuite réactiver ou supprimer chaque repas là-bas. Si vous ajoutez un aliment hors fenêtre, l'app vous le signale sans vous en empêcher.")
@@ -775,17 +774,17 @@ struct SettingsView: View {
                             }
                         }
                     }
-                Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 // Explication sous l'option, pour éviter le double comptage.
                 Toggle("Déduire l'activité du budget", isOn: $healthActivityDeduct)
                     .disabled(!healthSync)
                 Text("Votre niveau d'activité du profil compte déjà vos calories brûlées du quotidien. Activez cette option surtout pour un sport en plus de votre journée habituelle, sinon ces calories seraient comptées deux fois.")
-                    .font(.inter(.footnote)).foregroundStyle(.secondary)
+                    .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 Stepper("Objectif de pas : \(healthStepsGoal) / jour",
                         value: $healthStepsGoal, in: 1000...20000, step: 500)
                     .disabled(!healthSync)
             } header: { Text("Apple Santé") } footer: {
-                Text("Vos repas sont écrits en détail dans Santé (calories, macros, fibres, sucres, graisses détaillées, vitamines et minéraux quand ils sont connus), uniquement pour les nouveaux ajouts, ainsi que votre eau, vos pesées et votre taille. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil, et votre activité du jour (pas, distance, calories brûlées, exercices) s'affiche sur l'accueil. Seuls les pas, la distance et les exercices sont affichés ; si la déduction est activée, seule l'énergie active augmente le budget, une fois. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
+                Text("Vos repas sont écrits en détail dans Santé (calories, macros, fibres, sucres, graisses détaillées, vitamines et minéraux quand ils sont connus), uniquement pour les nouveaux ajouts, ainsi que votre eau, vos pesées et votre taille. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil, et votre activité du jour (pas, distance, calories brûlées, exercices) s'affiche sur l'accueil. Seuls les pas, la distance et les exercices sont affichés ; si la déduction est activée, seule l'énergie active augmente le budget, une fois. Supprimer ou modifier une entrée du journal supprime aussi les échantillons Santé écrits par assiette pour cette entrée (et réécrit les nouveaux en cas de modification) ; une pesée remplacée le même jour ne crée pas de doublon. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien d'autre n'est effacé.")
             }
         }
         .navigationTitle("Apple Santé")
@@ -803,10 +802,10 @@ struct SettingsView: View {
                     get: { aiConsent == "granted" },
                     set: { aiConsent = $0 ? "granted" : "refused" }))
             } footer: {
-                Text("L'estimation par texte ou photo, l'analyse de journée ou de repas et l'aide à l'import de recettes envoient le contenu que vous soumettez, via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Rien à configurer, aucune clé requise. Désactivez pour couper toutes les fonctions d'IA ; le reste de l'app fonctionne normalement.")
+                Text("L'estimation par texte ou photo, l'analyse de journée ou de repas, le résumé hebdomadaire et l'aide à l'import de recettes envoient le contenu que vous soumettez (photo de plat, texte décrivant un repas, texte ou photo de recette à importer, résumé de votre journée ou de votre semaine avec vos objectifs), via notre serveur relais, à des services d'intelligence artificielle tiers qui le traitent uniquement pour produire la réponse. Selon le service qui répond, ce contenu peut être conservé temporairement par ce prestataire conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. N'envoyez pas d'informations sensibles ou identifiantes. Rien à configurer, aucune clé requise. Désactivez pour couper toutes les fonctions d'IA ; le reste de l'app fonctionne normalement.")
             }
             Section("Avertissement santé") {
-                Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(Palette.muted)
             }
         }
         .navigationTitle("Intelligence artificielle")
@@ -834,7 +833,7 @@ struct SettingsView: View {
                                 set: { MealPlan.setPercent(m, $0) }),
                                 in: 0...100, step: 5) {
                                 Text("\(MealPlan.percent(m)) % réglés · \(Int((m.share(among: active) * 100).rounded())) % effectifs · \(m.suggestedKcal(dailyGoal: store.goal.kcal, among: active)) kcal")
-                                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+                                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                         }
                     }
@@ -868,7 +867,7 @@ struct SettingsView: View {
                         Text("Objectif")
                         Spacer()
                         Text(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "\(store.waterGoalAutoMl) ml (automatique)")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.muted)
                     }
                     Stepper("Objectif manuel : \(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "automatique")",
                             value: Binding(get: { waterGoalOverrideMl > 0 ? waterGoalOverrideMl : store.waterGoalAutoMl },
@@ -944,14 +943,14 @@ struct SettingsView: View {
             }
             .onChange(of: foodCountry) { _, _ in Ciqual.load() }
             Section {
-                Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
-                Text("États-Unis : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
-                Text("Allemagne : BLS 4.0, 7 140 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
-                Text("Italie : CREA, 900 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
-                Text("Japon : MEXT, 2 477 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
-                Text("Espagne : 221 génériques traduits").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text("États-Unis : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text("Allemagne : BLS 4.0, 7 140 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text("Italie : CREA, 900 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text("Japon : MEXT, 2 477 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text("Espagne : 221 génériques traduits").font(.inter(.footnote)).foregroundStyle(Palette.muted)
             } header: { Text("Bases alimentaires") } footer: {
-                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi. Bases embarquées : CIQUAL 2025 (ANSES, Licence Ouverte), USDA FoodData Central (CC0), BLS 4.0 (Max Rubner-Institut, CC BY 4.0), CREA Centro di ricerca Alimenti e Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019 (Marletta et Camilli, alimentinutrizione.it), 日本食品標準成分表2020年版（八訂）（文部科学省）を加工して作成, et pour l'Espagne des valeurs CIQUAL 2025 dont les noms ont été traduits par affranchi.")
+                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi : données © les contributeurs Open Food Facts, sous licence Open Database License (ODbL). Bases embarquées : CIQUAL 2025 (ANSES, Licence Ouverte Etalab 2.0, DOI 10.57745/RDMHWY) ; USDA FoodData Central (domaine public, CC0) ; BLS 4.0 (Max Rubner-Institut, CC BY 4.0 — données modifiées par affranchi : sélection, conversion et intégration dans l'app) ; CREA — Centro di ricerca Alimenti e Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019 (Marletta et Camilli, alimentinutrizione.it), données utilisées avec attribution ; 日本食品標準成分表2020年版（八訂）（文部科学省）を加工して作成 ; pour l'Espagne, des valeurs CIQUAL 2025 dont les noms ont été traduits par affranchi. Les portions fast-food, boulangerie et restaurant sont des valeurs indicatives issues des informations publiques des enseignes, à titre d'estimation uniquement.")
             }
         }
         .navigationTitle("Bases alimentaires")
@@ -978,7 +977,7 @@ struct WeightEntryForm: View {
                 Section {
                     Toggle("Utiliser comme poids actuel", isOn: $useAsCurrent)
                     Text("Met à jour le poids de votre profil, sans recalculer vos objectifs : utilisez « Recalculer mes objectifs » dans Réglages pour appliquer le nouveau calcul.")
-                        .font(.inter(.footnote)).foregroundStyle(.secondary)
+                        .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
             }
             .navigationTitle("Nouvelle pesée").navigationBarTitleDisplayMode(.inline)

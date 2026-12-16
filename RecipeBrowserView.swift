@@ -187,8 +187,10 @@ struct RecipeBrowserView: View {
                         }
                         .font(.inter(.subheadline, .medium))
                         .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(site == i ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
-                        .foregroundStyle(site == i ? .white : .primary)
+                        .frame(minHeight: 44)
+                        .background(site == i ? Palette.primary.opacity(0.28) : Color.white, in: Capsule())
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(site == i ? [.isSelected] : [])
                         .contextMenu {
                             Button("Supprimer ce site", systemImage: "trash", role: .destructive) {
                                 removeSite(sites[i].name)
@@ -198,8 +200,10 @@ struct RecipeBrowserView: View {
                     Button { addingSite = true } label: { Image(systemName: "plus") }
                         .font(.inter(.subheadline, .medium))
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
-                        .foregroundStyle(.primary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color.white, in: Capsule())
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityLabel("Ajouter un site de recettes")
                 }.padding(.horizontal)
                 }.padding(.vertical, 10)
                 if canAddCurrentSite, let domain = currentDomain {
@@ -304,7 +308,11 @@ struct WebView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(currentURL: $currentURL) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let wv = WKWebView()
+        // Données de navigation non persistantes : aucun cookie ni
+        // cache de site conservé entre les sessions.
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let wv = WKWebView(frame: .zero, configuration: config)
         wv.navigationDelegate = context.coordinator
         wv.load(URLRequest(url: url))
         return wv

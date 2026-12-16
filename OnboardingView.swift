@@ -515,7 +515,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var aiConsentPage: some View {
         question(title: "L'intelligence artificielle",
-                 subtitle: "Photo d'un plat, description en texte, analyse de votre journée : le contenu que vous soumettez est envoyé à des services d'intelligence artificielle tiers, uniquement pour produire la réponse. Jamais de publicité, jamais de vente de données. Aucune clé à saisir.",
+                 subtitle: "Photo de plat, texte décrivant un repas, texte ou photo de recette à importer, résumé de votre journée ou de votre semaine avec vos objectifs pour l'analyse : le contenu que vous soumettez est envoyé, via notre serveur relais, à des services d'intelligence artificielle tiers, uniquement pour produire la réponse. Selon le service qui répond, il peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. Jamais de publicité, jamais de vente de données. Aucune clé à saisir. N'envoyez pas d'informations sensibles ou identifiantes.",
                  error: nil) {
             VStack(spacing: 12) {
                 ChoiceCard(title: "J'accepte",
@@ -535,7 +535,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var premiumPage: some View {
         question(title: "assiette premium",
-                 subtitle: "Le journal, la recherche, le code-barres, les recettes et le suivi restent gratuits. Premium débloque l'IA : photo du plat, texte, analyses et recettes illimitées.",
+                 subtitle: "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays.",
                  error: nil) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {

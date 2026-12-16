@@ -21,7 +21,7 @@ struct RecipeCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(r.title).font(.inter(.subheadline, .bold)).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.leading)
                 HStack {
-                    Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.inter(.caption).monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.inter(.caption).monospacedDigit()).foregroundStyle(Palette.muted)
                     Spacer()
                     if r.isFavorite == true { Image(systemName: "heart.fill").font(.inter(.caption)).foregroundStyle(Palette.coral) }
                 }
@@ -72,8 +72,10 @@ struct RecipesView: View {
                             Button(c) { category = c }
                                 .font(.inter(.subheadline, .medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(category == c ? Palette.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
-                                .foregroundStyle(category == c ? .white : .primary)
+                                .frame(minHeight: 44)
+                                .background(category == c ? Palette.primary.opacity(0.28) : Color.white, in: Capsule())
+                                .foregroundStyle(Palette.ink)
+                                .accessibilityAddTraits(category == c ? [.isSelected] : [])
                         }
                     }.padding(.horizontal)
                 }
@@ -83,8 +85,10 @@ struct RecipesView: View {
                             Button(r.label) { kcalRange = r.label }
                                 .font(.inter(.subheadline, .medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(kcalRange == r.label ? Palette.amber : Color(.secondarySystemGroupedBackground), in: Capsule())
-                                .foregroundStyle(kcalRange == r.label ? .white : .primary)
+                                .frame(minHeight: 44)
+                                .background(kcalRange == r.label ? Palette.amber.opacity(0.35) : Color.white, in: Capsule())
+                                .foregroundStyle(Palette.ink)
+                                .accessibilityAddTraits(kcalRange == r.label ? [.isSelected] : [])
                         }
                     }.padding(.horizontal)
                 }
@@ -96,10 +100,10 @@ struct RecipesView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Recettes du web").font(.inter(.headline)).foregroundStyle(Palette.ink)
                         Text("Les meilleurs sites de recettes, import en un tap")
-                            .font(.inter(.caption)).foregroundStyle(.secondary)
+                            .font(.inter(.caption)).foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,7 +128,7 @@ struct RecipesView: View {
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .fullScreenCover(isPresented: $browsingWeb) { RecipeBrowserView() }
-            .toolbar { Button { if atFreeLimit { showPaywall = true } else { importing = true } } label: { Image(systemName: "plus") } }
+            .toolbar { Button { if atFreeLimit { showPaywall = true } else { importing = true } } label: { Image(systemName: "plus") }.accessibilityLabel("Ajouter une recette") }
             .sheet(isPresented: $showPaywall) { NavigationStack { PaywallView() } }
             .sheet(isPresented: $importing) { ImportView() }
         }
@@ -152,7 +156,7 @@ struct RecipeDetail: View {
         min >= 60 ? "\(min / 60) h\(min % 60 > 0 ? " \(min % 60) min" : "")" : "\(min) min"
     }
     func chip(_ v: String, _ l: String, _ c: Color) -> some View {
-        VStack(spacing: 2) { Text(v).font(.inter(.headline).monospacedDigit()); Text(l).font(.inter(.caption2)).foregroundStyle(.secondary) }
+        VStack(spacing: 2) { Text(v).font(.inter(.headline).monospacedDigit()); Text(l).font(.inter(.caption2)).foregroundStyle(Palette.muted) }
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -174,7 +178,7 @@ struct RecipeDetail: View {
                     chip("\(Int(r.m.kcal))", "kcal", Palette.primary); chip("\(Int(r.m.p)) g", "protéines", Palette.coral)
                     chip("\(Int(r.m.l)) g", "lipides", Palette.amber); chip("\(Int(r.m.g)) g", "glucides", Palette.teal)
                 }
-                Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 if (r.prepMinutes ?? 0) > 0 || (r.cookMinutes ?? 0) > 0 {
                     HStack(spacing: 16) {
                         if let p = r.prepMinutes, p > 0 { Label("Préparation \(durationLabel(p))", systemImage: "timer") }
@@ -232,21 +236,21 @@ struct RecipeDetail: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .keyboardDismissToolbar()
-        .background(Color(.systemGroupedBackground)).navigationBarTitleDisplayMode(.inline)
+        .background(Palette.cream).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     var x = r; x.isFavorite = !(x.isFavorite ?? false); store.put(x)
                 } label: {
                     Image(systemName: r.isFavorite == true ? "heart.fill" : "heart")
-                        .foregroundStyle(r.isFavorite == true ? Palette.coral : .primary)
+                        .foregroundStyle(r.isFavorite == true ? Palette.coral : Palette.ink)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Modifier", systemImage: "pencil") { editing = true }
                 Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = true }
-            } label: { Image(systemName: "ellipsis.circle") }
+            } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Options de la recette")
             }
         }
         .sheet(isPresented: $editing) { RecipeEditorView(recipe: r) }
@@ -300,10 +304,10 @@ struct RecipeShoppingSheet: View {
                         } label: {
                             HStack {
                                 Image(systemName: excluded.contains(i) ? "circle" : "checkmark.circle.fill")
-                                    .foregroundStyle(excluded.contains(i) ? .secondary : Palette.primary)
+                                    .foregroundStyle(excluded.contains(i) ? Palette.muted : Palette.primary)
                                 Text(scaledIngredient(ing, from: recipe.servings, to: servings))
                                     .strikethrough(excluded.contains(i))
-                                    .foregroundStyle(excluded.contains(i) ? .secondary : .primary)
+                                    .foregroundStyle(excluded.contains(i) ? Palette.muted : .primary)
                             }
                         }.buttonStyle(.plain)
                     }
@@ -591,7 +595,7 @@ struct RecipeEditorView: View {
                     HStack { Text("Cuisson (min)"); Spacer(); TextField("0", text: $cook).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90) }
                 }
                 Section {
-                    HStack { Text("Total de la recette"); Spacer(); Text("\(Int((num(kcal) * Double(servings)).rounded())) kcal · P \(Int((num(prot) * Double(servings)).rounded())) · L \(Int((num(lip) * Double(servings)).rounded())) · G \(Int((num(gluc) * Double(servings)).rounded()))").foregroundStyle(.secondary) }
+                    HStack { Text("Total de la recette"); Spacer(); Text("\(Int((num(kcal) * Double(servings)).rounded())) kcal · P \(Int((num(prot) * Double(servings)).rounded())) · L \(Int((num(lip) * Double(servings)).rounded())) · G \(Int((num(gluc) * Double(servings)).rounded()))").foregroundStyle(Palette.muted) }
                     HStack { Text("Calories (kcal)"); Spacer(); TextField("0", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Protéines (g)"); Spacer(); TextField("0", text: $prot).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Lipides (g)"); Spacer(); TextField("0", text: $lip).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
@@ -805,7 +809,7 @@ struct ImportView: View {
                         Button("Créer une recette", action: fridge).disabled(text.isEmpty || busy)
                     }
                 }
-                if busy { HStack { ProgressView(); Text("L’IA prépare votre recette…").foregroundStyle(.secondary) } }
+                if busy { HStack { ProgressView(); Text("L’IA prépare votre recette…").foregroundStyle(Palette.muted) } }
                 if !err.isEmpty { Text(err).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)

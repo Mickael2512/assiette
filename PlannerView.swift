@@ -230,7 +230,7 @@ struct PlannerView: View {
                 if store.recipes.isEmpty {
                     Section {
                         Text("Ajoutez d’abord des recettes dans l’onglet Recettes, puis revenez ici planifier votre semaine.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.muted)
                     }
                 }
                 ForEach(0..<7, id: \.self) { day in
@@ -242,7 +242,7 @@ struct PlannerView: View {
                 Section("Liste de courses") {
                     if shoppingList.isEmpty {
                         Text("Planifiez des recettes pour générer votre liste de courses.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.muted)
                     } else {
                         ForEach(cookRecipes) { r in
                             Stepper(value: Binding(get: { planner.servings(for: r) },
@@ -255,10 +255,10 @@ struct PlannerView: View {
                             Button { planner.toggleChecked(item.key) } label: {
                                 HStack {
                                     Image(systemName: item.checked ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(item.checked ? Palette.primary : .secondary)
+                                        .foregroundStyle(item.checked ? Palette.primary : Palette.muted)
                                     Text(item.count > 1 ? "\(item.display) ×\(item.count)" : item.display)
                                         .strikethrough(item.checked)
-                                        .foregroundStyle(item.checked ? .secondary : .primary)
+                                        .foregroundStyle(item.checked ? Palette.muted : .primary)
                                 }
                             }.buttonStyle(.plain)
                         }
@@ -298,12 +298,12 @@ struct PlannerView: View {
                     Spacer()
                     if let id = planner.recipeID(day: day, meal: meal) {
                         if let r = store.recipes.first(where: { $0.id == id }) {
-                            Text(r.title).foregroundStyle(.secondary).lineLimit(1)
+                            Text(r.title).foregroundStyle(Palette.muted).lineLimit(1)
                         } else {
                             Text("Recette supprimée").foregroundStyle(.red)
                         }
                     } else {
-                        Text("Choisir").foregroundStyle(.secondary)
+                        Text("Choisir").foregroundStyle(Palette.muted)
                     }
                 }
             }.buttonStyle(.plain)
@@ -365,7 +365,7 @@ struct RecipePickerSheet: View {
                             HStack {
                                 Text(r.title).foregroundStyle(.primary)
                                 Spacer()
-                                Text("\(r.servings) pers. · \(Int(r.m.kcal)) kcal").font(.inter(.caption)).foregroundStyle(.secondary)
+                                Text("\(r.servings) pers. · \(Int(r.m.kcal)) kcal").font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
                         }
                     }

@@ -15,7 +15,7 @@ targets:
     platform: iOS
     sources:
       - path: .
-        excludes: ["fr.lproj", "en.lproj", "es.lproj", "it.lproj", "de.lproj", "ru.lproj", "zh-Hans.lproj", "ja.lproj", "project.yml", "build.yml", "ExportOptions.plist", "README.md", ".github", ".git", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements", "WidgetExtension", "WidgetExtension.entitlements"]
+        excludes: ["fr.lproj", "en.lproj", "es.lproj", "it.lproj", "de.lproj", "ru.lproj", "zh-Hans.lproj", "ja.lproj", "project.yml", "build.yml", "ExportOptions.plist", "README.md", "LICENSE", ".github", ".git", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements", "WidgetExtension", "WidgetExtension.entitlements"]
     info:
       path: Config/Info.plist
       properties:
@@ -32,6 +32,7 @@ targets:
         NSPhotoLibraryUsageDescription: Pour choisir une photo de plat ou de page de livre.
         NSRemindersUsageDescription: Pour enregistrer votre liste de courses dans l’app Rappels.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Light
     entitlements:
       path: Assiette.entitlements
       properties:
@@ -56,6 +57,7 @@ targets:
         CFBundleDisplayName: assiette
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIUserInterfaceStyle: Light
         NSExtension:
           NSExtensionAttributes:
             NSExtensionActivationRule: 'SUBQUERY(extensionItems, $extensionItem, SUBQUERY($extensionItem.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text").@count >= 1).@count >= 1'
@@ -83,6 +85,7 @@ targets:
         CFBundleDisplayName: assiette
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIUserInterfaceStyle: Light
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

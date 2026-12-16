@@ -94,6 +94,76 @@ func foodNameMatches(_ name: String, _ keyword: String) -> Bool {
     return false
 }
 
+
+// MARK: - Classement « aliment simple d'abord »
+
+/// Score de simplicité d'un nom d'aliment pour une requête (plus bas =
+/// plus simple, donc plus haut dans la recherche) : pénalités de
+/// préparation (même liste que l'estimateur de recettes, complétée),
+/// bonus cru/nature/aliment moyen. Une pénalité ne compte que si le mot
+/// est dans le nom et absent de la requête (« tomate cuite » cherchée
+/// reste en tête). Tri d'affichage uniquement, données inchangées.
+func simpleFoodScore(name: String, query: String) -> Double {
+    let n = normalizeFoodName(name)
+    let q = normalizeFoodName(query)
+    let penalties = ["plantain", "chevre", "brebis", "jument", "sauvage", "pilon",
+        "grisons", "orge", "avoine", "allongee", "cerise", "cuit", "cuite", "cuits",
+        "cuites", "conserve", "appertise", "appertisee", "appertises", "sirop", "preemballe",
+        "preemballee", "rayon", "surgele", "surgelee", "deshydrate", "deshydratee", "puree",
+        "rillettes", "marinade", "fume", "fumee", "grille", "grillee", "roti", "rotie",
+        "frit", "frite", "pane", "instantane", "precuis", "bouilli", "bouillie",
+        "concentre", "concentree", "coulis", "confiture", "nectar", "jus", "aromatise",
+        "aromatisee", "sucre", "sucree", "en sauce", "farci", "farcie", "bebe",
+        "nourrisson", "belle helene", "poudre", "chausson", "gateau", "tarte", "confit",
+        "marine", "marinee", "sale", "salee", "au lait", "a la creme", "en boite",
+        "egoutte", "egouttee"]
+    var score = 0.0
+    for w in penalties where n.contains(" \(w) ") && !q.contains(" \(w) ") {
+        score += 4
+    }
+    // Cas particuliers : « pomme » ne doit pas ramener la pomme de terre,
+    // « oeuf » ne doit pas ramener le blanc/jaune avant l'œuf entier.
+    if q.contains(" pomme ") && !q.contains(" terre ") && n.contains(" pomme de terre ") {
+        score += 8
+    }
+    if q.contains(" oeuf ") || q.contains(" oeufs ") {
+        for w in ["blanc", "jaune"] where n.contains(" \(w) ") && !q.contains(" \(w) ") {
+            score += 6
+        }
+    }
+    if ["cru", "crue", "crus", "crues"].contains(where: { n.contains(" \($0) ") }) {
+        score -= 3
+    }
+    if n.contains(" nature ") { score -= 2 }
+    if n.contains(" aliment moyen ") { score -= 2 }
+    if n.contains(" frais ") || n.contains(" fraiche ") { score -= 1 }
+    let words = n.split(separator: " ").count
+    if words > 4 { score += min(4, Double(words - 4) * 0.5) }
+    return score
+}
+
+/// Rang de correspondance nom/requête, frontière de mot exigée
+/// (« poire » ne correspond pas à « poireau ») : 0 exact, 1 commence
+/// par la requête, 2 contient la requête en mots entiers, 3 contient
+/// en sous-chaîne (marques composées), 4 sinon.
+func foodNameRank(name: String, query: String) -> Int {
+    let n = normalizeFoodName(name).trimmingCharacters(in: .whitespaces)
+    let q = normalizeFoodName(query).trimmingCharacters(in: .whitespaces)
+    guard !q.isEmpty else { return 4 }
+    let singular = q.split(separator: " ").map { w -> String in
+        let s = String(w)
+        return s.count > 2 && s.hasSuffix("s") ? String(s.dropLast()) : s
+    }.joined(separator: " ")
+    for query in [q, singular] {
+        if n == query { return 0 }
+        if n.hasPrefix(query + " ") { return 1 }
+        if n.contains(" " + query + " ") || n.hasSuffix(" " + query) { return 2 }
+    }
+    if n.replacingOccurrences(of: " ", with: "")
+        .contains(q.replacingOccurrences(of: " ", with: "")) { return 3 }
+    return 4
+}
+
 // MARK: - Densités (g par ml) pour le repli volumique
 
 /// Densité en g/ml d'après le nom de l'aliment (1,0 par défaut :
@@ -185,6 +255,7 @@ private let unitWeights: [(keys: [String], grams: Double)] = [
     (["boudoir"], 8),
     // Bonbons et chocolats
     (["barre chocolatee", "barre de chocolat"], 45),
+    (["tablette de chocolat", "chocolat tablette"], 100),
     (["carre de chocolat", "chocolat"], 5),
     (["bonbon"], 5),
     (["dragee"], 3),
@@ -200,14 +271,17 @@ private let unitWeights: [(keys: [String], grams: Double)] = [
     (["bacon"], 15),
     (["compote"], 100),
     (["oeuf de caille"], 10),
+    (["blanc d'oeuf"], 33),
+    (["jaune d'oeuf"], 17),
     (["oeuf"], 60),
     (["pomme de terre"], 150),
     (["pomme"], 150),
     (["banane"], 120),
     (["orange"], 150),
     (["kiwi"], 75),
-    (["yaourt"], 125),
-    (["tranche de pain", "pain blanc", "pain complet", "pain de campagne", "pain de mie", "pain aux cereales", "baguette"], 30),
+    (["yaourt", "lait fermente", "yogurt", "yoghurt"], 125),
+    (["soupe", "soup", "veloute", "bouillon"], 250),
+    (["tranche de pain", "pain blanc", "pain complet", "pain de campagne", "pain de mie", "pain aux cereales", "baguette", "pain"], 30),
     (["tranche de jambon"], 40),
     (["tranche de fromage"], 20),
     (["biscuit"], 10),
@@ -285,7 +359,16 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
         .contains(where: { foodNameMatches(foodName, $0) }) {
         return qty > 1 ? "tranches" : "tranche"
     }
-    if foodNameMatches(foodName, "yaourt") || foodNameMatches(foodName, "compote") { return qty > 1 ? "pots" : "pot" }
+    if foodNameMatches(foodName, "tablette de chocolat") || foodNameMatches(foodName, "chocolat tablette") {
+        return qty > 1 ? "tablettes" : "tablette"
+    }
+    if foodNameMatches(foodName, "chocolat") { return qty > 1 ? "carrés" : "carré" }
+    if ["soupe", "soup", "veloute", "bouillon"].contains(where: { foodNameMatches(foodName, $0) }) {
+        return qty > 1 ? "bols" : "bol"
+    }
+    if ["yaourt", "lait fermente", "yogurt", "yoghurt", "compote"].contains(where: { foodNameMatches(foodName, $0) }) {
+        return qty > 1 ? "pots" : "pot"
+    }
     if foodNameMatches(foodName, "gousse d'ail") { return qty > 1 ? "gousses" : "gousse" }
     if foodNameMatches(foodName, "biscuit") { return qty > 1 ? "biscuits" : "biscuit" }
     if isFruit(foodName) { return qty > 1 ? "fruits" : "fruit" }
@@ -296,7 +379,7 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
 /// l'unité « unité » n'est alors pas proposée).
 func unitWeight(for foodName: String) -> Double? {
     // Pas de pièce pour les jus, confitures, compotes, sirops…
-    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "soupe", "soup", "chocolat chaud", "hot chocolate"] {
+    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "chocolat chaud", "hot chocolate"] {
         if foodNameMatches(foodName, bad) { return nil }
     }
     // Une boisson ne se compte pas en pièce (« cidre de pomme » n'est
@@ -350,7 +433,8 @@ func gramsPerUnit(_ unit: PortionUnit, foodName: String) -> Double? {
 /// correspondrait à l'article anglais de n'importe quel nom.
 func isDrink(_ foodName: String) -> Bool {
     // Solides et poudres qui contiennent un mot de boisson.
-    for bad in ["chocolat au lait", "milk chocolate", "lait concentre",
+    for bad in ["yaourt", "yogurt", "yoghurt", "lait fermente", "fromage blanc",
+                "chocolat au lait", "milk chocolate", "lait concentre",
                 "condensed milk", "lait en poudre", "milk powder",
                 "powdered milk", "cafe en grains", "coffee beans",
                 "cafe moulu", "ground coffee", "cafe soluble",
@@ -502,6 +586,7 @@ func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1) ->
 /// Quantité affichée à la française, zéros superflus enlevés
 /// (« 2,5 », « 0,25 », « 100 »).
 func formatQty(_ q: Double) -> String {
+    let q = q.isFinite ? min(max(q, 0), 100000) : 0
     if q == q.rounded() { return "\(Int(q))" }
     var s = String(format: "%.2f", q).replacingOccurrences(of: ".", with: ",")
     while s.hasSuffix("0") { s.removeLast() }
@@ -518,7 +603,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     let label = customLabel ?? unitDisplayLabel(unit, foodName: foodName, qty: qty)
     let g = unit == .portion ? portionGrams : gramsPerUnit(unit, foodName: foodName)
     guard let g else { return "\(q) \(label)" }
-    return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
+    return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
 
 
