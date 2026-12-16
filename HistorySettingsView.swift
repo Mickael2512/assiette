@@ -774,11 +774,13 @@ struct SettingsView: View {
                 Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(.secondary)
                 Toggle("Déduire l'activité du budget", isOn: $healthActivityDeduct)
                     .disabled(!healthSync)
+                Text("Votre niveau d'activité du profil compte déjà vos calories brûlées du quotidien. Activez cette option surtout pour un sport en plus de votre journée habituelle, sinon ces calories seraient comptées deux fois.")
+                    .font(.inter(.footnote)).foregroundStyle(.secondary)
                 Stepper("Objectif de pas : \(healthStepsGoal) / jour",
                         value: $healthStepsGoal, in: 1000...20000, step: 500)
                     .disabled(!healthSync)
             } header: { Text("Apple Santé") } footer: {
-                Text("Vos repas sont écrits en détail dans Santé (calories, macros, fibres, sucres, graisses détaillées, vitamines et minéraux quand ils sont connus), uniquement pour les nouveaux ajouts, ainsi que votre eau, vos pesées et votre taille. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil, et votre activité du jour (pas, distance, calories brûlées, exercices) s'affiche sur l'accueil. Par défaut, les calories brûlées ne sont pas déduites du budget : votre niveau d'activité du profil les compte déjà en partie, les déduire aussi compterait double. Activez la déduction seulement si votre profil est sédentaire et que vous voulez que le sport du jour augmente le budget ; seuls les pas, la distance et les exercices sont affichés, seule l'énergie active est déduite, une fois. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
+                Text("Vos repas sont écrits en détail dans Santé (calories, macros, fibres, sucres, graisses détaillées, vitamines et minéraux quand ils sont connus), uniquement pour les nouveaux ajouts, ainsi que votre eau, vos pesées et votre taille. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil, et votre activité du jour (pas, distance, calories brûlées, exercices) s'affiche sur l'accueil. Seuls les pas, la distance et les exercices sont affichés ; si la déduction est activée, seule l'énergie active augmente le budget, une fois. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
             }
         }
         .navigationTitle("Apple Santé")
