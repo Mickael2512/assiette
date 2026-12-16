@@ -302,7 +302,7 @@ struct AddFoodView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(store.isFavorite(name: name, source: source, detail: fav.detail)
-                            ? "Retirer \(name) des favoris" : "Ajouter \(name) aux favoris")
+                            ? String(format: String(localized: "Retirer %@ des favoris"), name) : String(format: String(localized: "Ajouter %@ aux favoris"), name))
     }
 
     /// Toucher un favori ouvre le sélecteur de quantité comme un résultat OFF
@@ -729,7 +729,7 @@ struct AddFoodView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(meal.name).font(.inter(.body, .medium))
-                            Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
+                            Text(String(localized: "\(meal.items.count) aliment") + " · \(Int(meal.totalKcal)) kcal")
                                 .font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
@@ -798,7 +798,7 @@ struct AddFoodView: View {
                         Button { store.removeFavorite(f.id) } label: {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
-                        .accessibilityLabel("Retirer \(f.name) des favoris")
+                        .accessibilityLabel(String(format: String(localized: "Retirer %@ des favoris"), f.name))
                         plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source)) }
                     }
                 }

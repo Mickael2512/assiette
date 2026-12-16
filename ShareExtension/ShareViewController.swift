@@ -18,7 +18,7 @@ final class ShareViewController: UIViewController {
         overrideUserInterfaceStyle = .light
         view.backgroundColor = UIColor(red: 1.0, green: 0.973, blue: 0.925, alpha: 1)
         messageLabel.textColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1)
-        messageLabel.text = "Envoi vers assiette…"
+        messageLabel.text = NSLocalizedString("Envoi vers assiette…", comment: "")
         messageLabel.font = .preferredFont(forTextStyle: .headline)
         messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
@@ -38,7 +38,7 @@ final class ShareViewController: UIViewController {
 
     private func collect() {
         guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-            return finish("Rien à envoyer.")
+            return finish(NSLocalizedString("Rien à envoyer.", comment: ""))
         }
         let providers = items.flatMap { $0.attachments ?? [] }
         loadFirst(providers, type: "public.url") { [weak self] value in
@@ -53,7 +53,7 @@ final class ShareViewController: UIViewController {
                     if let text = textValue as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         self.save(url: nil, text: text)
                     } else {
-                        self.finish("Aucun lien ni texte trouvé.")
+                        self.finish(NSLocalizedString("Aucun lien ni texte trouvé.", comment: ""))
                     }
                 }
             }
@@ -82,12 +82,12 @@ final class ShareViewController: UIViewController {
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
             let file = dir.appendingPathComponent(fileName)
             if (try? data.write(to: file, options: .atomic)) != nil {
-                return finish("Recette envoyée vers assiette.")
+                return finish(NSLocalizedString("Recette envoyée vers assiette.", comment: ""))
             }
         }
         // Repli : groupe d'apps indisponible (sideload non configuré).
         UIPasteboard.general.string = url ?? text
-        finish("Groupe d'apps indisponible : lien copié dans le presse-papiers. Collez-le dans assiette, onglet Recettes.")
+        finish(NSLocalizedString("Groupe d'apps indisponible : lien copié dans le presse-papiers. Collez-le dans assiette, onglet Recettes.", comment: ""))
     }
 
     private func finish(_ message: String) {

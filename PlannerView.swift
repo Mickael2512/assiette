@@ -34,7 +34,7 @@ enum ShoppingList {
                 try eventStore.save(reminder, commit: false)
             }
             try eventStore.commit()
-            return "Liste envoyée dans Rappels (\(lines.count) article\(lines.count > 1 ? "s" : ""))."
+            return String(localized: "Liste envoyée dans Rappels (\(lines.count) article).")
         } catch {
             return "Envoi impossible, réessayez."
         }

@@ -70,7 +70,7 @@ struct OnboardingView: View {
             return nameTrimmed.isEmpty && !firstName.isEmpty ? "Indiquez votre prénom." : nil
         case .birth:
             return (birthDate > Date() || profileAge < 16 || profileAge > 100)
-                ? "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans)." : nil
+                ? String(localized: "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans).") : nil
         case .height:
             if heightText.isEmpty { return nil }
             guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
@@ -391,23 +391,23 @@ struct OnboardingView: View {
             VStack(spacing: 12) {
                 ForEach([0.25, 0.5, 0.75], id: \.self) { value in
                     ChoiceCard(title: "\(String(format: "%g", value).replacingOccurrences(of: ".", with: ",")) kg par semaine",
-                               detail: value == 0.5 ? "Le rythme le plus courant" : nil,
+                               detail: value == 0.5 ? String(localized: "Le rythme le plus courant") : nil,
                                selected: pace == value) { pace = value }
                 }
             }
-            bigField("Poids cible (facultatif)", text: $targetWeightText,
+            bigField(String(localized: "Poids cible (facultatif)"), text: $targetWeightText,
                      unit: "kg", keyboard: .decimalPad)
         }
     }
 
     @ViewBuilder var countryPage: some View {
-        question(title: "Dans quel pays mangez-vous ?",
-                 subtitle: "Les aliments proposés en premier seront ceux de ce pays. Automatique suit la langue de votre iPhone.",
+        question(title: String(localized: "Dans quel pays mangez-vous ?"),
+                 subtitle: String(localized: "Les aliments proposés en premier seront ceux de ce pays. Automatique suit la langue de votre iPhone."),
                  error: nil) {
             VStack(spacing: 12) {
                 ForEach(FoodCountry.allCases, id: \.rawValue) { country in
                     ChoiceCard(title: country.title,
-                               detail: country == .auto ? "Selon la langue de l'iPhone" : nil,
+                               detail: country == .auto ? String(localized: "Selon la langue de l'iPhone") : nil,
                                selected: foodCountry == country.rawValue) {
                         foodCountry = country.rawValue
                         Ciqual.load()
@@ -419,7 +419,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var recapPage: some View {
         question(title: "Vos objectifs",
-                 subtitle: "Calculés d'après votre profil. Modifiables à tout moment dans Réglages.",
+                 subtitle: String(localized: "Calculés d'après votre profil. Modifiables à tout moment dans Réglages."),
                  error: nil) {
             if let r = recommendation, let p = builtProfile {
                 VStack(alignment: .leading, spacing: 14) {
@@ -435,7 +435,7 @@ struct OnboardingView: View {
                         .font(.inter(.footnote))
                         .foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                     if let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
-                        Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
+                        Text(String(localized: "À ce rythme, environ \(weeks) semaine pour atteindre \(String(format: "%.0f", target)) kg."))
                             .font(.inter(.footnote))
                             .foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                     }
@@ -464,8 +464,8 @@ struct OnboardingView: View {
     // MARK: - Apple Santé
 
     @ViewBuilder var healthPage: some View {
-        question(title: "Connecter Apple Santé ?",
-                 subtitle: "assiette écrira dans Santé vos repas en détail (calories, macros, fibres, vitamines et minéraux connus), votre eau, vos pesées et votre taille, et lira votre poids et votre activité (pas, distance, calories brûlées, exercices). Rien n'est utilisé pour la publicité, et vous pourrez révoquer l'accès à tout moment.",
+        question(title: String(localized: "Connecter Apple Santé ?"),
+                 subtitle: String(localized: "assiette écrira dans Santé vos repas en détail (calories, macros, fibres, vitamines et minéraux connus), votre eau, vos pesées et votre taille, et lira votre poids et votre activité (pas, distance, calories brûlées, exercices). Rien n'est utilisé pour la publicité, et vous pourrez révoquer l'accès à tout moment."),
                  error: nil) {
             VStack(spacing: 12) {
                 Button {
@@ -485,7 +485,7 @@ struct OnboardingView: View {
                 } label: {
                     HStack {
                         Image(systemName: "heart.fill").foregroundStyle(Palette.coral)
-                        Text(healthBusy ? "Connexion…" : "Connecter Apple Santé")
+                        Text(healthBusy ? "Connexion…" : String(localized: "Connecter Apple Santé"))
                             .font(.inter(.headline, .bold)).foregroundStyle(Palette.ink)
                         Spacer()
                         if healthChoice == "connected" {
@@ -500,8 +500,8 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(healthBusy)
-                ChoiceCard(title: "Plus tard",
-                           detail: "Vous pourrez l'activer dans Réglages → Apple Santé",
+                ChoiceCard(title: String(localized: "Plus tard"),
+                           detail: String(localized: "Vous pourrez l'activer dans Réglages → Apple Santé"),
                            selected: healthChoice == "later") {
                     UserDefaults.standard.set(false, forKey: "healthSyncEnabled")
                     healthChoice = "later"
@@ -518,14 +518,14 @@ struct OnboardingView: View {
 
     @ViewBuilder var aiConsentPage: some View {
         question(title: "L'intelligence artificielle",
-                 subtitle: "Photo de plat, texte décrivant un repas, texte ou photo de recette à importer, résumé de votre journée ou de votre semaine avec vos objectifs pour l'analyse : le contenu que vous soumettez est envoyé, via notre serveur relais hébergé chez Cloudflare, à l'un des prestataires suivants, selon celui qui répond : Google (Gemini), Z.ai (GLM), Cloudflare Workers AI (modèles Llama de Meta) et, s'il est activé, Groq, uniquement pour produire la réponse. Sur iPhone compatible, le texte peut aussi être traité sur l'appareil par le modèle d'Apple, sans envoi. Selon le service qui répond, il peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. Jamais de publicité, jamais de vente de données. Aucune clé à saisir. N'envoyez pas d'informations sensibles ou identifiantes.",
+                 subtitle: String(localized: "Photo de plat, texte décrivant un repas, texte ou photo de recette à importer, résumé de votre journée ou de votre semaine avec vos objectifs pour l'analyse : le contenu que vous soumettez est envoyé, via notre serveur relais hébergé chez Cloudflare, à l'un des prestataires suivants, selon celui qui répond : Google (Gemini), Z.ai (GLM), Cloudflare Workers AI (modèles Llama de Meta) et, s'il est activé, Groq, uniquement pour produire la réponse. Sur iPhone compatible, le texte peut aussi être traité sur l'appareil par le modèle d'Apple, sans envoi. Selon le service qui répond, il peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. Jamais de publicité, jamais de vente de données. Aucune clé à saisir. N'envoyez pas d'informations sensibles ou identifiantes."),
                  error: nil) {
             VStack(spacing: 12) {
                 ChoiceCard(title: "J'accepte",
-                           detail: "Les fonctions d'IA seront disponibles avec Premium",
+                           detail: String(localized: "Les fonctions d'IA seront disponibles avec Premium"),
                            selected: aiChoice == true) { aiChoice = true }
                 ChoiceCard(title: "Je refuse",
-                           detail: "L'IA sera désactivée, le reste de l'app fonctionne normalement",
+                           detail: String(localized: "L'IA sera désactivée, le reste de l'app fonctionne normalement"),
                            selected: aiChoice == false) { aiChoice = false }
                 Text(healthDisclaimer)
                     .font(.inter(.footnote))
@@ -538,7 +538,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var premiumPage: some View {
         question(title: "assiette premium",
-                 subtitle: "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays.",
+                 subtitle: String(localized: "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays."),
                  error: nil) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
@@ -577,7 +577,7 @@ struct OnboardingView: View {
     @ViewBuilder var donePage: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("🍋").font(.inter(size: 56, weight: .bold))
-            Text(nameTrimmed.isEmpty ? "C'est parti !" : "C'est parti, \(nameTrimmed) !")
+            Text(nameTrimmed.isEmpty ? String(localized: "C'est parti !") : String(format: String(localized: "C'est parti, %@ !"), nameTrimmed))
                 .font(.inter(.largeTitle, .heavy)).foregroundStyle(Palette.ink)
             Text("Ajoutez votre premier repas : recherche, photo, code-barres ou description en texte.")
                 .font(.inter(.body)).foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))

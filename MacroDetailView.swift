@@ -95,7 +95,7 @@ struct MacroDetailView: View {
     /// « 28 % des calories », plus « · objectif 144 g » si objectif fourni.
     func macroDetail(_ value: Double, kcalPerGram: Double, goalValue: Double?) -> String {
         var s = "\(Int(percent(value * kcalPerGram).rounded())) % des calories"
-        if let goalValue { s += " · objectif \(Int(goalValue.rounded())) g" }
+        if let goalValue { s += String(format: String(localized: " · objectif %lld g"), Int(goalValue.rounded())) }
         return s
     }
 

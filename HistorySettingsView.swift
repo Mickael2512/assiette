@@ -265,7 +265,7 @@ struct SettingsView: View {
     }
     var profileValidationMessage: String? {
         if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Indiquez votre prénom." }
-        if birthDate > Date() || profileAge > 100 || (profileAge < 16 && !birthDateUnchanged) { return "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans)." }
+        if birthDate > Date() || profileAge > 100 || (profileAge < 16 && !birthDateUnchanged) { return String(localized: "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans).") }
         guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
         guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
         guard targetWeightFieldValid else { return "Indiquez un poids cible entre 30 et 250 kg (ou laissez vide)." }
@@ -339,13 +339,13 @@ struct SettingsView: View {
         let f = FastingSettings(mode: fastingMode, windowStartHour: hour, windowStartMinute: minute, customFastingHours: customFastingHours)
         guard let eat = f.eatingHours, let fast = f.fastingHours else { return "" }
         let end = (f.windowStartHour + eat) % 24
-        return "Fenêtre de repas : \(String(format: "%02d:%02d", f.windowStartHour, f.windowStartMinute)) – \(String(format: "%02d:%02d", end, f.windowStartMinute)) (\(eat) h) · jeûne \(fast) h."
+        return String(format: String(localized: "Fenêtre de repas : %@ – %@ (%lld h) · jeûne %lld h."), String(format: "%02d:%02d", f.windowStartHour, f.windowStartMinute), String(format: "%02d:%02d", end, f.windowStartMinute), eat, fast)
     }
     var healthStatusText: String {
         switch healthStatus {
         case .unknown: return "Autorisation non demandée."
         case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
-        case .authorized: return "Autorisé : repas détaillés, eau, pesées et taille sont envoyés vers Santé ; votre poids et votre activité Santé sont lus."
+        case .authorized: return String(localized: "Autorisé : repas détaillés, eau, pesées et taille sont envoyés vers Santé ; votre poids et votre activité Santé sont lus.")
         case .denied: return "Refusé : autorisez assiette dans Réglages > Santé > Accès aux données."
         }
     }
@@ -405,7 +405,7 @@ struct SettingsView: View {
                 }
                 Section("Premium") {
                     NavigationLink { PaywallView() } label: {
-                        settingsRow("assiette premium", icon: "crown.fill", value: "En France :\n1,99 €/mois · 19,99 €/an")
+                        settingsRow("assiette premium", icon: "crown.fill", value: String(localized: "En France :\n1,99 €/mois · 19,99 €/an"))
                     }
                 }
                 Section("Autre") {
@@ -485,7 +485,7 @@ struct SettingsView: View {
 
     // MARK: - Support (problème / suggestion)
 
-    var supportSubject: String { "assiette — problème / suggestion" }
+    var supportSubject: String { String(localized: "assiette — problème / suggestion") }
 
     /// Corps pré-rempli : espace libre en haut pour écrire, informations
     /// techniques en bas pour aider au diagnostic.
@@ -494,7 +494,7 @@ struct SettingsView: View {
         \n\n
         —
         assiette \(appVersion)
-        Modèle : \(deviceModelIdentifier)
+        \(String(format: String(localized: "Modèle : %@"), deviceModelIdentifier))
         iOS : \(UIDevice.current.systemVersion)
         """
     }
@@ -707,7 +707,7 @@ struct SettingsView: View {
                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
                 if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
-                    Text("À ce rythme, environ \(weeks) semaine\(weeks > 1 ? "s" : "") pour atteindre \(target, specifier: "%.0f") kg.")
+                    Text(String(localized: "À ce rythme, environ \(weeks) semaine pour atteindre \(String(format: "%.0f", target)) kg."))
                         .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
             } footer: {
@@ -731,7 +731,7 @@ struct SettingsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             if let r = recalcResult {
-                Text("\(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus.")
+                Text(String(format: String(localized: "%lld kcal · P %lld g · L %lld g · G %lld g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus."), Int(r.kcal), Int(r.p), Int(r.l), Int(r.g)))
             }
         }
     }
@@ -792,8 +792,9 @@ struct SettingsView: View {
                     .disabled(!healthSync)
                 Text("Votre niveau d'activité du profil compte déjà vos calories brûlées du quotidien. Activez cette option surtout pour un sport en plus de votre journée habituelle, sinon ces calories seraient comptées deux fois.")
                     .font(.inter(.footnote)).foregroundStyle(Palette.muted)
-                Stepper("Objectif de pas : \(healthStepsGoal) / jour",
-                        value: $healthStepsGoal, in: 1000...20000, step: 500)
+                Stepper(value: $healthStepsGoal, in: 1000...20000, step: 500) {
+                    Text(String(format: String(localized: "Objectif de pas : %lld / jour"), healthStepsGoal))
+                }
                     .disabled(!healthSync)
             } header: { Text("Apple Santé") } footer: {
                 Text("Vos repas sont écrits en détail dans Santé (calories, macros, fibres, sucres, graisses détaillées, vitamines et minéraux quand ils sont connus), uniquement pour les nouveaux ajouts, ainsi que votre eau, vos pesées et votre taille. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil, et votre activité du jour (pas, distance, calories brûlées, exercices) s'affiche sur l'accueil. Seuls les pas, la distance et les exercices sont affichés ; si la déduction est activée, seule l'énergie active augmente le budget, une fois. Supprimer ou modifier une entrée du journal supprime aussi les échantillons Santé écrits par assiette pour cette entrée (et réécrit les nouveaux en cas de modification) ; une pesée remplacée le même jour ne crée pas de doublon. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien d'autre n'est effacé.")
@@ -844,7 +845,7 @@ struct SettingsView: View {
                                 get: { MealPlan.percent(m) },
                                 set: { MealPlan.setPercent(m, $0) }),
                                 in: 0...100, step: 5) {
-                                Text("\(MealPlan.percent(m)) % réglés · \(Int((m.share(among: active) * 100).rounded())) % effectifs · \(m.suggestedKcal(dailyGoal: store.goal.kcal, among: active)) kcal")
+                                Text(String(format: String(localized: "%lld %% réglés · %lld %% effectifs · %lld kcal"), MealPlan.percent(m), Int((m.share(among: active) * 100).rounded()), m.suggestedKcal(dailyGoal: store.goal.kcal, among: active)))
                                     .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                         }
@@ -908,7 +909,7 @@ struct SettingsView: View {
                     }
                     Stepper("Volume : \(glassMl) ml", value: $glassMl, in: 50...2000, step: 50)
                 } header: { Text("Verre") } footer: {
-                    Text("Chaque goutte de la carte Eau vaut un \(glassLabel.lowercased()) de \(glassMl) ml.")
+                    Text(String(format: String(localized: "Chaque goutte de la carte Eau vaut un %@ de %lld ml."), NSLocalizedString(glassLabel, comment: "").lowercased(), glassMl))
                 }
             }
         }

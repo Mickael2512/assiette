@@ -152,7 +152,7 @@ struct TodayView: View {
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .font(.inter(size: 48, weight: .bold)).foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
-                    Text(budget >= t.kcal ? "\(unitEnergy) restantes" : "\(unitEnergy) en trop")
+                    Text(String(format: budget >= t.kcal ? String(localized: "%@ restantes") : String(localized: "%@ en trop"), unitEnergy))
                         .font(.inter(.caption)).foregroundStyle(Palette.muted)
                     Text("\(Int(Units.energyValue(t.kcal).rounded())) / \(Int(Units.energyValue(budget).rounded())) \(unitEnergy)")
                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
@@ -169,7 +169,7 @@ struct TodayView: View {
                 macroPill("Glucides", t.g, g.g, Palette.teal)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Macros du jour : protéines \(Int(t.p)) sur \(Int(g.p)) grammes, lipides \(Int(t.l)) sur \(Int(g.l)) grammes, glucides \(Int(t.g)) sur \(Int(g.g)) grammes")
+            .accessibilityLabel(String(format: String(localized: "Macros du jour : protéines %lld sur %lld grammes, lipides %lld sur %lld grammes, glucides %lld sur %lld grammes"), Int(t.p), Int(g.p), Int(t.l), Int(g.l), Int(t.g), Int(g.g)))
             Button { showDayAnalysis = true } label: {
                 Label("Analyser ma journée", systemImage: "sparkles")
                     .font(.inter(.subheadline, .semibold))
@@ -192,7 +192,7 @@ struct TodayView: View {
         .contentShape(Rectangle())
         .onTapGesture { showDayMacros = true }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Budget du jour : \(Int(t.kcal)) calories consommées sur \(Int(budget)), \(Int(abs(budget - t.kcal))) \(budget >= t.kcal ? "restantes" : "en trop")")
+            .accessibilityLabel(String(format: budget >= t.kcal ? String(localized: "Budget du jour : %lld calories consommées sur %lld, %lld restantes") : String(localized: "Budget du jour : %lld calories consommées sur %lld, %lld en trop"), Int(t.kcal), Int(budget), Int(abs(budget - t.kcal))))
     }
 
     func macroPill(_ name: String, _ v: Double, _ goal: Double, _ color: Color) -> some View {
@@ -438,7 +438,7 @@ struct TodayView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(meal.name).font(.inter(.body, .medium))
-                                Text("\(meal.items.count) aliment\(meal.items.count > 1 ? "s" : "") · \(Int(meal.totalKcal)) kcal")
+                                Text(String(localized: "\(meal.items.count) aliment") + " · \(Int(meal.totalKcal)) kcal")
                                     .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                             Spacer()
@@ -524,7 +524,7 @@ struct TodayView: View {
             HStack {
                 Label("Activité", systemImage: "figure.walk").font(.inter(.headline))
                 Spacer()
-                Text("\(Int(activity.steps)) / \(goal) pas")
+                Text(String(format: String(localized: "%lld / %lld pas"), Int(activity.steps), goal))
                     .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
             }
             ProgressView(value: min(activity.steps, Double(goal)), total: Double(goal))
@@ -533,7 +533,7 @@ struct TodayView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                 : AnyLayout(HStackLayout(spacing: 14))
             activityLayout {
-                Label("\(Int(Units.energyValue(activity.activeKcal).rounded())) \(unitEnergy) brûlées",
+                Label(String(format: String(localized: "%lld %@ brûlées"), Int(Units.energyValue(activity.activeKcal).rounded()), unitEnergy),
                       systemImage: "flame.fill")
                 if activity.distanceKm > 0 {
                     Label(String(format: "%.1f km", activity.distanceKm)
@@ -548,7 +548,7 @@ struct TodayView: View {
             .font(.inter(.footnote).monospacedDigit())
             .foregroundStyle(Palette.muted)
             if activityBudgetKcal > 0 {
-                Text("Activité déduite du budget : +\(Int(Units.energyValue(activityBudgetKcal).rounded())) \(unitEnergy)")
+                Text(String(format: String(localized: "Activité déduite du budget : +%lld %@"), Int(Units.energyValue(activityBudgetKcal).rounded()), unitEnergy))
                     .font(.inter(.caption)).foregroundStyle(Palette.muted)
             }
         }
@@ -623,7 +623,7 @@ struct TodayView: View {
                                     .font(.inter(.title2)).foregroundStyle(Palette.primary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Reprendre les repas d'hier").font(.inter(.body, .semibold))
-                                    Text("\(yesterdayEntries.count) aliment\(yesterdayEntries.count > 1 ? "s" : "") · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
+                                    Text(String(localized: "\(yesterdayEntries.count) aliment") + " · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
                                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()

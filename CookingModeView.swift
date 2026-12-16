@@ -187,7 +187,7 @@ struct CookingModeView: View {
     var ingredientsPage: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Ingrédients").font(.inter(.largeTitle, .bold))
-            Text("Pour \(recipe.servings) portion\(recipe.servings > 1 ? "s" : "")")
+            Text(String(localized: "Pour \(recipe.servings) portion"))
                 .font(.inter(.subheadline)).foregroundStyle(Palette.muted)
             VStack(alignment: .leading, spacing: 10) {
                 if recipe.ingredients.isEmpty {
@@ -240,7 +240,7 @@ struct CookingModeView: View {
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.bordered)
-                                .accessibilityLabel(t.running ? "Mettre le minuteur en pause" : "Reprendre le minuteur")
+                                .accessibilityLabel(t.running ? String(localized: "Mettre le minuteur en pause") : String(localized: "Reprendre le minuteur"))
                             }
                         }
                     }

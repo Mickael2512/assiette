@@ -24,7 +24,7 @@ enum AI {
             let store = await PremiumStore()
             await store.refreshStatus()
             guard await store.isPremium else {
-                throw AIError.bad("Cette fonction fait partie d'assiette premium (en France : 1,99 €/mois ou 19,99 €/an, prix selon le pays). Activez-la dans Réglages → assiette premium.")
+                throw AIError.bad(String(localized: "Cette fonction fait partie d'assiette premium (en France : 1,99 €/mois ou 19,99 €/an, prix selon le pays). Activez-la dans Réglages → assiette premium."))
             }
         }
         guard AIConsent.granted else {

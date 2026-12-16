@@ -179,7 +179,7 @@ struct RecipeDetail: View {
                     chip("\(Int(r.m.kcal))", "kcal", Palette.primary); chip("\(Int(r.m.p)) g", "protéines", Palette.coral)
                     chip("\(Int(r.m.l)) g", "lipides", Palette.amber); chip("\(Int(r.m.g)) g", "glucides", Palette.teal)
                 }
-                Text("Valeurs par portion · \(r.servings) portion\(r.servings > 1 ? "s" : "")").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text(String(localized: "Valeurs par portion · \(r.servings) portion")).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 if (r.prepMinutes ?? 0) > 0 || (r.cookMinutes ?? 0) > 0 {
                     HStack(spacing: 16) {
                         if let p = r.prepMinutes, p > 0 { Label("Préparation \(durationLabel(p))", systemImage: "timer") }
@@ -189,7 +189,7 @@ struct RecipeDetail: View {
                 block("Ingrédients") {
                     Stepper(value: Binding(get: { servingsShown ?? r.servings },
                                            set: { servingsShown = $0 }), in: 1...20) {
-                        Text("Pour \(servingsShown ?? r.servings) personne\((servingsShown ?? r.servings) > 1 ? "s" : "")")
+                        Text(String(localized: "Pour \(servingsShown ?? r.servings) personne"))
                             .font(.inter(.subheadline, .medium))
                     }
                     ForEach(r.ingredients, id: \.self) { Text("• \(scaledIngredient($0, from: r.servings, to: servingsShown ?? r.servings))") }
@@ -246,7 +246,7 @@ struct RecipeDetail: View {
                     Image(systemName: r.isFavorite == true ? "heart.fill" : "heart")
                         .foregroundStyle(r.isFavorite == true ? Palette.coral : Palette.ink)
                 }
-                .accessibilityLabel(r.isFavorite == true ? "Retirer des favoris" : "Ajouter aux favoris")
+                .accessibilityLabel(r.isFavorite == true ? String(localized: "Retirer des favoris") : String(localized: "Ajouter aux favoris"))
             }
             ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -294,7 +294,7 @@ struct RecipeShoppingSheet: View {
             List {
                 Section {
                     Stepper(value: $servings, in: 1...50) {
-                        Text("Pour \(servings) personne\(servings > 1 ? "s" : "")")
+                        Text(String(localized: "Pour \(servings) personne"))
                     }
                 } footer: {
                     Text("Décochez ce que vous avez déjà : seuls les ingrédients cochés partent dans Rappels.")
@@ -604,7 +604,7 @@ struct RecipeEditorView: View {
                     HStack { Text("Glucides (g)"); Spacer(); TextField("0", text: $gluc).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                 } header: { Text("Macros par portion") } footer: {
                     Text(recalcNotice.isEmpty
-                         ? "Recalculées automatiquement quand un ingrédient est ajouté, retiré ou modifié. Vous pouvez aussi les ajuster à la main."
+                         ? String(localized: "Recalculées automatiquement quand un ingrédient est ajouté, retiré ou modifié. Vous pouvez aussi les ajuster à la main.")
                          : recalcNotice)
                 }
                 Section("Ingrédients") {
@@ -679,14 +679,14 @@ struct RecipeEditorView: View {
         var delta = Macros()
         for line in added {
             guard let m = RecipeIngredientMacros.estimate(line: line) else {
-                recalcNotice = "Recalcul impossible pour « \(line) » : précisez la quantité ou ajustez les macros à la main."
+                recalcNotice = String(format: String(localized: "Recalcul impossible pour « %@ » : précisez la quantité ou ajustez les macros à la main."), line)
                 return
             }
             delta = delta + m
         }
         for line in removed {
             guard let m = RecipeIngredientMacros.estimate(line: line) else {
-                recalcNotice = "Recalcul impossible pour « \(line) » : ajustez les macros à la main."
+                recalcNotice = String(format: String(localized: "Recalcul impossible pour « %@ » : ajustez les macros à la main."), line)
                 return
             }
             delta = delta + m.scaled(-1)

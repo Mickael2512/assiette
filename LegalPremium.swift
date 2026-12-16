@@ -11,7 +11,7 @@ enum AIConsent {
     }
 }
 
-let healthDisclaimer = "Les valeurs nutritionnelles affichées sont des estimations issues de bases de données publiques et, pour certaines fonctions, de l'intelligence artificielle. Elles peuvent différer des valeurs réelles. assiette ne remplace pas l'avis d'un médecin, d'un diététicien ou d'un autre professionnel de santé. En cas de pathologie, de grossesse, de trouble du comportement alimentaire ou de doute, demandez conseil à un professionnel."
+let healthDisclaimer = String(localized: "Les valeurs nutritionnelles affichées sont des estimations issues de bases de données publiques et, pour certaines fonctions, de l'intelligence artificielle. Elles peuvent différer des valeurs réelles. assiette ne remplace pas l'avis d'un médecin, d'un diététicien ou d'un autre professionnel de santé. En cas de pathologie, de grossesse, de trouble du comportement alimentaire ou de doute, demandez conseil à un professionnel.")
 
 /// Écran présenté une fois, avant tout premier usage de l'IA.
 struct ConsentView: View {
@@ -251,7 +251,7 @@ final class PremiumStore {
                 case .verified(let t): await t.finish()
                 case .unverified(let t, _):
                     await t.finish()
-                    message = "Achat non vérifié par Apple, Premium n'a pas été activé."
+                    message = String(localized: "Achat non vérifié par Apple, Premium n'a pas été activé.")
                 }
                 await refreshStatus()
                 message = isPremium ? "Merci ! Premium est actif." : ""
@@ -285,8 +285,8 @@ struct PaywallView: View {
                 } else if store.products.isEmpty {
                     // Produits non chargés (App Store Connect pas encore
                     // actif ou hors ligne) : prix affichés, réessai possible.
-                    planRow(title: "Mensuel — 1 mois", price: "En France : 1,99 € / mois")
-                    planRow(title: "Annuel — 1 an", price: "En France : 19,99 € / an")
+                    planRow(title: String(localized: "Mensuel — 1 mois"), price: String(localized: "En France : 1,99 € / mois"))
+                    planRow(title: String(localized: "Annuel — 1 an"), price: String(localized: "En France : 19,99 € / an"))
                     if store.loading {
                         ProgressView("Chargement des offres…")
                     } else {
@@ -348,10 +348,10 @@ struct PaywallView: View {
         guard let period = p.subscription?.subscriptionPeriod else { return "" }
         let n = period.value
         switch period.unit {
-        case .day: return n == 1 ? "pour 1 jour" : "pour \(n) jours"
-        case .week: return n == 1 ? "pour 1 semaine" : "pour \(n) semaines"
-        case .month: return n == 1 ? "pour 1 mois" : "pour \(n) mois"
-        case .year: return n == 1 ? "pour 1 an" : "pour \(n) ans"
+        case .day: return String(localized: "pour \(n) jour")
+        case .week: return String(localized: "pour \(n) semaine")
+        case .month: return String(localized: "pour \(n) mois")
+        case .year: return String(localized: "pour \(n) an")
         @unknown default: return ""
         }
     }
