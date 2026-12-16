@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
+      -  name:  Verifier  le  numero  de  build
+        run:  |
+                echo  $((GITHUB_RUN_NUMBER  +  100))
+                grep  -A  1  CFBundleVersion  Config/Info.plist  ShareExtension/Info.plist  WidgetExtension/Info.plist
       - name: Preparer la cle API App Store Connect
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -38,7 +42,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+            CURRENT_PROJECT_VERSION="$((GITHUB_RUN_NUMBER  +  100))"
       - name: Export et envoi TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
