@@ -6,7 +6,7 @@ import Foundation
 /// (quantité × grammes par unité, valeurs pour 100 g de la base).
 
 enum PortionUnit: String, CaseIterable, Identifiable {
-    case gramme, millilitre, cuillereCafe, cuillereSoupe, tasse, verre, portion, unite
+    case gramme, millilitre, cuillereCafe, cuillereSoupe, tasse, verre, canette, portion, unite
     var id: String { rawValue }
 
     /// Libellé affiché dans le sélecteur et dans le détail de la portion.
@@ -18,6 +18,7 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         case .cuillereSoupe: return "c. à soupe"
         case .tasse: return "tasse"
         case .verre: return "verre"
+        case .canette: return "canette"
         case .portion: return "portion"
         case .unite: return "unité"
         }
@@ -31,6 +32,7 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         case .cuillereSoupe: return 15
         case .tasse: return 240
         case .verre: return 200
+        case .canette: return 330
         case .gramme, .portion, .unite: return nil
         }
     }
@@ -40,7 +42,7 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         switch self {
         case .gramme, .millilitre: return 10
         case .cuillereCafe, .cuillereSoupe: return 0.5
-        case .tasse, .verre, .portion: return 0.25
+        case .tasse, .verre, .portion, .canette: return 0.25
         case .unite: return 1
         }
     }
@@ -52,6 +54,7 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         case .cuillereCafe: return 0.1...50
         case .cuillereSoupe: return 0.1...30
         case .tasse, .verre: return 0.01...8
+        case .canette: return 0.25...10
         case .portion: return 0.25...10
         case .unite: return 0.5...50
         }
@@ -97,13 +100,15 @@ func foodNameMatches(_ name: String, _ keyword: String) -> Bool {
 /// eau, jus, crème). Sert au repli quand aucune valeur de table
 /// n'existe pour l'unité choisie (ex. 1 c. à soupe de lait = 15 ml × 1,03).
 func density(for foodName: String) -> Double {
-    if foodNameMatches(foodName, "huile") { return 0.92 }
-    if foodNameMatches(foodName, "miel") { return 1.42 }
+    if foodNameMatches(foodName, "huile") || foodNameMatches(foodName, "oil") { return 0.92 }
+    if foodNameMatches(foodName, "miel") || foodNameMatches(foodName, "honey") { return 1.42 }
+    if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") { return 1.3 }
+    if foodNameMatches(foodName, "jus") || foodNameMatches(foodName, "juice") { return 1.04 }
     // Confiture : 1,35 g/ml, cohérent avec les 20 g par c. à soupe du tableau.
     if foodNameMatches(foodName, "confiture") { return 1.35 }
     // Cacao en poudre : 0,5 g/ml, cohérent avec les 7 g par c. à soupe du tableau.
     if foodNameMatches(foodName, "cacao") { return 0.5 }
-    if foodNameMatches(foodName, "lait") { return 1.03 }
+    if foodNameMatches(foodName, "lait") || foodNameMatches(foodName, "milk") { return 1.03 }
     return 1.0
 }
 
@@ -120,19 +125,19 @@ private struct SpoonEntry {
 /// Valeurs de référence par aliment (première correspondance gagne,
 /// du plus précis au plus général).
 private let spoonTable: [SpoonEntry] = [
-    SpoonEntry(keys: ["huile"], cac: 4.5, cas: 13.5),
-    SpoonEntry(keys: ["beurre"], cac: 5, cas: 14),
-    SpoonEntry(keys: ["sucre"], cac: 4, cas: 12),
-    SpoonEntry(keys: ["farine"], cac: 3, cas: 8),
-    SpoonEntry(keys: ["miel"], cac: 7, cas: 21),
-    SpoonEntry(keys: ["confiture"], cas: 20),
-    SpoonEntry(keys: ["cacao"], cas: 7),
-    SpoonEntry(keys: ["riz"], tasse: 185),
-    SpoonEntry(keys: ["pates", "spaghetti", "penne", "coquillettes", "fusilli", "macaroni", "nouilles"],
+    SpoonEntry(keys: ["huile", "oil"], cac: 4.5, cas: 13.5),
+    SpoonEntry(keys: ["beurre", "butter"], cac: 5, cas: 14),
+    SpoonEntry(keys: ["sucre", "sugar"], cac: 4, cas: 12),
+    SpoonEntry(keys: ["farine", "flour"], cac: 3, cas: 8),
+    SpoonEntry(keys: ["miel", "honey"], cac: 7, cas: 21),
+    SpoonEntry(keys: ["confiture", "jam", "marmalade"], cas: 20),
+    SpoonEntry(keys: ["cacao", "cocoa"], cas: 7),
+    SpoonEntry(keys: ["riz", "rice"], tasse: 185),
+    SpoonEntry(keys: ["pates", "spaghetti", "penne", "coquillettes", "fusilli", "macaroni", "nouilles", "pasta", "noodles"],
                tasse: 100, exclude: ["tartiner"]),
-    SpoonEntry(keys: ["lait"], cas: 15, tasse: 240),
-    SpoonEntry(keys: ["creme"], cas: 15),
-    SpoonEntry(keys: ["jus"], tasse: 240),
+    SpoonEntry(keys: ["lait", "milk"], cas: 15, tasse: 240),
+    SpoonEntry(keys: ["creme", "cream"], cas: 15),
+    SpoonEntry(keys: ["jus", "juice"], tasse: 240),
 ]
 
 private func spoonEntry(for foodName: String) -> SpoonEntry? {
@@ -291,9 +296,13 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
 /// l'unité « unité » n'est alors pas proposée).
 func unitWeight(for foodName: String) -> Double? {
     // Pas de pièce pour les jus, confitures, compotes, sirops…
-    for bad in ["jus", "confiture", "marmelade", "sirop", "nectar", "puree", "soupe", "chocolat chaud"] {
+    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "soupe", "soup", "chocolat chaud", "hot chocolate"] {
         if foodNameMatches(foodName, bad) { return nil }
     }
+    // Une boisson ne se compte pas en pièce (« cidre de pomme » n'est
+    // pas une pomme, « jus d'orange » pas une orange) : ml / verre /
+    // canette / portion à la place.
+    if isDrink(foodName) { return nil }
     for e in unitWeights {
         if e.keys.contains(where: { foodNameMatches(foodName, $0) }) { return e.grams }
     }
@@ -322,6 +331,8 @@ func gramsPerUnit(_ unit: PortionUnit, foodName: String) -> Double? {
         return 240 * density(for: foodName)
     case .verre:
         return 200 * density(for: foodName)
+    case .canette:
+        return 330 * density(for: foodName)
     case .portion:
         // Poids d'une portion inconnu en général : fourni par l'appelant
         // quand la fiche le connaît (produit emballé, fast-food, recette).
@@ -331,31 +342,102 @@ func gramsPerUnit(_ unit: PortionUnit, foodName: String) -> Double? {
     }
 }
 
-/// Vrai si l'aliment se boit ou se verse (verre / ml logiques).
+/// Vrai si l'aliment se boit ou se verse (ml / verre / canette logiques).
+/// Noms français ET anglais : les fiches en ligne arrivent souvent en
+/// anglais (« Energy Drink Sugarfree », « Orange Juice », « Oat Milk »),
+/// qui ne doivent pas retomber sur les seuls grammes.
+/// « thé » est testé avec son accent : normalisé en « the », il
+/// correspondrait à l'article anglais de n'importe quel nom.
 func isDrink(_ foodName: String) -> Bool {
-    ["lait", "jus", "eau", "soda", "cola", "limonade", "biere", "vin",
-     "cafe", "the", "smoothie", "boisson", "nectar", "sirop", "chocolat chaud"]
+    // Solides et poudres qui contiennent un mot de boisson.
+    for bad in ["chocolat au lait", "milk chocolate", "lait concentre",
+                "condensed milk", "lait en poudre", "milk powder",
+                "powdered milk", "cafe en grains", "coffee beans",
+                "cafe moulu", "ground coffee", "cafe soluble",
+                "instant coffee", "the en poudre", "tea powder"] {
+        if foodNameMatches(foodName, bad) { return false }
+    }
+    if (foodNameMatches(foodName, "chocolat") || foodNameMatches(foodName, "chocolate"))
+        && !foodNameMatches(foodName, "chocolat chaud")
+        && !foodNameMatches(foodName, "hot chocolate") {
+        return false
+    }
+    if foodName.lowercased().contains("thé") { return true }
+    return ["lait", "milk", "jus", "juice", "eau", "water", "soda", "cola",
+     "limonade", "lemonade", "biere", "beer", "vin", "wine", "cidre",
+     "cider", "champagne", "cafe", "coffee", "espresso", "cappuccino",
+     "latte", "americano", "macchiato", "tea", "iced tea", "the glace",
+     "smoothie", "milkshake", "boisson", "drink", "beverage", "nectar",
+     "sirop", "syrup", "chocolat chaud", "hot chocolate", "kombucha",
+     "kefir", "cocktail", "spritz", "mojito", "whisky", "whiskey",
+     "vodka", "rhum", "rum", "gin", "tequila", "liqueur", "aperitif",
+     "energy drink", "soft drink", "sports drink", "protein shake",
+     "sparkling water", "eau petillante", "eau minerale", "mineral water",
+     "matcha", "canette"]
         .contains { foodNameMatches(foodName, $0) }
-        && !foodNameMatches(foodName, "lait concentre")
+}
+
+/// Vrai si la boisson se vend couramment en canette de 33 cl
+/// (soda, energy drink, bière, cidre, limonade, thé glacé, kombucha).
+/// Pas le jus (brique), le lait, le vin ni les boissons chaudes.
+func isCannedDrink(_ foodName: String) -> Bool {
+    ["energy drink", "soda", "cola", "soft drink", "limonade", "lemonade",
+     "biere", "beer", "cidre", "cider", "kombucha", "iced tea",
+     "the glace", "sparkling water", "eau petillante", "canette"]
+        .contains { foodNameMatches(foodName, $0) }
+}
+
+/// Quantité par défaut d'une boisson sans portion produit connue :
+/// 1 canette pour les boissons en canette, 1 tasse pour café/thé,
+/// 125 ml pour vin et champagne, 40 ml pour les alcools forts,
+/// 20 ml pour un sirop, sinon 250 ml (jus, lait, soda en bouteille…).
+/// Nil si ce n'est pas une boisson.
+func drinkDefault(for foodName: String) -> (qty: Double, unit: PortionUnit)? {
+    guard isDrink(foodName) else { return nil }
+    if isCannedDrink(foodName) { return (1, .canette) }
+    if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") {
+        return (20, .millilitre)
+    }
+    if ["whisky", "whiskey", "vodka", "rhum", "rum", "gin", "tequila",
+        "liqueur", "aperitif"].contains(where: { foodNameMatches(foodName, $0) }) {
+        return (40, .millilitre)
+    }
+    if ["vin", "wine", "champagne"].contains(where: { foodNameMatches(foodName, $0) }) {
+        return (125, .millilitre)
+    }
+    if ["cafe", "coffee", "espresso", "cappuccino", "latte", "americano",
+        "macchiato", "tea", "matcha", "chocolat chaud", "hot chocolate"]
+        .contains(where: { foodNameMatches(foodName, $0) })
+        || foodName.lowercased().contains("thé") {
+        return (1, .tasse)
+    }
+    return (250, .millilitre)
 }
 
 /// Vrai si l'aliment se sert à la cuillère (poudre, pâte, sauce, liquide gras).
 func isSpoonable(_ foodName: String) -> Bool {
-    ["huile", "beurre", "sucre", "farine", "miel", "confiture", "marmelade",
-     "cacao", "creme", "fromage blanc", "yaourt", "sauce", "mayonnaise",
-     "ketchup", "moutarde", "pate a tartiner", "sel", "levure", "vinaigre",
-     "compote", "puree", "soupe", "cereales", "flocons", "riz", "semoule",
-     "quinoa", "lentilles", "pois chiches", "haricots"]
+    ["huile", "oil", "beurre", "butter", "sucre", "sugar", "farine",
+     "flour", "miel", "honey", "confiture", "jam", "marmalade",
+     "cacao", "cocoa", "creme", "cream", "fromage blanc", "yaourt",
+     "yogurt", "yoghurt", "sauce", "mayonnaise", "ketchup", "moutarde",
+     "mustard", "pate a tartiner", "spread", "sel", "salt", "levure",
+     "vinaigre", "vinegar", "compote", "puree", "soupe", "soup",
+     "bouillon", "broth", "cereales", "cereal", "flocons", "oats",
+     "riz", "rice", "semoule", "semolina", "quinoa", "lentilles",
+     "lentils", "pois chiches", "chickpeas", "haricots", "beans"]
         .contains { foodNameMatches(foodName, $0) }
         || spoonEntry(for: foodName) != nil
 }
 
 /// Vrai si la tasse est une mesure logique (féculents secs, petits fruits).
 func isCupFood(_ foodName: String) -> Bool {
-    ["riz", "pates", "spaghetti", "penne", "coquillettes", "fusilli",
-     "macaroni", "nouilles", "cereales", "flocons", "quinoa", "semoule",
-     "lentilles", "pois chiches", "haricots", "myrtille", "framboise",
-     "mure", "cerise", "fraise"]
+    ["riz", "rice", "pates", "pasta", "spaghetti", "penne", "coquillettes",
+     "fusilli", "macaroni", "nouilles", "noodles", "cereales", "cereal",
+     "flocons", "oats", "quinoa", "semoule", "semolina", "lentilles",
+     "lentils", "pois chiches", "chickpeas", "haricots", "beans",
+     "myrtille", "blueberry", "blueberries", "framboise", "raspberry",
+     "raspberries", "mure", "blackberry", "blackberries", "cerise",
+     "cherry", "cherries", "fraise", "strawberry", "strawberries"]
         .contains { foodNameMatches(foodName, $0) }
 }
 
@@ -370,17 +452,28 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil) -> [Porti
     if piece { add(.unite) }
     if portionGrams != nil { add(.portion) }
     if isDrink(foodName) {
-        add(.verre); add(.millilitre)
-        if ["lait", "jus", "cafe", "the", "smoothie"].contains(where: { foodNameMatches(foodName, $0) }) {
-            add(.tasse)
-        }
-        if ["lait", "creme", "huile"].contains(where: { foodNameMatches(foodName, $0) }) {
-            add(.cuillereSoupe); add(.cuillereCafe)
+        if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") {
+            // Un sirop se mesure en ml ou à la cuillère, pas au verre.
+            add(.millilitre); add(.cuillereSoupe); add(.cuillereCafe)
+        } else {
+            if isCannedDrink(foodName) { add(.canette) }
+            add(.millilitre); add(.verre)
+            if ["lait", "milk", "jus", "juice", "cafe", "coffee", "tea",
+                "smoothie", "chocolat chaud", "hot chocolate"]
+                .contains(where: { foodNameMatches(foodName, $0) })
+                || foodName.lowercased().contains("thé") {
+                add(.tasse)
+            }
+            if ["lait", "milk", "creme", "cream"].contains(where: { foodNameMatches(foodName, $0) }) {
+                add(.cuillereSoupe); add(.cuillereCafe)
+            }
         }
     } else if isSpoonable(foodName) || isCupFood(foodName) {
         if isCupFood(foodName) { add(.tasse) }
         add(.cuillereSoupe); add(.cuillereCafe)
-        if ["huile", "lait", "creme", "vinaigre", "sauce"].contains(where: { foodNameMatches(foodName, $0) }) {
+        if ["huile", "oil", "lait", "milk", "creme", "cream", "vinaigre",
+            "vinegar", "sauce", "soupe", "soup", "bouillon", "broth"]
+            .contains(where: { foodNameMatches(foodName, $0) }) {
             add(.millilitre)
         }
     }
@@ -398,6 +491,7 @@ func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1) ->
     case .unite: return pieceLabel(for: foodName, qty: qty)
     case .tasse: return qty > 1 ? "tasses" : "tasse"
     case .verre: return qty > 1 ? "verres" : "verre"
+    case .canette: return qty > 1 ? "canettes" : "canette"
     case .portion: return qty > 1 ? "portions" : "portion"
     default: return unit.label
     }
@@ -426,6 +520,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
 }
+
 
 
 

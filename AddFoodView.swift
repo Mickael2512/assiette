@@ -161,19 +161,37 @@ struct AddFoodView: View {
         if let w = unitWeight(for: h.name) {
             return "1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
         }
+        if let d = drinkDefault(for: h.name),
+           let g = gramsPerUnit(d.unit, foodName: h.name) {
+            let grams = d.qty * g
+            return "\(portionDetail(qty: d.qty, unit: d.unit, foodName: h.name)) : \(h.per100.scaled(grams / 100).line)"
+        }
         return "100 g : \(h.per100.line)"
     }
 
     /// Ajout rapide depuis un résultat (bouton +) : 1 pièce si l'aliment
     /// se compte, sinon 100 g, sans passer par le sélecteur de quantité.
     func quickAdd(_ h: OFFResult) {
-        let w = h.portionGrams ?? unitWeight(for: h.name)
-        let detail = h.portionGrams != nil ? portionDetail(qty: 1, unit: .portion, foodName: h.name, portionGrams: h.portionGrams) : portionDetail(qty: w != nil ? 1 : 100,
-                                   unit: w != nil ? .unite : .gramme,
-                                   foodName: h.name)
+        // Portion produit connue d'abord, sinon pièce, sinon boisson
+        // (1 canette, 250 ml…), sinon 100 g.
+        let qty: Double
+        let unit: PortionUnit
+        let grams: Double
+        if let g = h.portionGrams {
+            qty = 1; unit = .portion; grams = g
+        } else if let w = unitWeight(for: h.name) {
+            qty = 1; unit = .unite; grams = w
+        } else if let d = drinkDefault(for: h.name),
+                  let g = gramsPerUnit(d.unit, foodName: h.name) {
+            qty = d.qty; unit = d.unit; grams = d.qty * g
+        } else {
+            qty = 100; unit = .gramme; grams = 100
+        }
+        let detail = portionDetail(qty: qty, unit: unit, foodName: h.name,
+                                   portionGrams: h.portionGrams)
         add(Cand(name: h.name,
                  detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
-                 m: h.per100.scaled((w ?? 100) / 100), source: h.source))
+                 m: h.per100.scaled(grams / 100), source: h.source))
     }
 
     /// Nom court + précision : « Banane, chair sans peau, crue » donne
@@ -314,6 +332,8 @@ struct AddFoodView: View {
             qty = 1; unit = .portion
         } else if let p = picked, unitWeight(for: p.name) != nil {
             qty = 1; unit = .unite
+        } else if let p = picked, let d = drinkDefault(for: p.name) {
+            qty = d.qty; unit = d.unit
         } else {
             qty = 100; unit = .gramme
         }
@@ -325,7 +345,7 @@ struct AddFoodView: View {
     func defaultQuantity(for newUnit: PortionUnit) {
         switch newUnit {
         case .gramme, .millilitre: qty = 100
-        case .cuillereCafe, .cuillereSoupe, .tasse, .verre, .portion, .unite: qty = 1
+        case .cuillereCafe, .cuillereSoupe, .tasse, .verre, .canette, .portion, .unite: qty = 1
         }
     }
 
@@ -787,6 +807,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
