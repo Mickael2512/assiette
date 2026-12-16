@@ -41,6 +41,7 @@ struct PendingRecipe: Identifiable {
 }
 
 struct RootView: View {
+    @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingImport: PendingRecipe?
 
@@ -52,8 +53,20 @@ struct RootView: View {
             HistoryView().tabItem { Label("Historique", systemImage: "clock.fill") }
             SettingsView().tabItem { Label("Réglages", systemImage: "gearshape.fill") }
         }
-        .onAppear { checkPendingShare() }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { checkPendingShare() } }
+        .onAppear {
+            checkPendingShare()
+            // Poids Santé : lu à l'ouverture (si synchro activée).
+            store.syncHealthWeights()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                checkPendingShare()
+                // Et à chaque retour dans l'app : une pesée faite entre-temps
+                // dans Santé (balance connectée, autre app) met à jour
+                // la courbe et le profil si elle est plus récente.
+                store.syncHealthWeights()
+            }
+        }
         .sheet(item: $pendingImport) { p in ImportView(prefill: p.text) }
     }
 
@@ -70,10 +83,3 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: text)
     }
 }
-
-
-
-
-
-
-

@@ -332,7 +332,7 @@ struct SettingsView: View {
         switch healthStatus {
         case .unknown: return "Autorisation non demandée."
         case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
-        case .authorized: return "Autorisé : vos nouveaux repas sont envoyés vers Santé."
+        case .authorized: return "Autorisé : repas et pesées sont envoyés vers Santé, et votre poids Santé met à jour la courbe."
         case .denied: return "Refusé : autorisez assiette dans Réglages > Santé > Accès aux données."
         }
     }
@@ -761,13 +761,17 @@ struct SettingsView: View {
                                 // pas rester activé alors que rien ne se synchronise.
                                 if healthStatus == .denied || healthStatus == .unavailable {
                                     healthSync = false
+                                } else {
+                                    // Premier usage : on lit tout de suite
+                                    // le poids Santé pour la courbe/profil.
+                                    store.syncHealthWeights()
                                 }
                             }
                         }
                     }
                 Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(.secondary)
             } header: { Text("Apple Santé") } footer: {
-                Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
+                Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas, ainsi que vos pesées. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil quand il est plus récent, à l'ouverture de l'app. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
             }
         }
         .navigationTitle("Apple Santé")
@@ -1013,6 +1017,3 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
-
-
-

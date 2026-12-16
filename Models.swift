@@ -805,13 +805,63 @@ private struct LossyArray<Element: Decodable>: Decodable {
     /// Dernière pesée enregistrée.
     var latestWeight: WeightEntry? { weightEntries.max(by: { $0.date < $1.date }) }
     /// Ajoute une pesée (une seule par jour : celle du même jour est remplacée).
+    /// Si la synchro Santé est activée, la pesée est aussi écrite dans Santé.
     func addWeightEntry(_ e: WeightEntry) {
         weightEntries.removeAll { Calendar.current.isDate($0.date, inSameDayAs: e.date) }
         weightEntries.append(e)
         weightEntries.sort { $0.date < $1.date }
         save()
+        if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+            Task { await HealthKitManager.shared.saveWeight(e) }
+        }
     }
     func removeWeightEntry(_ id: UUID) { weightEntries.removeAll { $0.id == id }; save() }
+
+    /// Fusionne les pesées lues dans Santé, sans toucher à l'historique :
+    /// - un jour absent de l'app est ajouté (la courbe se complète) ;
+    /// - un jour présent des deux côtés garde la pesée la plus récente
+    ///   (horodatage Santé contre date de la pesée app) ;
+    /// - rien n'est jamais supprimé, les jours plus anciens de l'app
+    ///   restent tels quels.
+    /// Si la pesée la plus récente vient de Santé, le poids du profil suit.
+    func importHealthWeights(_ health: [WeightEntry]) {
+        guard !health.isEmpty else { return }
+        let previousLatest = latestWeight
+        var changed = false
+        for h in health {
+            if let i = weightEntries.firstIndex(where: {
+                Calendar.current.isDate($0.date, inSameDayAs: h.date)
+            }) {
+                if h.date > weightEntries[i].date, abs(h.kg - weightEntries[i].kg) > 0.001 {
+                    weightEntries[i] = WeightEntry(date: h.date, kg: h.kg)
+                    changed = true
+                }
+            } else {
+                weightEntries.append(h)
+                changed = true
+            }
+        }
+        guard changed else { return }
+        weightEntries.sort { $0.date < $1.date }
+        // Profil : seulement si Santé apporte plus récent que ce qu'on avait.
+        if let latest = latestWeight,
+           previousLatest == nil || latest.date > (previousLatest?.date ?? .distantPast),
+           var p = profile, abs(p.weightKg - latest.kg) > 0.001 {
+            p.weightKg = latest.kg
+            profile = p
+        }
+        save()
+    }
+
+    /// Synchro Santé du poids (ouverture / retour dans l'app, activation
+    /// du réglage) : ne fait rien si la synchro est désactivée.
+    func syncHealthWeights() {
+        guard UserDefaults.standard.bool(forKey: "healthSyncEnabled") else { return }
+        Task { @MainActor in
+            let health = await HealthKitManager.shared.syncWeights()
+            importHealthWeights(health)
+        }
+    }
 
     // MARK: - Profil utilisateur
 
@@ -935,13 +985,3 @@ extension View {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
