@@ -17,6 +17,37 @@ struct RecipeDTO: Decodable {
     var prepMinutes: Int?; var cookMinutes: Int?
 }
 
+/// Langue des réponses IA : celle de l'appareil quand assiette la parle
+/// (fr/en/es/it/de/ru/zh-Hans/ja), anglais sinon. Appliquée au point
+/// d'entrée unique AI.json, donc à toutes les fonctions IA (photo,
+/// texte, analyses, recettes) et aux deux moteurs (relais et Apple).
+enum AILanguage {
+    static var code: String {
+        for pref in Locale.preferredLanguages {
+            let p = pref.lowercased()
+            if p.hasPrefix("zh") { return "zh-Hans" }
+            let base = String(p.prefix(2))
+            if ["fr", "en", "es", "it", "de", "ru", "ja"].contains(base) { return base }
+        }
+        return "en"
+    }
+    static var name: String {
+        switch code {
+        case "fr": return "French"
+        case "es": return "Spanish"
+        case "it": return "Italian"
+        case "de": return "German"
+        case "ru": return "Russian"
+        case "zh-Hans": return "Simplified Chinese"
+        case "ja": return "Japanese"
+        default: return "English"
+        }
+    }
+    static func prompt(_ p: String) -> String {
+        p + "\n\nIMPORTANT — response language: write every user-visible text value in the JSON (food names, portions, recipe title, ingredients, steps, analysis lists and any error message) in \(name) (locale \(code)), the language of the user's device, even if the input or these instructions are in another language. Keep the JSON keys exactly as specified and numbers as plain numbers."
+    }
+}
+
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         // IA = Premium dès le premier usage (pas d'essai gratuit).
@@ -28,8 +59,9 @@ enum AI {
             }
         }
         guard AIConsent.granted else {
-            throw AIError.bad("Les fonctions d'intelligence artificielle sont désactivées. Vous pouvez les activer dans Réglages → Intelligence artificielle.")
+            throw AIError.bad(String(localized: "Les fonctions d'intelligence artificielle sont désactivées. Vous pouvez les activer dans Réglages → Intelligence artificielle."))
         }
+        let prompt = AILanguage.prompt(prompt)
         // Texte : IA Apple sur l'appareil d'abord si l'iPhone est compatible
         // (gratuit, hors-ligne), repli silencieux sur le relais sinon.
         if image == nil, let r = await AppleAI.json(t, prompt: prompt) { return r }
@@ -50,7 +82,7 @@ enum AI {
             "response_format": ["type": "json_object"],
             "temperature": 0.2,
         ]
-        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad("L'IA n'a pas répondu, réessayez.") }
+        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad(String(localized: String(localized: "L'IA n'a pas répondu, réessayez."))) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
             req.setValue("f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f", forHTTPHeaderField: "x-app-token")
@@ -58,22 +90,22 @@ enum AI {
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let d: Data
         do { (d, _) = try await URLSession.shared.data(for: req) }
-        catch is URLError { throw AIError.bad("Pas de connexion, vérifiez le réseau et réessayez.") }
-        catch { throw AIError.bad("L'IA n'a pas répondu, réessayez.") }
-        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad("Réponse invalide.") }
+        catch is URLError { throw AIError.bad(String(localized: String(localized: "Pas de connexion, vérifiez le réseau et réessayez."))) }
+        catch { throw AIError.bad(String(localized: String(localized: "L'IA n'a pas répondu, réessayez."))) }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad(String(localized: String(localized: "Réponse invalide."))) }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            throw AIError.bad(code == "1305" ? "L'IA est momentanément saturée, réessayez dans un instant." : "L'IA n'a pas répondu, réessayez.")
+            throw AIError.bad(code == "1305" ? String(localized: String(localized: "L'IA est momentanément saturée, réessayez dans un instant.")) : String(localized: "L'IA n'a pas répondu, réessayez."))
         }
         let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
-        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad("Réponse illisible, réessayez.") }
+        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad(String(localized: String(localized: "Réponse illisible, réessayez."))) }
         do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
-        catch { throw AIError.bad("Réponse inattendue de l'IA, réessayez.") }
+        catch { throw AIError.bad(String(localized: String(localized: "Réponse inattendue de l'IA, réessayez."))) }
     }
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
         let ctx = img == nil ? "La personne a mangé : « \(text) »." : "Identifie les aliments de la photo. \(text)"
-        let f = try await json(FoodsDTO.self, prompt: ctx + " Estime une portion réaliste pour chaque élément (1 à 6). JSON uniquement : {\"items\":[{\"name\":\"\",\"portion\":\"150 g\",\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}]} (p protéines, l lipides, g glucides, en grammes). En français.", image: img)
+        let f = try await json(FoodsDTO.self, prompt: ctx + " Estime une portion réaliste pour chaque élément (1 à 6). JSON uniquement : {\"items\":[{\"name\":\"\",\"portion\":\"150 g\",\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}]} (p protéines, l lipides, g glucides, en grammes).", image: img)
         return f.items.map { Cand(name: $0.name, detail: $0.portion ?? "", m: Macros(kcal: $0.kcal ?? 0, p: $0.p ?? 0, l: $0.l ?? 0, g: $0.g ?? 0), source: "Estimation IA") }
     }
 }
@@ -391,7 +423,7 @@ enum FoodDB {
 }
 
 enum Importer {
-    static let fmt = "Réponds uniquement en JSON : {\"title\":\"\",\"servings\":2,\"ingredients\":[\"200 g de riz\"],\"steps\":[\"…\"],\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu'indiqués (0 si absents) avec kcal, p (protéines), l (lipides), g (glucides) PAR PORTION, estimés en additionnant les ingrédients un par un puis en divisant par le nombre de portions (jamais 0, nombres seuls, pas de valeurs rondes inventées ; une portion de plat dépasse rarement 900 kcal). Si aucune recette n’est identifiable : {\"error\":\"raison\"}. En français."
+    static let fmt = "Réponds uniquement en JSON : {\"title\":\"\",\"servings\":2,\"ingredients\":[\"200 g de riz\"],\"steps\":[\"…\"],\"kcal\":0,\"p\":0,\"l\":0,\"g\":0,\"prepMinutes\":0,\"cookMinutes\":0} avec prepMinutes (préparation) et cookMinutes (cuisson) en minutes, tels qu'indiqués (0 si absents) avec kcal, p (protéines), l (lipides), g (glucides) PAR PORTION, estimés en additionnant les ingrédients un par un puis en divisant par le nombre de portions (jamais 0, nombres seuls, pas de valeurs rondes inventées ; une portion de plat dépasse rarement 900 kcal). Si aucune recette n’est identifiable : {\"error\":\"raison\"}."
 
     /// Si les macros importées sont invraisemblables (ex. 1 500 kcal/portion),
     /// on ré-estime à partir de la liste d'ingrédients, quantité par quantité.

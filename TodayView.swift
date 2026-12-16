@@ -364,7 +364,7 @@ struct TodayView: View {
         }
         let profil = store.profile.map { "Objectif : \($0.goal.rawValue). " } ?? ""
         return """
-        Tu es un coach nutrition bienveillant et factuel, jamais culpabilisant. Analyse la journée alimentaire ci-dessous en français.
+        Tu es un coach nutrition bienveillant et factuel, jamais culpabilisant. Analyse la journée alimentaire ci-dessous.
         \(profil)Objectif du jour : \(Int(g.kcal)) kcal, protéines \(Int(g.p)) g, lipides \(Int(g.l)) g, glucides \(Int(g.g)) g.
         Consommé jusqu'ici : \(Int(t.kcal)) kcal, protéines \(Int(t.p)) g, lipides \(Int(t.l)) g, glucides \(Int(t.g)) g.
         Repas :\(repas.isEmpty ? " aucun aliment enregistré." : repas)
@@ -378,7 +378,7 @@ struct TodayView: View {
         let t = store.total(day, m)
         let suggested = m.suggestedKcal(dailyGoal: store.goal.kcal)
         return """
-        Tu es un coach nutrition bienveillant et factuel, jamais culpabilisant. Analyse ce repas en français.
+        Tu es un coach nutrition bienveillant et factuel, jamais culpabilisant. Analyse ce repas.
         Repas : \(m.title), \(Int(t.kcal)) kcal (suggéré pour ce créneau : environ \(suggested) kcal), protéines \(Int(t.p)) g, lipides \(Int(t.l)) g, glucides \(Int(t.g)) g.
         Aliments :
         \(entriesText(items))

@@ -735,7 +735,7 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "%lld продуктов"
+                  "value": "%lld продукта"
                 }
               },
               "many": {
@@ -747,7 +747,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "%lld продукт питания"
+                  "value": "%lld продукт"
                 }
               },
               "other": {
@@ -2494,7 +2494,7 @@
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Aus dem Haushalt abgezogene Maßnahme: +%lld %@"
+            "value": "Aktivität zum Kalorienbudget hinzugerechnet: +%lld %@"
           }
         },
         "en": {
@@ -2530,7 +2530,7 @@
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Мероприятие, исключенное из бюджета: +%lld %@"
+            "value": "Активность добавлена к лимиту калорий: +%lld %@"
           }
         },
         "zh-Hans": {
@@ -6134,7 +6134,7 @@
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tagesbilanz: %lld verbrauchte Kalorien von %lld, %lld zu viel"
+            "value": "Tages-Kalorienbudget: %lld aufgenommene Kalorien von %lld, %lld zu viel"
           }
         },
         "en": {
@@ -6170,7 +6170,7 @@
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Дневной баланс: %lld сожженных калорий из %lld, %lld лишних"
+            "value": "Дневной лимит калорий: потреблено %lld из %lld, лишних %lld"
           }
         },
         "zh-Hans": {
@@ -6186,7 +6186,7 @@
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tagesbudget: %lld verbrauchte Kalorien von %lld, %lld verbleibend"
+            "value": "Tages-Kalorienbudget: %lld aufgenommene Kalorien von %lld, %lld übrig"
           }
         },
         "en": {
@@ -6222,7 +6222,7 @@
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Дневной лимит: %lld сожженных калорий из %lld, осталось %lld"
+            "value": "Дневной лимит калорий: потреблено %lld из %lld, осталось %lld"
           }
         },
         "zh-Hans": {
@@ -9514,7 +9514,7 @@
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Die Aktivität vom Budget abziehen"
+            "value": "Aktivität vom Kalorienbudget abziehen"
           }
         },
         "en": {
@@ -9550,7 +9550,7 @@
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Вычесть расходы из бюджета"
+            "value": "Вычитать активность из лимита калорий"
           }
         },
         "zh-Hans": {
@@ -16219,52 +16219,52 @@
     },
     "Les fonctions d'intelligence artificielle sont désactivées. Vous pouvez les activer dans Réglages → Intelligence artificielle.": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Funktionen der künstlichen Intelligenz sind deaktiviert. Du kannst sie in Einstellungen → Künstliche Intelligenz aktivieren."
-          }
-        },
         "en": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Artificial intelligence features are turned off. You can turn them on in Settings → Artificial intelligence."
+            "state": "needs_review",
+            "value": "Artificial intelligence features are turned off. You can turn them on in Settings → Artificial Intelligence."
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Las funciones de inteligencia artificial están desactivadas. Puedes activarlas en Ajustes → Inteligencia artificial."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le funzioni di intelligenza artificiale sono disattivate. È possibile attivarle in Impostazioni → Intelligenza artificiale."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Die Funktionen der künstlichen Intelligenz sind deaktiviert. Sie können sie unter „Einstellungen“ → „Künstliche Intelligenz“ aktivieren."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Функции искусственного интеллекта отключены. Их можно включить в разделе «Настройки» → «Искусственный интеллект»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "人工智能功能已关闭。您可以在“设置”→“人工智能”中将其开启。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "AI機能は無効になっています。「設定」→「AI」から有効にすることができます。"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Les fonctions d'intelligence artificielle sont désactivées. Vous pouvez les activer dans Réglages → Intelligence artificielle."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le funzioni di intelligenza artificiale sono disattivate. Puoi attivarle in Impostazioni → Intelligenza artificiale."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "人工知能機能は無効です。設定 → 人工知能で有効にできます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Функции искусственного интеллекта отключены. Включить их можно в Настройки → Искусственный интеллект."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "人工智能功能已关闭。您可以在设置 → 人工智能中开启。"
           }
         }
       }
@@ -16951,25 +16951,25 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "Список отправлен в раздел «Напоминания» (%lld элементов)."
+                  "value": "Список отправлен в «Напоминания» (%lld элемента)."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "Список отправлен в раздел «Напоминания» (%lld элементов)."
+                  "value": "Список отправлен в «Напоминания» (%lld элементов)."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "Список отправлен в раздел «Напоминания» (%lld элемент)."
+                  "value": "Список отправлен в «Напоминания» (%lld элемент)."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "Список отправлен в раздел «Напоминания» (%lld элементов)."
+                  "value": "Список отправлен в «Напоминания» (%lld элементов)."
                 }
               }
             }
@@ -21895,7 +21895,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "Для %lld человек"
+                  "value": "Для %lld человека"
                 }
               },
               "other": {
@@ -22031,7 +22031,7 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "На %lld порций"
+                  "value": "На %lld порции"
                 }
               },
               "many": {
@@ -30239,7 +30239,7 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "Пищевая ценность на порцию · %lld порций"
+                  "value": "Пищевая ценность на порцию · %lld порции"
                 }
               },
               "many": {
@@ -31114,13 +31114,13 @@
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Ihre Mahlzeiten werden in „Santé“ detailliert erfasst (Kalorien, Makronährstoffe, Ballaststoffe, Zucker, Fettanteile, Vitamine und Mineralstoffe, sofern bekannt) – dies gilt jedoch nur für neu hinzugefügte Einträge sowie für Ihre Wasseraufnahme, Ihr Gewicht und Ihre Körpergröße. Umgekehrt aktualisiert Ihr „Santé“-Gewicht die Kurve und Ihr Profil, und Ihre tägliche Aktivität (Schritte, Entfernung, Kalorienverbrauch, Übungen) wird auf der Startseite angezeigt. Es werden nur Schritte, Entfernung und Übungen angezeigt; wenn der Abzug aktiviert ist, erhöht nur die aktive Energie das Budget, und zwar einmalig. Das Löschen oder Bearbeiten eines Tagebucheintrags löscht auch die von assiette für diesen Eintrag geschriebenen „Gesundheitswerte“ (und schreibt bei einer Änderung neue Werte) ; eine am selben Tag ersetzte Gewichtsmessung erzeugt kein Duplikat. Die Daten bleiben auf Ihrem iPhone gespeichert; deaktivieren Sie die Synchronisierung jederzeit, es wird nichts anderes gelöscht."
+            "value": "Ihre Mahlzeiten werden in Apple Health detailliert erfasst (Kalorien, Makronährstoffe, Ballaststoffe, Zucker, Fettanteile, Vitamine und Mineralstoffe, sofern bekannt) – dies gilt jedoch nur für neu hinzugefügte Einträge sowie für Ihre Wasseraufnahme, Ihr Gewicht und Ihre Körpergröße. Umgekehrt aktualisiert Ihr Gewicht aus Apple Health die Kurve und Ihr Profil, und Ihre tägliche Aktivität (Schritte, Entfernung, Kalorienverbrauch, Übungen) wird auf der Startseite angezeigt. Es werden nur Schritte, Entfernung und Übungen angezeigt; wenn der Abzug aktiviert ist, erhöht nur die aktive Energie das Kalorienbudget, und zwar einmalig. Das Löschen oder Bearbeiten eines Tagebucheintrags löscht auch die von assiette für diesen Eintrag geschriebenen Apple-Health-Werte (und schreibt bei einer Änderung neue Werte) ; eine am selben Tag ersetzte Gewichtsmessung erzeugt kein Duplikat. Die Daten bleiben auf Ihrem iPhone gespeichert; deaktivieren Sie die Synchronisierung jederzeit, es wird nichts anderes gelöscht."
           }
         },
         "en": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Your meals are recorded in detail in Santé (calories, macros, fiber, sugars, detailed fat breakdown, vitamins, and minerals when available), only for new entries, along with your water intake, weigh-ins, and height. Conversely, your Health weight updates the trend line and your profile, and your daily activity (steps, distance, calories burned, exercises) appears on the home screen. Only steps, distance, and exercises are displayed; if deduction is enabled, only active energy increases the budget, once. Deleting or editing a log entry also deletes the Health samples recorded as assiette for that entry (and rewrites the new ones if edited); a weight measurement replaced on the same day does not create a duplicate. The data remains on your iPhone; you can disable syncing at any time—nothing else is deleted."
+            "value": "Your meals are recorded in detail in Apple Health (calories, macros, fiber, sugars, detailed fat breakdown, vitamins, and minerals when available), only for new entries, along with your water intake, weigh-ins, and height. Conversely, your Health weight updates the trend line and your profile, and your daily activity (steps, distance, calories burned, exercises) appears on the home screen. Only steps, distance, and exercises are displayed; if deduction is enabled, only active energy increases the budget, once. Deleting or editing a log entry also deletes the Health samples written by assiette for that entry (and rewrites the new ones if edited); a weight measurement replaced on the same day does not create a duplicate. The data remains on your iPhone; you can disable syncing at any time—nothing else is deleted."
           }
         },
         "es": {
@@ -31150,7 +31150,7 @@
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Ваши приемы пищи подробно фиксируются в приложении «Здоровье» (калории, макроэлементы, клетчатка, сахара, подробные данные о жирах, витамины и минералы, если они известны) — только для новых записей, а также данные о потреблении воды, весе и росте. В свою очередь, ваш вес в приложении «Здоровье» обновляет график и ваш профиль, а ваша дневная активность (шаги, расстояние, сожженные калории, упражнения) отображается на главной странице. Отображаются только шаги, расстояние и упражнения; если включена функция вычета, только активная энергия увеличивает бюджет, и только один раз. Удаление или изменение записи в журнале также удаляет показатели «Здоровье», записанные с помощью assiette для этой записи (и перезаписывает новые в случае изменения); замена показателя веса в тот же день не создает дубликата. Данные остаются на вашем iPhone; отключите синхронизацию в любой момент, ничего больше не удаляется."
+            "value": "Ваши приемы пищи подробно фиксируются в приложении «Здоровье» (калории, макроэлементы, клетчатка, сахара, подробные данные о жирах, витамины и минералы, если они известны) — только для новых записей, а также данные о потреблении воды, весе и росте. В свою очередь, ваш вес в приложении «Здоровье» обновляет график и ваш профиль, а ваша дневная активность (шаги, расстояние, сожженные калории, упражнения) отображается на главной странице. Отображаются только шаги, расстояние и упражнения; если включена функция вычета, только активная энергия увеличивает лимит калорий, и только один раз. Удаление или изменение записи в журнале также удаляет данные Apple Health, записанные с помощью assiette для этой записи (и перезаписывает новые в случае изменения); замена показателя веса в тот же день не создает дубликата. Данные остаются на вашем iPhone; отключите синхронизацию в любой момент, ничего больше не удаляется."
           }
         },
         "zh-Hans": {
@@ -32279,13 +32279,13 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "for %lld years"
+                  "value": "for %lld year"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "for %lld years old"
+                  "value": "for %lld years"
                 }
               }
             }
@@ -32363,25 +32363,25 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "для детей %lld лет"
+                  "value": "на %lld года"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "для детей %lld лет"
+                  "value": "на %lld лет"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "за %lld год"
+                  "value": "на %lld год"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "для детей %lld лет"
+                  "value": "на %lld лет"
                 }
               }
             }
@@ -32427,7 +32427,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "for %lld days"
+                  "value": "for %lld day"
                 }
               },
               "other": {
@@ -32511,7 +32511,7 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "на %lld дней"
+                  "value": "на %lld дня"
                 }
               },
               "many": {
@@ -32575,7 +32575,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "for %lld months"
+                  "value": "for %lld month"
                 }
               },
               "other": {
@@ -32659,7 +32659,7 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "на %lld месяцев"
+                  "value": "на %lld месяца"
                 }
               },
               "many": {
@@ -32671,7 +32671,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "на %lld месяцев"
+                  "value": "на %lld месяц"
                 }
               },
               "other": {
@@ -32723,7 +32723,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "for %lld weeks"
+                  "value": "for %lld week"
                 }
               },
               "other": {
@@ -32807,13 +32807,13 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "в течение %lld недель"
+                  "value": "на %lld недели"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "в течение %lld недель"
+                  "value": "на %lld недель"
                 }
               },
               "one": {
@@ -32825,7 +32825,7 @@
               "other": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "в течение %lld недель"
+                  "value": "на %lld недель"
                 }
               }
             }
@@ -33443,7 +33443,7 @@
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "At this rate, it will take about %lld weeks to reach %@ kg."
+                  "value": "At this rate, about %lld week to reach %@ kg."
                 }
               },
               "other": {
@@ -33527,25 +33527,25 @@
               "few": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "При таком темпе потребуется примерно %lld недель, чтобы набрать %@ кг."
+                  "value": "При таком темпе — примерно %lld недели, чтобы достичь веса %@ кг."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "При таком темпе потребуется примерно %lld недель, чтобы набрать %@ кг."
+                  "value": "При таком темпе — примерно %lld недель, чтобы достичь веса %@ кг."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "При таком темпе потребуется примерно %lld недель, чтобы набрать %@ кг."
+                  "value": "При таком темпе — примерно %lld неделя, чтобы достичь веса %@ кг."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "needs_review",
-                  "value": "При таком темпе потребуется примерно %lld недель, чтобы набрать %@ кг."
+                  "value": "При таком темпе — примерно %lld недель, чтобы достичь веса %@ кг."
                 }
               }
             }

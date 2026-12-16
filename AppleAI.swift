@@ -13,7 +13,7 @@ enum AppleAI {
             guard case .available = SystemLanguageModel.default.availability else { return nil }
             do {
                 let session = LanguageModelSession(
-                    instructions: "Tu réponds uniquement en JSON valide, sans texte autour, en français."
+                    instructions: "Tu réponds uniquement en JSON valide, sans texte autour, dans la langue demandée par le prompt."
                 )
                 let response = try await session.respond(to: prompt)
                 let text = response.content
