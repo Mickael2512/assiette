@@ -1,4 +1,5 @@
 import SwiftUI
+// relance build traductions DeepL (file macOS)
 import EventKit
 
 /// Envoi d'une liste de courses vers l'app Rappels (liste « Courses
