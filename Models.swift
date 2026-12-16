@@ -891,7 +891,21 @@ private struct LossyArray<Element: Decodable>: Decodable {
         return manual > 0 ? manual : waterGoalAutoMl
     }
     func waterMl(_ day: Date) -> Int { waterByDay[Self.dayKey(day)] ?? 0 }
-    func setWaterMl(_ ml: Int, day: Date) { waterByDay[Self.dayKey(day)] = max(0, ml); save() }
+    func setWaterMl(_ ml: Int, day: Date) {
+        let old = waterMl(day)
+        let new = max(0, ml)
+        waterByDay[Self.dayKey(day)] = new
+        save()
+        // Apple Santé (si activé) : seul le delta est écrit, et le
+        // retrait d'un verre supprime l'échantillon correspondant.
+        if UserDefaults.standard.bool(forKey: "healthSyncEnabled"), new != old {
+            let delta = new - old
+            Task { @MainActor in
+                if delta > 0 { await HealthKitManager.shared.saveWater(ml: delta, day: day) }
+                else { await HealthKitManager.shared.removeWater(ml: -delta, day: day) }
+            }
+        }
+    }
     func addWaterMl(_ ml: Int, day: Date) { setWaterMl(waterMl(day) + ml, day: day) }
 
     // MARK: - Poids
@@ -959,7 +973,13 @@ private struct LossyArray<Element: Decodable>: Decodable {
 
     // MARK: - Profil utilisateur
 
-    func updateProfile(_ p: UserProfile) { profile = p; save() }
+    func updateProfile(_ p: UserProfile) {
+        profile = p; save()
+        // Apple Santé (si activé) : la taille est écrite quand elle change.
+        if UserDefaults.standard.bool(forKey: "healthSyncEnabled") {
+            Task { await HealthKitManager.shared.saveHeight(cm: p.heightCm) }
+        }
+    }
 
     /// Recalcule les objectifs (calories et macros) d'après le profil et les applique.
     @discardableResult
@@ -1079,4 +1099,5 @@ extension View {
         }
     }
 }
+
 

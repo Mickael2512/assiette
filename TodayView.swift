@@ -70,6 +70,19 @@ struct TodayView: View {
     @AppStorage("waterVisible") private var waterVisible = true
     @AppStorage("glassMl") private var glassMlPref = 250
     @AppStorage("unitEnergy") private var unitEnergy = "kcal"
+    @AppStorage("healthSyncEnabled") private var healthSync = false
+    /// Déduire les calories brûlées du budget : désactivé par défaut,
+    /// le niveau d'activité du profil les compte déjà en partie
+    /// (déduire aussi compterait double).
+    @AppStorage("healthActivityDeduct") private var healthActivityDeduct = false
+    @State private var activity = HealthKitManager.ActivitySummary()
+    /// Calories d'activité déduites du budget du jour (0 si réglage off,
+    /// synchro off, ou jour affiché différent d'aujourd'hui).
+    var activityBudgetKcal: Double {
+        guard healthSync, healthActivityDeduct,
+              Calendar.current.isDateInToday(day) else { return 0 }
+        return activity.activeKcal
+    }
     /// Repas affichés : plan de Répartition (proposition du jeûne
     /// incluse), repas déjà remplis toujours visibles.
     var visibleMeals: [Meal] {
@@ -123,17 +136,18 @@ struct TodayView: View {
 
     @ViewBuilder var summary: some View {
         let t = store.total(day), g = store.goal
+        let budget = g.kcal + activityBudgetKcal
         VStack(spacing: 16) {
             ZStack {
-                Ring(value: t.kcal, goal: g.kcal, lineWidth: 16)
+                Ring(value: t.kcal, goal: budget, lineWidth: 16)
                     .frame(width: 168, height: 168)
                 VStack(spacing: 2) {
-                    Text("\(Int(Units.energyValue(abs(g.kcal - t.kcal)).rounded()))")
+                    Text("\(Int(Units.energyValue(abs(budget - t.kcal)).rounded()))")
                         .font(.inter(size: 48, weight: .bold)).foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
-                    Text(g.kcal >= t.kcal ? "\(unitEnergy) restantes" : "\(unitEnergy) en trop")
+                    Text(budget >= t.kcal ? "\(unitEnergy) restantes" : "\(unitEnergy) en trop")
                         .font(.inter(.caption)).foregroundStyle(.secondary)
-                    Text("\(Int(Units.energyValue(t.kcal).rounded())) / \(Int(Units.energyValue(g.kcal).rounded())) \(unitEnergy)")
+                    Text("\(Int(Units.energyValue(t.kcal).rounded())) / \(Int(Units.energyValue(budget).rounded())) \(unitEnergy)")
                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
@@ -141,6 +155,28 @@ struct TodayView: View {
                 macroPill("Protéines", t.p, g.p, Palette.coral)
                 macroPill("Lipides", t.l, g.l, Palette.amber)
                 macroPill("Glucides", t.g, g.g, Palette.teal)
+            }
+            if healthSync && Calendar.current.isDateInToday(day) && !activity.isEmpty {
+                HStack(spacing: 14) {
+                    Label("\(Int(Units.energyValue(activity.activeKcal).rounded())) \(unitEnergy) brûlées",
+                          systemImage: "flame.fill")
+                    Label("\(Int(activity.steps)) pas", systemImage: "figure.walk")
+                    if activity.distanceKm > 0 {
+                        Label(String(format: "%.1f km", activity.distanceKm)
+                                .replacingOccurrences(of: ".", with: ","),
+                              systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
+                    }
+                    if activity.workouts > 0 {
+                        Label("\(activity.workouts) exercice\(activity.workouts > 1 ? "s" : "")",
+                              systemImage: "figure.run")
+                    }
+                }
+                .font(.inter(.footnote, .semibold).monospacedDigit())
+                .foregroundStyle(Palette.coral)
+                if activityBudgetKcal > 0 {
+                    Text("Activité déduite du budget : +\(Int(Units.energyValue(activityBudgetKcal).rounded())) \(unitEnergy)")
+                        .font(.inter(.caption)).foregroundStyle(.secondary)
+                }
             }
             Button { showDayAnalysis = true } label: {
                 Label("Analyser ma journée", systemImage: "sparkles")
@@ -598,6 +634,13 @@ struct TodayView: View {
             }
         }
         .keyboardDismissToolbar()
+        .task(id: day) {
+            guard healthSync, Calendar.current.isDateInToday(day) else {
+                activity = HealthKitManager.ActivitySummary()
+                return
+            }
+            activity = await HealthKitManager.shared.fetchActivity(day: day)
+        }
     }
 }
 
@@ -680,6 +723,7 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 

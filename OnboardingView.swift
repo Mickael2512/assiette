@@ -462,7 +462,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var healthPage: some View {
         question(title: "Connecter Apple Santé ?",
-                 subtitle: "assiette lira votre poids pour la courbe et écrira vos calories, vos macros et vos pesées dans Santé. Rien n'est utilisé pour la publicité, et vous pourrez révoquer l'accès à tout moment.",
+                 subtitle: "assiette écrira dans Santé vos repas en détail (calories, macros, fibres, vitamines et minéraux connus), votre eau, vos pesées et votre taille, et lira votre poids et votre activité (pas, distance, calories brûlées, exercices). Rien n'est utilisé pour la publicité, et vous pourrez révoquer l'accès à tout moment.",
                  error: nil) {
             VStack(spacing: 12) {
                 Button {
@@ -584,3 +584,4 @@ struct OnboardingView: View {
         }
     }
 }
+

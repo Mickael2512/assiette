@@ -7,9 +7,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Pour photographier vos plats, recettes et codes-barres.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>assiette lit votre poids dans Apple Santé pour mettre à jour votre courbe et votre profil. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.</string>
+	<string>assiette lit votre poids et votre activité (pas, distance, calories brûlées, exercices) dans Apple Santé pour mettre à jour votre courbe, votre profil et l'affichage de l'accueil. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>assiette enregistre vos calories, macronutriments et pesées dans Apple Santé pour centraliser votre suivi. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.</string>
+	<string>assiette enregistre vos repas en détail (calories, macros, fibres, vitamines et minéraux connus), votre eau, vos pesées et votre taille dans Apple Santé pour centraliser votre suivi. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pour choisir une photo de plat ou de page de livre.</string>
 	<key>NSRemindersUsageDescription</key>
@@ -22,6 +22,7 @@
 	</array>
 </dict>
 </plist>
+
 
 
 

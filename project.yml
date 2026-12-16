@@ -27,8 +27,8 @@ targets:
         CFBundleLocalizations: [fr, en, es, it, de, ru, zh-Hans, ja]
         UILaunchScreen: {}
         NSCameraUsageDescription: Pour photographier vos plats, recettes et codes-barres.
-        NSHealthShareUsageDescription: assiette lit votre poids dans Apple Santé pour mettre à jour votre courbe et votre profil. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.
-        NSHealthUpdateUsageDescription: assiette enregistre vos calories, macronutriments et pesées dans Apple Santé pour centraliser votre suivi. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.
+        NSHealthShareUsageDescription: assiette lit votre poids et votre activité (pas, distance, calories brûlées, exercices) dans Apple Santé pour mettre à jour votre courbe, votre profil et l'affichage de l'accueil. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.
+        NSHealthUpdateUsageDescription: assiette enregistre vos repas en détail (calories, macros, fibres, vitamines et minéraux connus), votre eau, vos pesées et votre taille dans Apple Santé pour centraliser votre suivi. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.
         NSPhotoLibraryUsageDescription: Pour choisir une photo de plat ou de page de livre.
         NSRemindersUsageDescription: Pour enregistrer votre liste de courses dans l’app Rappels.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -92,6 +92,7 @@ targets:
       path: WidgetExtension.entitlements
       properties:
         com.apple.security.application-groups: [group.app.assiette.ios]
+
 
 
 

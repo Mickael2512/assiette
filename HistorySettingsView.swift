@@ -189,6 +189,7 @@ struct SettingsView: View {
     @AppStorage("aiProvider") private var aiProvider = "gemini"
     @AppStorage("geminiModel") private var model = "gemini-3.5-flash-lite"
     @AppStorage("healthSyncEnabled") private var healthSync = false
+    @AppStorage("healthActivityDeduct") private var healthActivityDeduct = false
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
     @State private var showSupportMail = false
@@ -332,7 +333,7 @@ struct SettingsView: View {
         switch healthStatus {
         case .unknown: return "Autorisation non demandée."
         case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
-        case .authorized: return "Autorisé : repas et pesées sont envoyés vers Santé, et votre poids Santé met à jour la courbe."
+        case .authorized: return "Autorisé : repas détaillés, eau, pesées et taille sont envoyés vers Santé ; votre poids et votre activité Santé sont lus."
         case .denied: return "Refusé : autorisez assiette dans Réglages > Santé > Accès aux données."
         }
     }
@@ -770,8 +771,10 @@ struct SettingsView: View {
                         }
                     }
                 Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(.secondary)
+                Toggle("Déduire l'activité du budget", isOn: $healthActivityDeduct)
+                    .disabled(!healthSync)
             } header: { Text("Apple Santé") } footer: {
-                Text("Vos calories et vos macros sont écrites dans l'app Santé, uniquement pour les nouveaux repas, ainsi que vos pesées. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil quand il est plus récent, à l'ouverture de l'app. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
+                Text("Vos repas sont écrits en détail dans Santé (calories, macros, fibres, sucres, graisses détaillées, vitamines et minéraux quand ils sont connus), uniquement pour les nouveaux ajouts, ainsi que votre eau, vos pesées et votre taille. Dans l'autre sens, votre poids Santé met à jour la courbe et votre profil, et votre activité du jour (pas, distance, calories brûlées, exercices) s'affiche sur l'accueil. Par défaut, les calories brûlées ne sont pas déduites du budget : votre niveau d'activité du profil les compte déjà en partie, les déduire aussi compterait double. Activez la déduction seulement si votre profil est sédentaire et que vous voulez que le sport du jour augmente le budget ; seuls les pas, la distance et les exercices sont affichés, seule l'énergie active est déduite, une fois. Les données restent sur votre iPhone ; désactivez la synchro à tout moment, rien n'est effacé.")
             }
         }
         .navigationTitle("Apple Santé")
@@ -1017,3 +1020,4 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
