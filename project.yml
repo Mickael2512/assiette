@@ -15,11 +15,12 @@ targets:
     platform: iOS
     sources:
       - path: .
-        excludes: ["fr.lproj", "en.lproj", "es.lproj", "it.lproj", "de.lproj", "ru.lproj", "zh-Hans.lproj", "ja.lproj", "project.yml", "build.yml", "README.md", ".github", ".git", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements", "WidgetExtension", "WidgetExtension.entitlements"]
+        excludes: ["fr.lproj", "en.lproj", "es.lproj", "it.lproj", "de.lproj", "ru.lproj", "zh-Hans.lproj", "ja.lproj", "project.yml", "build.yml", "ExportOptions.plist", "README.md", ".github", ".git", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements", "WidgetExtension", "WidgetExtension.entitlements"]
     info:
       path: Config/Info.plist
       properties:
         CFBundleDisplayName: assiette
+        ITSAppUsesNonExemptEncryption: false
         CFBundleDevelopmentRegion: fr
         CFBundleLocalizations: [fr, en, es, it, de, ru, zh-Hans, ja]
         UILaunchScreen: {}
@@ -67,3 +68,4 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.Widget
     entitlements:
       path: WidgetExtension.entitlements
+
