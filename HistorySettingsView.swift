@@ -772,7 +772,7 @@ struct SettingsView: View {
                         }
                     }
                 Text(healthStatusText).font(.inter(.footnote)).foregroundStyle(.secondary)
-                // Explication sous l'option : éviter le double comptage des calories.
+                // Explication sous l'option, pour éviter le double comptage.
                 Toggle("Déduire l'activité du budget", isOn: $healthActivityDeduct)
                     .disabled(!healthSync)
                 Text("Votre niveau d'activité du profil compte déjà vos calories brûlées du quotidien. Activez cette option surtout pour un sport en plus de votre journée habituelle, sinon ces calories seraient comptées deux fois.")
