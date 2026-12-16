@@ -515,7 +515,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var aiConsentPage: some View {
         question(title: "L'intelligence artificielle",
-                 subtitle: "Photo de plat, texte décrivant un repas, texte ou photo de recette à importer, résumé de votre journée ou de votre semaine avec vos objectifs pour l'analyse : le contenu que vous soumettez est envoyé, via notre serveur relais, à des services d'intelligence artificielle tiers, uniquement pour produire la réponse. Selon le service qui répond, il peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. Jamais de publicité, jamais de vente de données. Aucune clé à saisir. N'envoyez pas d'informations sensibles ou identifiantes.",
+                 subtitle: "Photo de plat, texte décrivant un repas, texte ou photo de recette à importer, résumé de votre journée ou de votre semaine avec vos objectifs pour l'analyse : le contenu que vous soumettez est envoyé, via notre serveur relais hébergé chez Cloudflare, à l'un des prestataires suivants, selon celui qui répond : Google (Gemini), Z.ai (GLM), Cloudflare Workers AI (modèles Llama de Meta) et, s'il est activé, Groq, uniquement pour produire la réponse. Sur iPhone compatible, le texte peut aussi être traité sur l'appareil par le modèle d'Apple, sans envoi. Selon le service qui répond, il peut être conservé temporairement conformément à ses conditions, et certains services gratuits peuvent utiliser les données pour améliorer leurs modèles. Jamais de publicité, jamais de vente de données. Aucune clé à saisir. N'envoyez pas d'informations sensibles ou identifiantes.",
                  error: nil) {
             VStack(spacing: 12) {
                 ChoiceCard(title: "J'accepte",
@@ -584,4 +584,5 @@ struct OnboardingView: View {
         }
     }
 }
+
 
