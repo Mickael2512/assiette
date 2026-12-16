@@ -34,6 +34,9 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     entitlements:
       path: Assiette.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.app.assiette.ios]
     dependencies:
       - target: AssietteShare
       - target: AssietteWidget
@@ -63,6 +66,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.ShareExtension
     entitlements:
       path: ShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.assiette.ios]
 
 
 
@@ -85,5 +90,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.assiette.ios.Widget
     entitlements:
       path: WidgetExtension.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.assiette.ios]
+
 
 

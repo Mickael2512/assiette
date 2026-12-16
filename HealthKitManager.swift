@@ -38,11 +38,15 @@ import HealthKit
 
     func refreshStatus() {
         guard HKHealthStore.isHealthDataAvailable() else { status = .unavailable; return }
-        switch store.authorizationStatus(for: Self.energyType) {
-        case .sharingAuthorized: status = .authorized
-        case .sharingDenied: status = .denied
-        case .notDetermined: status = .unknown
-        @unknown default: status = .unknown
+        // Autorisation partielle = connectée : un seul type d'écriture
+        // accordé suffit, les autres sont filtrés à l'enregistrement.
+        let statuses = writeTypes.map { store.authorizationStatus(for: $0) }
+        if statuses.contains(.sharingAuthorized) {
+            status = .authorized
+        } else if statuses.allSatisfy({ $0 == .sharingDenied }) {
+            status = .denied
+        } else {
+            status = .unknown
         }
     }
 
@@ -138,3 +142,4 @@ import HealthKit
         try? await store.save(sample)
     }
 }
+
