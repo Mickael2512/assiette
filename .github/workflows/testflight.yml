@@ -16,8 +16,7 @@ jobs:
       - name: Verifier
         run: |
           echo $((GITHUB_RUN_NUMBER+100))
-          grep -A 1 CFBundleVersion$IFS{Config,ShareExtension,WidgetExtension}/Info.plist
-    
+          a=({Config,ShareExtension,WidgetExtension}/Info.plist);grep -A 1 CFBundleVersion${IFS}"${a[@]}"    
       - name: Preparer la cle API App Store Connect
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
