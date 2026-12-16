@@ -773,3 +773,5 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
 
 
 
+
+// Relance build : file macos-26 sans runner.
