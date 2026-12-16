@@ -13,23 +13,23 @@ struct ChoiceCard: View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.inter(.headline)).foregroundStyle(.primary)
+                    Text(title).font(.inter(.headline)).foregroundStyle(Palette.ink)
                     if let detail {
-                        Text(detail).font(.inter(.subheadline)).foregroundStyle(.secondary)
+                        Text(detail).font(.inter(.subheadline)).foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                     }
                 }
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Palette.primary)
                         .font(.inter(.title3))
                 }
             }
             .padding(16)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? Color.green : Color.secondary.opacity(0.35), lineWidth: selected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(selected ? Palette.primary : Palette.ink.opacity(0.08), lineWidth: selected ? 2 : 1)
             )
         }
         .buttonStyle(.plain)
@@ -65,4 +65,5 @@ struct GoalCardPicker: View {
         }
     }
 }
+
 
