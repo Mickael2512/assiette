@@ -335,11 +335,15 @@ struct AddFoodView: View {
                 actionTiles
                 if mode == 1 { photoModeButtons } else { searchSection }
                 statusRows
+                // Ajustement de quantité juste sous la recherche : toucher
+                // le nom d'un produit l'ouvre ici, bien visible, avant
+                // l'ajout. Le bouton + de chaque ligne reste l'ajout
+                // rapide à la quantité par défaut.
+                quantitySection
                 // Résultats dynamiques juste sous la recherche, visibles
                 // au-dessus du clavier.
                 hitRows
                 candidateRows
-                quantitySection
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     savedMealsSection
                     recipesSection
