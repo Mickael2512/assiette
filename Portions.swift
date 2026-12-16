@@ -6,7 +6,7 @@ import Foundation
 /// (quantité × grammes par unité, valeurs pour 100 g de la base).
 
 enum PortionUnit: String, CaseIterable, Identifiable {
-    case gramme, millilitre, cuillereCafe, cuillereSoupe, tasse, unite
+    case gramme, millilitre, cuillereCafe, cuillereSoupe, tasse, verre, portion, unite
     var id: String { rawValue }
 
     /// Libellé affiché dans le sélecteur et dans le détail de la portion.
@@ -17,6 +17,8 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         case .cuillereCafe: return "c. à café"
         case .cuillereSoupe: return "c. à soupe"
         case .tasse: return "tasse"
+        case .verre: return "verre"
+        case .portion: return "portion"
         case .unite: return "unité"
         }
     }
@@ -28,7 +30,8 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         case .cuillereCafe: return 5
         case .cuillereSoupe: return 15
         case .tasse: return 240
-        case .gramme, .unite: return nil
+        case .verre: return 200
+        case .gramme, .portion, .unite: return nil
         }
     }
 
@@ -37,7 +40,7 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         switch self {
         case .gramme, .millilitre: return 10
         case .cuillereCafe, .cuillereSoupe: return 0.5
-        case .tasse: return 0.25
+        case .tasse, .verre, .portion: return 0.25
         case .unite: return 1
         }
     }
@@ -46,10 +49,11 @@ enum PortionUnit: String, CaseIterable, Identifiable {
     var range: ClosedRange<Double> {
         switch self {
         case .gramme, .millilitre: return 1...2000
-        case .cuillereCafe: return 0.5...50
-        case .cuillereSoupe: return 0.5...30
-        case .tasse: return 0.25...8
-        case .unite: return 1...20
+        case .cuillereCafe: return 0.1...50
+        case .cuillereSoupe: return 0.1...30
+        case .tasse, .verre: return 0.01...8
+        case .portion: return 0.25...10
+        case .unite: return 0.5...50
         }
     }
 }
@@ -212,9 +216,13 @@ func isFruit(_ foodName: String) -> Bool {
 
 /// Libellé de l'unité pièce pour cet aliment : « fruit » ou « unité ».
 func pieceLabel(for foodName: String, qty: Double = 1) -> String {
-    if ["pain", "baguette", "brioche"].contains(where: { foodNameMatches(foodName, $0) }) {
+    if ["pain", "baguette", "brioche", "tranche de jambon", "tranche de fromage"]
+        .contains(where: { foodNameMatches(foodName, $0) }) {
         return qty > 1 ? "tranches" : "tranche"
     }
+    if foodNameMatches(foodName, "yaourt") { return qty > 1 ? "pots" : "pot" }
+    if foodNameMatches(foodName, "gousse d'ail") { return qty > 1 ? "gousses" : "gousse" }
+    if foodNameMatches(foodName, "biscuit") { return qty > 1 ? "biscuits" : "biscuit" }
     if isFruit(foodName) { return qty > 1 ? "fruits" : "fruit" }
     return qty > 1 ? "unités" : "unité"
 }
@@ -252,17 +260,88 @@ func gramsPerUnit(_ unit: PortionUnit, foodName: String) -> Double? {
     case .tasse:
         if let v = spoonEntry(for: foodName)?.tasse { return v }
         return 240 * density(for: foodName)
+    case .verre:
+        return 200 * density(for: foodName)
+    case .portion:
+        // Poids d'une portion inconnu en général : fourni par l'appelant
+        // quand la fiche le connaît (produit emballé, fast-food, recette).
+        return nil
     case .unite:
         return unitWeight(for: foodName)
     }
 }
 
-/// Unités proposées pour cet aliment : grammes, ml, cuillères et tasse
-/// toujours, plus l'unité quand le poids d'une pièce est connu.
-func availableUnits(for foodName: String) -> [PortionUnit] {
-    var units: [PortionUnit] = [.gramme, .millilitre, .cuillereCafe, .cuillereSoupe, .tasse]
-    if unitWeight(for: foodName) != nil { units.append(.unite) }
+/// Vrai si l'aliment se boit ou se verse (verre / ml logiques).
+func isDrink(_ foodName: String) -> Bool {
+    ["lait", "jus", "eau", "soda", "cola", "limonade", "biere", "vin",
+     "cafe", "the", "smoothie", "boisson", "nectar", "sirop", "chocolat chaud"]
+        .contains { foodNameMatches(foodName, $0) }
+        && !foodNameMatches(foodName, "lait concentre")
+}
+
+/// Vrai si l'aliment se sert à la cuillère (poudre, pâte, sauce, liquide gras).
+func isSpoonable(_ foodName: String) -> Bool {
+    ["huile", "beurre", "sucre", "farine", "miel", "confiture", "marmelade",
+     "cacao", "creme", "fromage blanc", "yaourt", "sauce", "mayonnaise",
+     "ketchup", "moutarde", "pate a tartiner", "sel", "levure", "vinaigre",
+     "compote", "puree", "soupe", "cereales", "flocons", "riz", "semoule",
+     "quinoa", "lentilles", "pois chiches", "haricots"]
+        .contains { foodNameMatches(foodName, $0) }
+        || spoonEntry(for: foodName) != nil
+}
+
+/// Vrai si la tasse est une mesure logique (féculents secs, petits fruits).
+func isCupFood(_ foodName: String) -> Bool {
+    ["riz", "pates", "spaghetti", "penne", "coquillettes", "fusilli",
+     "macaroni", "nouilles", "cereales", "flocons", "quinoa", "semoule",
+     "lentilles", "pois chiches", "haricots", "myrtille", "framboise",
+     "mure", "cerise", "fraise"]
+        .contains { foodNameMatches(foodName, $0) }
+}
+
+/// Unités logiques proposées pour cet aliment, façon Yazio : l'unité
+/// naturelle d'abord (fruit, tranche, pot, verre, cuillère, tasse,
+/// portion quand son poids est connu), grammes toujours disponibles.
+/// On ne propose ni ml pour un fruit, ni cuillère pour un œuf.
+func availableUnits(for foodName: String, portionGrams: Double? = nil) -> [PortionUnit] {
+    var units: [PortionUnit] = []
+    func add(_ u: PortionUnit) { if !units.contains(u) { units.append(u) } }
+    let piece = unitWeight(for: foodName) != nil
+    if piece { add(.unite) }
+    if portionGrams != nil { add(.portion) }
+    if isDrink(foodName) {
+        add(.verre); add(.millilitre)
+        if ["lait", "jus", "cafe", "the", "smoothie"].contains(where: { foodNameMatches(foodName, $0) }) {
+            add(.tasse)
+        }
+        if ["lait", "creme", "huile"].contains(where: { foodNameMatches(foodName, $0) }) {
+            add(.cuillereSoupe); add(.cuillereCafe)
+        }
+    } else if isSpoonable(foodName) || isCupFood(foodName) {
+        if isCupFood(foodName) { add(.tasse) }
+        add(.cuillereSoupe); add(.cuillereCafe)
+        if ["huile", "lait", "creme", "vinaigre", "sauce"].contains(where: { foodNameMatches(foodName, $0) }) {
+            add(.millilitre)
+        }
+    } else if !piece && portionGrams == nil {
+        // Aliment inconnu ou plat : cuillère et tasse restent des
+        // estimations utiles, en plus des grammes.
+        add(.cuillereSoupe); add(.tasse)
+    }
+    add(.gramme)
     return units
+}
+
+/// Libellé d'une unité pour cet aliment et cette quantité
+/// (« fruit/fruits », « tranche », « verres », « portions », « g »…).
+func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1) -> String {
+    switch unit {
+    case .unite: return pieceLabel(for: foodName, qty: qty)
+    case .tasse: return qty > 1 ? "tasses" : "tasse"
+    case .verre: return qty > 1 ? "verres" : "verre"
+    case .portion: return qty > 1 ? "portions" : "portion"
+    default: return unit.label
+    }
 }
 
 // MARK: - Formatage
@@ -279,17 +358,16 @@ func formatQty(_ q: Double) -> String {
 
 /// Détail de la portion affichée et enregistrée, ex. « 2 c. à soupe (27 g) »,
 /// « 1 unité (60 g) », « 100 g ».
-func portionDetail(qty: Double, unit: PortionUnit, foodName: String) -> String {
+func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
+                   portionGrams: Double? = nil, customLabel: String? = nil) -> String {
     let q = formatQty(qty)
     if unit == .gramme { return "\(q) g" }
-    guard let g = gramsPerUnit(unit, foodName: foodName) else { return "\(q) \(unit.label)" }
-    var label = unit == .unite ? pieceLabel(for: foodName, qty: qty) : unit.label
-    if qty > 1 {
-        if unit == .tasse { label = "tasses" }
-        if unit == .unite { label = pieceLabel(for: foodName, qty: qty) }
-    }
+    let label = customLabel ?? unitDisplayLabel(unit, foodName: foodName, qty: qty)
+    let g = unit == .portion ? portionGrams : gramsPerUnit(unit, foodName: foodName)
+    guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
 }
+
 
 
 

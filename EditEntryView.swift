@@ -95,7 +95,7 @@ struct EntryQuantity {
                                  unitLabel: g[2].trimmingCharacters(in: .whitespaces),
                                  gramsPerUnit: grams / q, initialQuantity: q)
         }
-        if let g = groups("^\(num)\\s+(c\\. à café|c\\. à soupe|tasses?|unités?|ml)$") {
+        if let g = groups("^\(num)\\s+(c\\. à café|c\\. à soupe|tasses?|verres?|portions?|unités?|fruits?|tranches?|pots?|gousses?|biscuits?|ml)$") {
             return EntryQuantity(mode: .unit, prefix: prefix, unitLabel: g[2],
                                  gramsPerUnit: nil, initialQuantity: value(g[1]))
         }
@@ -137,34 +137,105 @@ struct EntryQuantity {
 }
 
 /// Édition de la quantité d'un aliment déjà au journal (tap sur la ligne
-/// dans Aujourd'hui). Les macros sont recalculées proportionnellement,
-/// en direct.
+/// dans Aujourd'hui). Choix d'unité logique selon l'aliment (fruit,
+/// tranche, verre, cuillères, tasse, portion, grammes toujours
+/// disponibles) : changer d'unité convertit à poids constant, les
+/// macros sont recalculées en direct.
 struct EditEntryView: View {
     let entry: Entry
     private let parsed: EntryQuantity
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
     @State private var qty: Double
-    /// Champ grammes tapé au clavier (mode grammes uniquement).
-    @State private var gramsText: String
+    @State private var unit: PortionUnit
+    /// Quantité tapée au clavier, synchronisée avec `qty`.
+    @State private var qtyText: String
 
     init(entry: Entry) {
         self.entry = entry
         let p = EntryQuantity(detail: entry.detail)
         self.parsed = p
-        let start = min(max(p.initialQuantity, p.range.lowerBound), p.range.upperBound)
+        let u = Self.unit(for: p)
+        let start = min(max(p.initialQuantity, u.range.lowerBound), u.range.upperBound)
+        _unit = State(initialValue: u)
         _qty = State(initialValue: start)
-        _gramsText = State(initialValue: "\(Int(start.rounded()))")
+        _qtyText = State(initialValue: formatQty(start))
     }
 
-    var newMacros: Macros { entry.m.scaled(parsed.factor(qty: qty)) }
+    /// Unité d'origine relue depuis le détail (« 1 fruit (2 g) » → pièce,
+    /// « 100 g » → grammes, « 1 portion » → portion…).
+    static func unit(for p: EntryQuantity) -> PortionUnit {
+        switch p.mode {
+        case .grams: return .gramme
+        case .portions: return .portion
+        case .unit:
+            switch p.unitLabel {
+            case "g": return .gramme
+            case "ml": return .millilitre
+            case "c. à café": return .cuillereCafe
+            case "c. à soupe": return .cuillereSoupe
+            case "tasse", "tasses": return .tasse
+            case "verre", "verres": return .verre
+            case "portion", "portions": return .portion
+            default: return .unite
+            }
+        }
+    }
+
+    var initialUnit: PortionUnit { Self.unit(for: parsed) }
+
+    /// Grammes par unité, en gardant la valeur exacte du détail quand
+    /// l'unité est celle d'origine (« 1 fruit (2 g) » : 2 g, pas l'estimation).
+    func gpu(for u: PortionUnit) -> Double? {
+        if u == initialUnit, let g = parsed.gramsPerUnit { return g }
+        if u == .portion {
+            // Portion d'origine sans grammes connus : conversion impossible
+            // sans inventer un poids, seule la portion est proposée.
+            return nil
+        }
+        if u == .unite, initialUnit == .unite, let g = parsed.gramsPerUnit { return g }
+        return gramsPerUnit(u, foodName: entry.name)
+    }
+
+    /// Poids total d'origine en grammes, quand il est connu.
+    var initialGrams: Double? {
+        switch parsed.mode {
+        case .grams: return parsed.initialQuantity
+        case .portions: return nil
+        case .unit:
+            if let g = parsed.gramsPerUnit { return parsed.initialQuantity * g }
+            if let g = gpu(for: initialUnit) { return parsed.initialQuantity * g }
+            return nil
+        }
+    }
+
+    /// Poids total actuel en grammes, quand il est connu.
+    var currentGrams: Double? {
+        if unit == .gramme { return qty }
+        guard let g = gpu(for: unit) else { return nil }
+        return qty * g
+    }
+
+    /// Unités proposées : logiques pour cet aliment, plus celle d'origine
+    /// même si elle n'est plus dans la liste logique. Grammes toujours
+    /// là, sauf portion sans poids connu (conversion impossible).
+    var units: [PortionUnit] {
+        if parsed.mode == .portions { return [.portion] }
+        var list = availableUnits(for: entry.name,
+                                  portionGrams: initialUnit == .portion ? gpu(for: .portion) : nil)
+        if !list.contains(initialUnit) { list.insert(initialUnit, at: 0) }
+        return list
+    }
+
+    var factor: Double {
+        if let a = initialGrams, let b = currentGrams, a > 0 { return b / a }
+        return parsed.factor(qty: qty)
+    }
+
+    var newMacros: Macros { entry.m.scaled(factor) }
 
     var quantityLabel: String {
-        switch parsed.mode {
-        case .grams: return "\(Int(qty.rounded())) g"
-        case .portions: return "\(formatQty(qty)) \(qty > 1 ? "portions" : "portion")"
-        case .unit: return "\(formatQty(qty)) \(parsed.label(qty: qty))"
-        }
+        "\(formatQty(qty)) \(unitDisplayLabel(unit, foodName: entry.name, qty: qty))"
     }
 
     var body: some View {
@@ -178,32 +249,41 @@ struct EditEntryView: View {
                     }
                 }
                 Section("Quantité") {
-                    if parsed.mode == .grams {
-                        HStack {
-                            TextField("Grammes", text: $gramsText)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 90)
-                            Text("g").foregroundStyle(.secondary)
-                            Spacer()
-                            Stepper("", value: $qty, in: parsed.range, step: parsed.step)
-                                .labelsHidden()
-                        }
-                    } else {
-                        Stepper(value: $qty, in: parsed.range, step: parsed.step) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(quantityLabel).font(.inter(.body, .medium))
-                                if let g = parsed.gramsPerUnit {
-                                    Text("soit \(Int((qty * g).rounded())) g")
-                                        .font(.inter(.footnote)).foregroundStyle(.secondary)
+                    HStack {
+                        Text("Unité")
+                        Spacer()
+                        Menu {
+                            Picker("Unité", selection: Binding(get: { unit }, set: { switchUnit(to: $0) })) {
+                                ForEach(units) { u in
+                                    Text(unitDisplayLabel(u, foodName: entry.name)).tag(u)
                                 }
                             }
+                        } label: {
+                            Label(unitDisplayLabel(unit, foodName: entry.name, qty: qty),
+                                  systemImage: "chevron.up.chevron.down")
+                                .foregroundStyle(Palette.primary)
                         }
+                    }
+                    HStack(spacing: 8) {
+                        TextField("Quantité", text: $qtyText)
+                            .keyboardType(.decimalPad)
+                            .font(.inter(.title3, .semibold))
+                            .frame(width: 90)
+                        Text(unitDisplayLabel(unit, foodName: entry.name, qty: qty))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Stepper("", value: $qty, in: unit.range, step: unit.step)
+                            .labelsHidden()
+                    }
+                    if unit != .gramme, let g = currentGrams {
+                        Text("soit \(Int(g.rounded())) g")
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                     }
                     HStack(spacing: 10) {
                         ForEach([0.5, 1.5, 2.0], id: \.self) { f in
                             Button("× \(formatQty(f))") { setQty(qty * f) }
                                 .buttonStyle(.bordered)
+                                .tint(Palette.primary)
                         }
                         Spacer()
                     }
@@ -216,6 +296,7 @@ struct EditEntryView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
             .keyboardDismissToolbar()
             .navigationTitle("Modifier la quantité")
             .navigationBarTitleDisplayMode(.inline)
@@ -228,20 +309,33 @@ struct EditEntryView: View {
                 }
             }
             .onChange(of: qty) { _, new in
-                let text = "\(Int(new.rounded()))"
-                if gramsText != text { gramsText = text }
+                let text = formatQty(new)
+                if qtyText != text { qtyText = text }
             }
-            .onChange(of: gramsText) { _, new in
+            .onChange(of: qtyText) { _, new in
                 if let v = Double(new.replacingOccurrences(of: ",", with: ".")), v > 0 {
-                    let clamped = min(max(v, parsed.range.lowerBound), parsed.range.upperBound)
+                    let clamped = min(max(v, unit.range.lowerBound), unit.range.upperBound)
                     if qty != clamped { qty = clamped }
                 }
             }
         }
     }
 
+    /// Changer d'unité convertit la quantité à poids constant
+    /// (1 fruit de 2 g → 2 g, → 0,13 c. à soupe…).
+    func switchUnit(to newUnit: PortionUnit) {
+        guard newUnit != unit else { return }
+        if let grams = currentGrams, let g = gpu(for: newUnit), g > 0 {
+            unit = newUnit
+            setQty(grams / g)
+        } else {
+            unit = newUnit
+            setQty(newUnit == .gramme || newUnit == .millilitre ? 100 : 1)
+        }
+    }
+
     func setQty(_ v: Double) {
-        qty = min(max(v, parsed.range.lowerBound), parsed.range.upperBound)
+        qty = min(max(v, unit.range.lowerBound), unit.range.upperBound)
     }
 
     func macroLine(_ name: String, _ value: String) -> some View {
@@ -258,11 +352,20 @@ struct EditEntryView: View {
     }
 
     func save() {
+        // Libellé d'origine conservé si l'unité n'a pas changé et que le
+        // libellé logique différerait (« part » reste « part »).
+        var custom: String? = nil
+        if unit == initialUnit, parsed.mode == .unit,
+           parsed.unitLabel != unitDisplayLabel(unit, foodName: entry.name, qty: qty) {
+            custom = parsed.label(qty: qty)
+        }
+        let detail = parsed.prefix + portionDetail(qty: qty, unit: unit,
+                                                   foodName: entry.name,
+                                                   portionGrams: gpu(for: .portion),
+                                                   customLabel: custom)
         store.update(Entry(id: entry.id, date: entry.date, meal: entry.meal,
-                           name: entry.name, detail: parsed.detail(qty: qty),
+                           name: entry.name, detail: detail,
                            m: newMacros, source: entry.source))
         dismiss()
     }
 }
-
-

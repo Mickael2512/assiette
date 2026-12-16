@@ -168,7 +168,7 @@ struct AddFoodView: View {
     /// se compte, sinon 100 g, sans passer par le sélecteur de quantité.
     func quickAdd(_ h: OFFResult) {
         let w = h.portionGrams ?? unitWeight(for: h.name)
-        let detail = h.portionGrams != nil ? "1 portion" : portionDetail(qty: w != nil ? 1 : 100,
+        let detail = h.portionGrams != nil ? portionDetail(qty: 1, unit: .portion, foodName: h.name, portionGrams: h.portionGrams) : portionDetail(qty: w != nil ? 1 : 100,
                                    unit: w != nil ? .unite : .gramme,
                                    foodName: h.name)
         add(Cand(name: h.name,
@@ -192,7 +192,7 @@ struct AddFoodView: View {
     /// que `gramsIn` continue de les extraire (favoris, récents).
     func pickedDetail() -> String {
         guard let p = picked else { return portionDetail(qty: qty, unit: unit, foodName: "") }
-        let d = portionDetail(qty: qty, unit: unit, foodName: p.name)
+        let d = portionDetail(qty: qty, unit: unit, foodName: p.name, portionGrams: p.portionGrams)
         return p.brand.isEmpty ? d : "\(p.brand) · \(d)"
     }
 
@@ -297,6 +297,7 @@ struct AddFoodView: View {
     /// Grammes de la portion choisie (quantité × grammes par unité).
     var portionGrams: Double {
         guard let p = picked else { return 0 }
+        if unit == .portion { return qty * (p.portionGrams ?? 0) }
         return qty * (gramsPerUnit(unit, foodName: p.name) ?? 0)
     }
 
@@ -309,8 +310,8 @@ struct AddFoodView: View {
     /// Quantité par défaut quand on choisit un nouvel aliment : 1 pièce
     /// pour les aliments qui se comptent (banane, œuf, pomme…), sinon 100 g.
     func resetQuantity() {
-        if let p = picked, let g = p.portionGrams {
-            qty = g; unit = .gramme
+        if let p = picked, p.portionGrams != nil {
+            qty = 1; unit = .portion
         } else if let p = picked, unitWeight(for: p.name) != nil {
             qty = 1; unit = .unite
         } else {
@@ -324,7 +325,7 @@ struct AddFoodView: View {
     func defaultQuantity(for newUnit: PortionUnit) {
         switch newUnit {
         case .gramme, .millilitre: qty = 100
-        case .cuillereCafe, .cuillereSoupe, .tasse, .unite: qty = 1
+        case .cuillereCafe, .cuillereSoupe, .tasse, .verre, .portion, .unite: qty = 1
         }
     }
 
@@ -513,12 +514,12 @@ struct AddFoodView: View {
                             defaultQuantity(for: newUnit)
                             unit = newUnit
                         })) {
-                            ForEach(availableUnits(for: p.name)) { u in
-                                Text(u == .unite ? pieceLabel(for: p.name) : u.label).tag(u)
+                            ForEach(availableUnits(for: p.name, portionGrams: p.portionGrams)) { u in
+                                Text(unitDisplayLabel(u, foodName: p.name)).tag(u)
                             }
                         }
                     } label: {
-                        Label(unit.label, systemImage: "chevron.up.chevron.down")
+                        Label(unitDisplayLabel(unit, foodName: p.name, qty: qty), systemImage: "chevron.up.chevron.down")
                     }
                 }
                 // Quantité modifiable au tap sur le nombre, ou au stepper.
@@ -528,7 +529,7 @@ struct AddFoodView: View {
                         .font(.inter(.title3, .semibold))
                         .frame(width: 90)
                         .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
-                    Text(unit.label).foregroundStyle(.secondary)
+                    Text(unitDisplayLabel(unit, foodName: p.name, qty: qty)).foregroundStyle(.secondary)
                     Spacer()
                     Stepper("", value: $qty, in: unit.range, step: unit.step)
                         .labelsHidden()
@@ -786,6 +787,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
