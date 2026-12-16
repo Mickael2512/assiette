@@ -105,7 +105,7 @@ struct AddFoodView: View {
                 var off: [OFFResult] = []
                 var offError: Error?
                 do { off = try await FoodDB.search(q) } catch { offError = error }
-                hits = FastFood.search(q) + ciqual + off; cands = []; picked = nil
+                hits = FoodDB.deduplicated(FastFood.search(q) + ciqual + off); cands = []; picked = nil
                 if let offError {
                     let cause = Self.isNetworkError(offError)
                         ? "Pas de connexion internet"
@@ -372,7 +372,7 @@ struct AddFoodView: View {
                     var offError: Error?
                     do { off = try await FoodDB.search(q) } catch { offError = error }
                     guard !Task.isCancelled else { return }
-                    hits = FastFood.search(q) + ciqual + off; cands = []; picked = nil
+                    hits = FoodDB.deduplicated(FastFood.search(q) + ciqual + off); cands = []; picked = nil
                     if let offError {
                         let cause = Self.isNetworkError(offError)
                             ? "Pas de connexion internet"
@@ -782,6 +782,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

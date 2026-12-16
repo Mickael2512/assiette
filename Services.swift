@@ -166,6 +166,60 @@ enum FoodDB {
         return b.caseInsensitiveCompare(productName) == .orderedSame ? "" : b
     }
 
+
+    /// Déduplication des résultats : même nom + même marque normalisés
+    /// (accents, casse, ponctuation, pluriels simples ; « E.Leclerc » et
+    /// « Leclerc » confondus) = une seule fiche, la plus complète
+    /// (nutriments détaillés connus, macros, portion). Les marques
+    /// différentes ne sont jamais fusionnées. Ordre d'origine conservé.
+    static func deduplicated(_ results: [OFFResult]) -> [OFFResult] {
+        func norm(_ s: String) -> String {
+            let folded = s.folding(options: [.diacriticInsensitive, .caseInsensitive],
+                                   locale: Locale(identifier: "fr_FR"))
+                .replacingOccurrences(of: "œ", with: "oe")
+                .replacingOccurrences(of: "æ", with: "ae")
+            let words = folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { !$0.isEmpty }
+                .map { w -> String in
+                    (w.count > 3 && w.hasSuffix("s")) ? String(w.dropLast()) : w
+                }
+            return words.joined(separator: " ")
+        }
+        func brandKey(_ s: String) -> String {
+            var b = norm(s).replacingOccurrences(of: " ", with: "")
+            if b.hasPrefix("e") && b.count > 4 { b = String(b.dropFirst()) }
+            return b
+        }
+        func completeness(_ r: OFFResult) -> Int {
+            let m = r.per100
+            let detailed: [Double?] = [m.water, m.sugars, m.fibers, m.alcohol,
+                m.saturatedFat, m.monounsaturatedFat, m.polyunsaturatedFat,
+                m.cholesterol, m.salt, m.sodium, m.calcium, m.iron,
+                m.magnesium, m.potassium, m.zinc, m.vitaminC, m.vitaminD,
+                m.vitaminE, m.vitaminK]
+            var score = detailed.compactMap { $0 }.count * 2
+            if m.kcal > 0 { score += 2 }
+            if m.p > 0 { score += 1 }
+            if m.l > 0 { score += 1 }
+            if m.g > 0 { score += 1 }
+            if !r.brand.isEmpty { score += 1 }
+            if r.portionGrams != nil { score += 1 }
+            return score
+        }
+        var order: [String] = []
+        var best: [String: OFFResult] = [:]
+        for r in results {
+            let key = norm(r.name) + "|" + brandKey(r.brand)
+            if let existing = best[key] {
+                if completeness(r) > completeness(existing) { best[key] = r }
+            } else {
+                order.append(key)
+                best[key] = r
+            }
+        }
+        return order.compactMap { best[$0] }
+    }
+
     static func search(_ q: String) async throws -> [OFFResult] {
         // Code-barres tapé dans la recherche (comme Yazio) : l'index de
         // recherche ne remonte pas tous les produits par leur nom/marque,
@@ -178,7 +232,7 @@ enum FoodDB {
         var r = URLRequest(url: c.url!); r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["hits"] as? [[String: Any]] else { return [] }
-        return ps.compactMap { p -> OFFResult? in
+        return deduplicated(ps.compactMap { p -> OFFResult? in
             guard let raw = (p["product_name_\(FoodCountry.offLanguage)"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
             let n = FoodDB.clearName(raw, generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
             func rawVal(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
@@ -225,7 +279,7 @@ enum FoodDB {
             m.vitaminD = v("vitamin-d_100g").map { $0 * 1_000_000 }
             m.vitaminK = v("vitamin-k_100g").map { $0 * 1_000_000 }
             return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n, brand: brands, per100: m)
-        }
+        })
     }
 }
 
@@ -331,6 +385,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 
