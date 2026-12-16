@@ -191,4 +191,6 @@ Le journal et les recettes sont stockés localement sur l'iPhone
 `Documents/recipe-images/`). Aucun compte, aucune donnée envoyée ailleurs que
 vers Open Food Facts et Gemini selon les fonctions utilisées.
 
+## Droits
 
+© 2026 Mickaël Civet / affranchi — tous droits réservés. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi.

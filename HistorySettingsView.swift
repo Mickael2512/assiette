@@ -435,11 +435,15 @@ struct SettingsView: View {
                 }
                 // Signature du studio affranchi, commune à ses apps.
                 Section {
-                    Link(destination: URL(string: "https://affranchi.pages.dev")!) {
-                        Text(verbatim: "fait avec 💛 par affranchi.app")
-                            .font(.inter(.footnote)).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
+                    VStack(spacing: 4) {
+                        Link(destination: URL(string: "https://affranchi.pages.dev")!) {
+                            Text(verbatim: "fait avec 💛 par affranchi.app")
+                                .font(.inter(.footnote)).foregroundStyle(.secondary)
+                        }
+                        Text(verbatim: "© 2026 affranchi — tous droits réservés")
+                            .font(.inter(.caption2)).foregroundStyle(.secondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .center)
                     .listRowBackground(Color.clear)
                 }
             }
@@ -1027,4 +1031,5 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 

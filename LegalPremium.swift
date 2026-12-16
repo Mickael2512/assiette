@@ -89,7 +89,7 @@ enum LegalTexts {
 
     static let termsFR = """
     Conditions d'utilisation — assiette
-    Dernière mise à jour : 15 décembre 2026
+    Dernière mise à jour : 16 décembre 2026
 
     1. Objet
     assiette est une application de suivi alimentaire : journal de repas, bases d'aliments, recettes personnelles, estimation assistée par intelligence artificielle et analyse nutritionnelle indicative.
@@ -112,7 +112,10 @@ enum LegalTexts {
     7. Responsabilité
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
 
-    8. Droit applicable
+    8. Propriété intellectuelle
+    © 2026 Mickaël Civet / affranchi — tous droits réservés. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi. Les bases et contenus tiers restent soumis à leurs licences respectives.
+
+    9. Droit applicable
     Les présentes conditions sont soumises au droit français. Contact : contact.affranchi.app@gmail.com.
     """
 
@@ -139,7 +142,7 @@ enum LegalTexts {
 
     static let termsEN = """
     Terms of Use — assiette
-    Last updated: 15 December 2026
+    Last updated: 16 December 2026
 
     assiette is a food-tracking app: meal journal, food databases, personal recipes, AI-assisted estimation and indicative nutrition analysis.
 
@@ -152,6 +155,8 @@ enum LegalTexts {
     Recipes imported from the web are imported at your initiative for your personal collection; respect authors' rights and do not redistribute imported content. Trademarks mentioned in food databases belong to their owners; mentions are descriptive.
 
     assiette premium is an auto-renewing subscription: €1.99 per month or €19.99 per year, taxes included, prices may vary by country and currency. Payment is charged to your Apple account at confirmation. It renews automatically unless cancelled at least 24 hours before the end of the period in your Apple account settings. Manage or cancel in iOS Settings → [your name] → Subscriptions. Offer codes may grant Premium for a set period, under each code's terms. Restore purchases is available in the app. Apple's terms of sale apply.
+
+    © 2026 Mickaël Civet / affranchi — all rights reserved. No open-source licence is granted for the code, texts, visuals or identity of assiette and affranchi. Third-party databases and content remain subject to their respective licences.
 
     The app is provided "as is"; to the extent permitted by law we are not liable for damages arising from use of the estimates or analyses provided. French law applies. Contact: contact.affranchi.app@gmail.com.
     """
@@ -337,6 +342,7 @@ struct PremiumCard: View {
         }
     }
 }
+
 
 
 
