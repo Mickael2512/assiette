@@ -133,6 +133,43 @@ enum FoodDB {
         return b.caseInsensitiveCompare(productName) == .orderedSame ? "" : b
     }
 
+    /// Marque à afficher quand l'index en renvoie plusieurs
+    /// (« danone, DANONE PRODUITS FRAIS FRANCE », « COCA-COLA,
+    /// Coca-Cola-light, The Coca-Cola Company ») : une seule, la plus
+    /// lisible — celle cherchée si elle est là (« Nutella » plutôt que
+    /// « Ferrero »), sinon la plus courte hors mentions d'entreprise.
+    static func displayBrand(_ brands: [String], query: String,
+                             productName: String) -> String {
+        let cleaned = brands.map { cleanBrand($0, productName: productName) }
+            .filter { !$0.isEmpty }
+        var seen = Set<String>()
+        let unique = cleaned.filter {
+            seen.insert(normalizeFoodName($0)).inserted
+        }
+        guard !unique.isEmpty else { return "" }
+        let companyWords = ["produits frais", "company", "services",
+            "commerciale", "technical", "belux", "of the world", "france"]
+        let readable = unique.filter { b in
+            let n = normalizeFoodName(b)
+            return !companyWords.contains { n.contains($0) }
+        }
+        let pool = readable.isEmpty ? unique : readable
+        let queryWords = Set(searchTokens(query))
+        let matching = pool.filter {
+            !Set(searchTokens($0)).intersection(queryWords).isEmpty
+        }
+        let chosen = (matching.isEmpty ? pool : matching)
+            .min { $0.count < $1.count } ?? pool[0]
+        // « danone », « marque-repere » → « Danone », « Marque Repere ».
+        if chosen == chosen.lowercased() {
+            return chosen.replacingOccurrences(of: "-", with: " ")
+                .split(separator: " ")
+                .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+                .joined(separator: " ")
+        }
+        return chosen
+    }
+
 
     /// Déduplication des résultats : même produit sous des variantes
     /// d'écriture (« Chouquettes », « Chouquettes x12 », « Chouquettes
@@ -210,10 +247,15 @@ enum FoodDB {
         }
         func isDuplicate(_ a: OFFResult, _ b: OFFResult) -> Bool {
             let brandA = Set(brandWords(a.brand)), brandB = Set(brandWords(b.brand))
-            let brandsCompatible = brandA.isEmpty || brandB.isEmpty
-                || !brandA.intersection(brandB).isEmpty
-            guard brandsCompatible else { return false }
             let coreA = coreWords(a), coreB = coreWords(b)
+            // « Nutella » marque Ferrero / marque Nutella : le nom est
+            // lui-même la marque, ce sont les mêmes fiches malgré des
+            // champs marque différents.
+            let coreIsBrand = !Set(coreA).intersection(brandA.union(brandB)).isEmpty
+                || !Set(coreB).intersection(brandA.union(brandB)).isEmpty
+            let brandsCompatible = brandA.isEmpty || brandB.isEmpty
+                || !brandA.intersection(brandB).isEmpty || coreIsBrand
+            guard brandsCompatible else { return false }
             guard !coreA.isEmpty, !coreB.isEmpty else { return false }
             if coreA == coreB {
                 // Même nom : fusion seulement si marques identiques/vides
@@ -250,73 +292,99 @@ enum FoodDB {
         if let cached = await FoodResultCache.shared.search(cacheKey) {
             return cached
         }
-        var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
-        // `langs` : sans lui, l'index cherche dans la langue par défaut
-        // et rate des produits du pays choisi. `unique_scans_n` sert de
-        // petit bonus de popularité au classement.
-        c.queryItems = [("q", q), ("page_size", "50"), ("langs", FoodCountry.offLanguage),
-                        ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")].map { URLQueryItem(name: $0.0, value: $0.1) }
-        var r = URLRequest(url: c.url!); r.timeoutInterval = 12
-        r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
-        let (d, _) = try await URLSession.shared.data(for: r)
-        guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["hits"] as? [[String: Any]] else { return [] }
-        let results = deduplicated(ps.compactMap { p -> OFFResult? in
-            guard let raw = (p["product_name_\(FoodCountry.offLanguage)"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
-            let n = FoodDB.clearName(raw, generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
-            func rawVal(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
-            // Repli « préparé » (voir barcode) : valeurs uniquement pour le
-            // produit préparé, sinon le produit était écarté de la recherche.
-            func v(_ k: String) -> Double? { rawVal(k) ?? rawVal(k.replacingOccurrences(of: "_100g", with: "_prepared_100g")) }
-            let preparedOnly = rawVal("energy-kcal_100g") == nil && rawVal("energy-kj_100g") == nil && rawVal("energy_100g") == nil
-            // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
-            guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
-            let brands: String
-            if let b = p["brands"] as? [String] { brands = b.map { cleanBrand($0, productName: n) }.filter { !$0.isEmpty }.joined(separator: ", ") }
-            else if let b = p["brands"] as? String { brands = cleanBrand(b, productName: n) }
-            else { brands = "" }
-            // Cohérence énergie/macros : Open Food Facts contient des fiches
-            // fausses (kJ saisis en kcal, valeurs par portion…). Si les trois
-            // macros sont connues et que l'énergie déclarée s'écarte très loin
-            // de 4P + 9L + 4G (+ fibres et alcool), la fiche est écartée.
-            if let p100 = v("proteins_100g"), let l100 = v("fat_100g"), let g100 = v("carbohydrates_100g") {
-                let macroKcal = 4 * p100 + 9 * l100 + 4 * g100 + 2 * (v("fiber_100g") ?? 0) + 7 * (v("alcohol_100g") ?? 0)
-                if kcal > 60, kcal > macroKcal * 1.6 + 30 || kcal < macroKcal * 0.5 { return nil }
+        // Deux lectures de l'index, en parallèle : par pertinence et
+        // par popularité réelle (scans). La pertinence seule renvoie
+        // des fiches « marque seule » sans nom de produit pour
+        // « Leclerc », « Danone », « Nestlé » ; la popularité seule
+        // déborde sur les génériques (« pâtes » → pâte à tartiner,
+        // écartée ensuite au classement fusionné). Fusionnées et
+        // dédupliquées, elles donnent de vrais produits de marque en
+        // tête sans perdre les fiches pertinentes peu scannées.
+        func fetch(popular: Bool) async -> [OFFResult] {
+            var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
+            var items: [(String, String)] = [("q", q), ("page_size", "50"),
+                ("langs", FoodCountry.offLanguage),
+                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")]
+            if popular { items.append(("sort_by", "-unique_scans_n")) }
+            c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
+            var r = URLRequest(url: c.url!); r.timeoutInterval = 12
+            r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+            guard let (d, _) = try? await URLSession.shared.data(for: r),
+                  let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  let ps = j["hits"] as? [[String: Any]] else { return [] }
+            return ps.compactMap { p -> OFFResult? in
+                guard let raw = (p["product_name_\(FoodCountry.offLanguage)"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
+                let n = FoodDB.clearName(raw, generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
+                func rawVal(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
+                // Repli « préparé » (voir barcode) : valeurs uniquement pour le
+                // produit préparé, sinon le produit était écarté de la recherche.
+                func v(_ k: String) -> Double? { rawVal(k) ?? rawVal(k.replacingOccurrences(of: "_100g", with: "_prepared_100g")) }
+                let preparedOnly = rawVal("energy-kcal_100g") == nil && rawVal("energy-kj_100g") == nil && rawVal("energy_100g") == nil
+                // Repli : beaucoup de produits n'ont l'énergie qu'en kJ (1 kcal = 4,184 kJ).
+                guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
+                let brands: String
+                if let b = p["brands"] as? [String] {
+                    brands = displayBrand(b, query: q, productName: n)
+                } else if let b = p["brands"] as? String {
+                    brands = displayBrand([b], query: q, productName: n)
+                } else { brands = "" }
+                // Cohérence énergie/macros : Open Food Facts contient des fiches
+                // fausses (kJ saisis en kcal, valeurs par portion…). Si les trois
+                // macros sont connues et que l'énergie déclarée s'écarte très loin
+                // de 4P + 9L + 4G (+ fibres et alcool), la fiche est écartée.
+                if let p100 = v("proteins_100g"), let l100 = v("fat_100g"), let g100 = v("carbohydrates_100g") {
+                    let macroKcal = 4 * p100 + 9 * l100 + 4 * g100 + 2 * (v("fiber_100g") ?? 0) + 7 * (v("alcohol_100g") ?? 0)
+                    if kcal > 60, kcal > macroKcal * 1.6 + 30 || kcal < macroKcal * 0.5 { return nil }
+                }
+                var m = Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0)
+                // Nutriments détaillés (pour 100 g) : OFF les donne en grammes.
+                // Champ absent ou non numérique → nil (inconnu), jamais un faux zéro.
+                // L'eau n'est pas fournie par OFF : elle reste nil.
+                m.fibers = v("fiber_100g")
+                m.sugars = v("sugars_100g")
+                m.saturatedFat = v("saturated-fat_100g")
+                m.monounsaturatedFat = v("monounsaturated-fat_100g")
+                m.polyunsaturatedFat = v("polyunsaturated-fat_100g")
+                m.alcohol = v("alcohol_100g")
+                m.salt = v("salt_100g")
+                // Grammes → milligrammes.
+                m.cholesterol = v("cholesterol_100g").map { $0 * 1000 }
+                m.sodium = v("sodium_100g").map { $0 * 1000 }
+                m.calcium = v("calcium_100g").map { $0 * 1000 }
+                m.iron = v("iron_100g").map { $0 * 1000 }
+                m.magnesium = v("magnesium_100g").map { $0 * 1000 }
+                m.potassium = v("potassium_100g").map { $0 * 1000 }
+                m.zinc = v("zinc_100g").map { $0 * 1000 }
+                m.vitaminC = v("vitamin-c_100g").map { $0 * 1000 }
+                m.vitaminE = v("vitamin-e_100g").map { $0 * 1000 }
+                // Grammes → microgrammes.
+                m.vitaminD = v("vitamin-d_100g").map { $0 * 1_000_000 }
+                m.vitaminK = v("vitamin-k_100g").map { $0 * 1_000_000 }
+                let popularity = (p["unique_scans_n"] as? NSNumber)?.intValue
+                    ?? Int(p["unique_scans_n"] as? String ?? "") ?? 0
+                let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
+                    ?? Double(p["serving_quantity"] as? String ?? "")
+                let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
+                let portion = (servingUnit == "g" || servingUnit.isEmpty)
+                    ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
+                return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
+                                 brand: brands, per100: m, portionGrams: portion,
+                                 popularity: popularity)
             }
-            var m = Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0)
-            // Nutriments détaillés (pour 100 g) : OFF les donne en grammes.
-            // Champ absent ou non numérique → nil (inconnu), jamais un faux zéro.
-            // L'eau n'est pas fournie par OFF : elle reste nil.
-            m.fibers = v("fiber_100g")
-            m.sugars = v("sugars_100g")
-            m.saturatedFat = v("saturated-fat_100g")
-            m.monounsaturatedFat = v("monounsaturated-fat_100g")
-            m.polyunsaturatedFat = v("polyunsaturated-fat_100g")
-            m.alcohol = v("alcohol_100g")
-            m.salt = v("salt_100g")
-            // Grammes → milligrammes.
-            m.cholesterol = v("cholesterol_100g").map { $0 * 1000 }
-            m.sodium = v("sodium_100g").map { $0 * 1000 }
-            m.calcium = v("calcium_100g").map { $0 * 1000 }
-            m.iron = v("iron_100g").map { $0 * 1000 }
-            m.magnesium = v("magnesium_100g").map { $0 * 1000 }
-            m.potassium = v("potassium_100g").map { $0 * 1000 }
-            m.zinc = v("zinc_100g").map { $0 * 1000 }
-            m.vitaminC = v("vitamin-c_100g").map { $0 * 1000 }
-            m.vitaminE = v("vitamin-e_100g").map { $0 * 1000 }
-            // Grammes → microgrammes.
-            m.vitaminD = v("vitamin-d_100g").map { $0 * 1_000_000 }
-            m.vitaminK = v("vitamin-k_100g").map { $0 * 1_000_000 }
-            let popularity = (p["unique_scans_n"] as? NSNumber)?.intValue
-                ?? Int(p["unique_scans_n"] as? String ?? "") ?? 0
-            let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
-                ?? Double(p["serving_quantity"] as? String ?? "")
-            let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
-            let portion = (servingUnit == "g" || servingUnit.isEmpty)
-                ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
-            return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
-                             brand: brands, per100: m, portionGrams: portion,
-                             popularity: popularity)
-        })
+        }
+        async let relevant = fetch(popular: false)
+        async let popular = fetch(popular: true)
+        var results = deduplicated(await relevant + popular)
+        // Fiches « marque seule » : nom = la marque cherchée, sans
+        // produit identifiable (« Leclerc » 228 kcal, « Danone »
+        // 97 kcal, « Carrefour » 828 kcal). Écartées sauf si c'est un
+        // vrai produit très scanné (« Nutella ») ou le seul résultat.
+        let queryNorm = normalizeFoodName(q).trimmingCharacters(in: .whitespaces)
+        let identified = results.filter {
+            !(normalizeFoodName($0.name).trimmingCharacters(in: .whitespaces) == queryNorm
+              && $0.popularity < 100)
+        }
+        if !identified.isEmpty { results = identified }
         await FoodResultCache.shared.storeSearch(cacheKey, results)
         return results
     }
@@ -424,6 +492,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 

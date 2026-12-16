@@ -89,7 +89,7 @@ extension FoodDB {
         let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
         let portion = (servingUnit == "g" || servingUnit.isEmpty)
             ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
-        let result = OFFResult(name: displayName, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
+        let result = OFFResult(name: displayName, brand: displayBrand((p["brands"] as? String ?? "").components(separatedBy: ","), query: name, productName: name),
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
                                         alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
@@ -282,6 +282,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 
