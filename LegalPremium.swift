@@ -183,16 +183,17 @@ enum DevPremium {
 final class PremiumStore {
     static let monthlyID = "app.assiette.premium.monthly"
     static let yearlyID = "app.assiette.premium.yearly"
-    /// Accès à vie : achat non consommable, paiement unique.
-    static let lifetimeID = "app.assiette.premium.lifetime"
-    static let allIDs = [monthlyID, yearlyID, lifetimeID]
+    // Pas de produit à vie (décision 16/12/2026) : codes sur l'annuel.
+    static let allIDs = [monthlyID, yearlyID]
     var products: [Product] = []
     var isPremium = false
     var loadFailed = false
+    var loading = true
     var busy = false
     var message = ""
 
     func load() async {
+        loading = true; defer { loading = false }
         do {
             products = try await Product.products(for: Self.allIDs)
                 .sorted { $0.price < $1.price }
@@ -249,13 +250,20 @@ struct PaywallView: View {
                     Label(DevPremium.isOn ? "Premium actif (mode test)" : "Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Palette.primary).font(.inter(.headline))
                 } else if store.products.isEmpty {
-                    // Produits pas encore créés côté App Store Connect :
-                    // prix décidés affichés, achat indisponible sans crash.
+                    // Produits non chargés (App Store Connect pas encore
+                    // actif ou hors ligne) : prix affichés, réessai possible.
                     planRow(title: "Mensuel", price: "1,99 € / mois")
                     planRow(title: "Annuel", price: "19,99 € / an")
-                    Text("L'abonnement sera bientôt disponible.").font(.inter(.footnote)).foregroundStyle(.secondary)
+                    if store.loading {
+                        ProgressView("Chargement des offres…")
+                    } else {
+                        Text("Offres momentanément indisponibles.").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Button { Task { await store.load() } } label: {
+                            Text("Réessayer").frame(maxWidth: .infinity)
+                        }.buttonStyle(.bordered)
+                    }
                 } else {
-                    ForEach(store.products.filter { $0.id != PremiumStore.lifetimeID }, id: \.id) { p in
+                    ForEach(store.products, id: \.id) { p in
                         Button { Task { await store.buy(p) } } label: {
                             HStack {
                                 VStack(alignment: .leading) {
@@ -272,7 +280,7 @@ struct PaywallView: View {
                 Button { Task { await store.restore() } } label: {
                     Text("Restaurer mes achats").frame(maxWidth: .infinity)
                 }.buttonStyle(.bordered).disabled(store.busy)
-                // Codes d'offre Apple (1 mois, 3 mois, à vie…) créés dans
+                // Codes d'offre Apple (1 mois, 3 mois…) créés dans
                 // App Store Connect ; feuille de saisie système, iOS 16+.
                 Button { showCodeRedemption = true } label: {
                     Text("Utiliser un code").frame(maxWidth: .infinity)
@@ -329,6 +337,7 @@ struct PremiumCard: View {
         }
     }
 }
+
 
 
 
