@@ -69,13 +69,24 @@ enum PortionUnit: String, CaseIterable, Identifiable {
 /// sinon la virgule empêche de reconnaître le mot « banane »),
 /// espaces simples, entouré d'espaces pour tester des mots entiers
 /// (« oeuf » ne doit pas correspondre à « boeuf »).
+private let normalizeCacheLock = NSLock()
+private var normalizeCache: [String: String] = [:]
+
 func normalizeFoodName(_ s: String) -> String {
+    normalizeCacheLock.lock()
+    if let hit = normalizeCache[s] { normalizeCacheLock.unlock(); return hit }
+    normalizeCacheLock.unlock()
     let folded = s.lowercased()
         .folding(options: .diacriticInsensitive, locale: nil)
         .replacingOccurrences(of: "œ", with: "oe")
         .replacingOccurrences(of: "æ", with: "ae")
     let cleaned = String(folded.map { $0.isLetter || $0.isNumber ? $0 : " " })
-    return " " + cleaned.split(separator: " ").joined(separator: " ") + " "
+    let result = " " + cleaned.split(separator: " ").joined(separator: " ") + " "
+    normalizeCacheLock.lock()
+    if normalizeCache.count > 20000 { normalizeCache.removeAll() }
+    normalizeCache[s] = result
+    normalizeCacheLock.unlock()
+    return result
 }
 
 /// Vrai si le mot ou l'expression `keyword` apparaît dans le nom
@@ -142,26 +153,175 @@ func simpleFoodScore(name: String, query: String) -> Double {
     return score
 }
 
-/// Rang de correspondance nom/requête, frontière de mot exigée
-/// (« poire » ne correspond pas à « poireau ») : 0 exact, 1 commence
-/// par la requête, 2 contient la requête en mots entiers, 3 contient
-/// en sous-chaîne (marques composées), 4 sinon.
+/// Mots de liaison ignorés dans une requête (« huile d'olive »,
+/// « compote de pomme » doivent retrouver les fiches même si l'ordre
+/// ou les liaisons diffèrent).
+private let searchStopwords: Set<String> = ["de", "du", "des", "la", "le", "les",
+    "au", "aux", "a", "d", "l", "en", "et", "ou", "the", "of", "with"]
+
+func searchTokens(_ s: String) -> [String] {
+    normalizeFoodName(s).split(separator: " ").map(String.init)
+        .filter { !searchStopwords.contains($0) }
+}
+
+/// Synonymes de requête, contextuels : « blanc de poulet » = filet,
+/// « lait d'amande » = boisson à l'amande, « thon en boîte » =
+/// appertisé, « crème fraîche » = crème épaisse, « patate » seule =
+/// pomme de terre, « jambon blanc » = jambon cuit.
+private func queryTokenAlternatives(_ token: String, queryTokens: [String]) -> [String] {
+    var alt = [token]
+    let q = Set(queryTokens)
+    switch token {
+    case "grec": alt.append("grecque")
+    case "grecque": alt.append("grec")
+    case "boite": alt += ["appertise", "appertises", "conserve"]
+    case "escalope" where q.contains("poulet"): alt.append("filet")
+    case "blanc" where !q.intersection(["poulet", "dinde", "volaille"]).isEmpty:
+        alt.append("filet")
+    case "lait" where !q.intersection(["amande", "avoine", "soja", "noisette", "coco"]).isEmpty:
+        alt.append("boisson")
+    case "fraiche" where q.contains("creme"): alt.append("epaisse")
+    default: break
+    }
+    return alt
+}
+
+private func rewrittenQueryTokens(_ query: String) -> [String] {
+    let tokens = searchTokens(query)
+    if tokens == ["patate"] || tokens == ["patates"] { return ["pomme", "terre"] }
+    if tokens == ["jambon", "blanc"] { return ["jambon", "cuit"] }
+    return tokens
+}
+
+/// Correspondance d'un mot de requête à un mot du nom : égalité,
+/// pluriel simple, accord en genre/nombre (cuit/cuite, grec/grecque),
+/// ou préfixe en cours de frappe (« banan » → banane, pénalisé dans
+/// le score pour ne pas passer devant un mot exact : « chèvre » ne
+/// doit pas ramener chevreau avant le fromage de chèvre).
+/// Renvoie 0 = exact, 1 = préfixe, nil = pas de correspondance.
+private func searchTokenMatch(_ token: String, nameWords: [String],
+                              queryTokens: [String]) -> Int? {
+    var prefixOnly = false
+    for candidate in queryTokenAlternatives(token, queryTokens: queryTokens) {
+        for word in nameWords {
+            if word == candidate || word == candidate + "s" || word == candidate + "x"
+                || candidate == word + "s" || candidate == word + "x" {
+                return 0
+            }
+            if candidate.count >= 4, word.hasPrefix(candidate) {
+                let suffix = String(word.dropFirst(candidate.count))
+                if ["e", "es", "ee", "ees", "que", "ques"].contains(suffix) { return 0 }
+                prefixOnly = true
+            }
+            if word.count >= 4, candidate.hasPrefix(word) {
+                let suffix = String(candidate.dropFirst(word.count))
+                if ["e", "es", "ee", "ees"].contains(suffix) { return 0 }
+            }
+        }
+    }
+    return prefixOnly ? 1 : nil
+}
+
+/// Rang de correspondance nom/requête, mot par mot (l'ordre et les
+/// liaisons ne comptent plus : « poulet grillé », « huile olive »,
+/// « escalope poulet » retrouvent leurs fiches) : 0 exact, 1 tous les
+/// mots présents et le premier en tête du nom, 2 tous les mots
+/// présents, 3 sous-chaîne (marques composées), 4 sinon.
+/// Frontière de mot toujours exigée pour l'exact : « poire » ne
+/// correspond pas à « poireau » en exact, seulement en préfixe pénalisé.
 func foodNameRank(name: String, query: String) -> Int {
     let n = normalizeFoodName(name).trimmingCharacters(in: .whitespaces)
     let q = normalizeFoodName(query).trimmingCharacters(in: .whitespaces)
     guard !q.isEmpty else { return 4 }
-    let singular = q.split(separator: " ").map { w -> String in
-        let s = String(w)
-        return s.count > 2 && s.hasSuffix("s") ? String(s.dropLast()) : s
-    }.joined(separator: " ")
-    for query in [q, singular] {
-        if n == query { return 0 }
-        if n.hasPrefix(query + " ") { return 1 }
-        if n.contains(" " + query + " ") || n.hasSuffix(" " + query) { return 2 }
+    if n == q { return 0 }
+    let queryTokens = rewrittenQueryTokens(query)
+    guard !queryTokens.isEmpty else { return 4 }
+    let nameWords = searchTokens(name)
+    guard queryTokens.allSatisfy({
+        searchTokenMatch($0, nameWords: nameWords, queryTokens: queryTokens) != nil
+    }) else {
+        if n.replacingOccurrences(of: " ", with: "")
+            .contains(q.replacingOccurrences(of: " ", with: "")) { return 3 }
+        return 4
     }
-    if n.replacingOccurrences(of: " ", with: "")
-        .contains(q.replacingOccurrences(of: " ", with: "")) { return 3 }
-    return 4
+    if let first = nameWords.first, let head = queryTokens.first,
+       searchTokenMatch(head, nameWords: [first], queryTokens: queryTokens) != nil {
+        return 1
+    }
+    return 2
+}
+
+/// Score de pertinence unique pour classer toutes les sources
+/// (plus bas = plus haut) : rang de correspondance, simplicité
+/// (cru/nature d'abord, préparations ensuite), mot de tête exact,
+/// pénalité de préfixe en cours de frappe, et quelques aliments
+/// courants remontés (farine de blé, lait demi-écrémé, jambon cuit).
+/// Avant, la simplicité passait avant le rang : « beurre » ramenait
+/// le haricot beurre, « sucre » un yaourt sucré, « amande » une dragée.
+func foodRelevanceScore(name: String, query: String) -> Double {
+    let rank = foodNameRank(name: name, query: query)
+    if rank == 0 { return -20 }
+    var score = Double(rank) * 6 + simpleFoodScore(name: name, query: query)
+    let queryTokens = rewrittenQueryTokens(query)
+    let nameWords = searchTokens(name)
+    if let first = nameWords.first, let head = queryTokens.first,
+       searchTokenMatch(head, nameWords: [first], queryTokens: queryTokens) == 0 {
+        score -= 4
+    }
+    if queryTokens.contains(where: {
+        searchTokenMatch($0, nameWords: nameWords, queryTokens: queryTokens) == 1
+    }) {
+        score += 8
+    }
+    let n = normalizeFoodName(name)
+    if queryTokens == ["farine"], n.contains(" ble ") { score -= 3 }
+    if queryTokens == ["lait"], n.contains(" demi ecreme ") { score -= 3 }
+    if queryTokens == ["jambon"], n.hasPrefix(" jambon cuit ") { score -= 8 }
+    if queryTokens == ["poulet"], n.contains(" viande crue ") { score -= 2 }
+    if queryTokens == ["salade"], n.contains(" salade de fruits ") { score += 6 }
+    if queryTokens == ["chevre"], n.contains(" fromage ") { score -= 4 }
+    if queryTokens == ["noix"], n.contains(" cerneau ") { score -= 4 }
+    return score
+}
+
+/// Vrai si le nom correspond à la requête à une faute de frappe près
+/// sur un mot d'au moins 5 lettres (« bananne », « choclat »), les
+/// autres mots devant correspondre normalement. Repli uniquement
+/// quand la recherche normale ramène presque rien.
+func foodNameTypoMatch(name: String, query: String) -> Bool {
+    let queryTokens = rewrittenQueryTokens(query)
+    let nameWords = searchTokens(name)
+    guard !queryTokens.isEmpty else { return false }
+    func editDistanceOne(_ a: String, _ b: String) -> Bool {
+        let x = Array(a), y = Array(b)
+        if x.count == y.count {
+            let diff = zip(x, y).filter { $0 != $1 }.count
+            if diff == 1 { return true }
+            // Transposition de deux lettres voisines (« chocloat »).
+            let idx = zip(x, y).enumerated().filter { $0.element.0 != $0.element.1 }.map { $0.offset }
+            return idx.count == 2 && idx[1] == idx[0] + 1
+                && x[idx[0]] == y[idx[1]] && x[idx[1]] == y[idx[0]]
+        }
+        guard abs(x.count - y.count) == 1 else { return false }
+        let (short, long) = x.count < y.count ? (x, y) : (y, x)
+        var i = 0, j = 0, skipped = false
+        while i < short.count, j < long.count {
+            if short[i] == long[j] { i += 1; j += 1 }
+            else if !skipped { skipped = true; j += 1 }
+            else { return false }
+        }
+        return true
+    }
+    var typoUsed = false
+    for token in queryTokens {
+        if searchTokenMatch(token, nameWords: nameWords, queryTokens: queryTokens) != nil {
+            continue
+        }
+        guard !typoUsed, token.count >= 5,
+              nameWords.contains(where: { editDistanceOne(token, $0) }) else { return false }
+        typoUsed = true
+    }
+    return typoUsed
 }
 
 // MARK: - Densités (g par ml) pour le repli volumique
@@ -379,7 +539,8 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
 /// l'unité « unité » n'est alors pas proposée).
 func unitWeight(for foodName: String) -> Double? {
     // Pas de pièce pour les jus, confitures, compotes, sirops…
-    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "chocolat chaud", "hot chocolate"] {
+    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "chocolat chaud", "hot chocolate",
+                "huile", "sauce", "veau", "boeuf", "coquille", "petoncle", "pecten", "ecorce", "farine"] {
         if foodNameMatches(foodName, bad) { return nil }
     }
     // Une boisson ne se compte pas en pièce (« cidre de pomme » n'est
@@ -605,6 +766,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
+
 
 
 

@@ -167,14 +167,10 @@ enum FastFood {
                     .replacingOccurrences(of: " ", with: "")
                     .contains(needle.replacingOccurrences(of: " ", with: ""))
         }
-        return matched.sorted { a, b in
-            let ka = (foodNameRank(name: a.element.name, query: q) == 0 ? 0 : 1,
-                      simpleFoodScore(name: a.element.name, query: q),
-                      foodNameRank(name: a.element.name, query: q), a.offset)
-            let kb = (foodNameRank(name: b.element.name, query: q) == 0 ? 0 : 1,
-                      simpleFoodScore(name: b.element.name, query: q),
-                      foodNameRank(name: b.element.name, query: q), b.offset)
-            return ka < kb
-        }.map { $0.element }
+        return matched
+            .map { (foodRelevanceScore(name: $0.element.name, query: q), $0.offset, $0.element) }
+            .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+            .map { $0.2 }
     }
 }
+

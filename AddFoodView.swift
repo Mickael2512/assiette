@@ -148,14 +148,14 @@ struct AddFoodView: View {
     var favoriteMatches: [FavFood] {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return store.favorites }
-        return store.favorites.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        return store.favorites.filter { normalizeFoodName($0.name).contains(normalizeFoodName(q).trimmingCharacters(in: .whitespaces)) }
     }
 
     /// Aliments perso filtrés par la recherche (tous si le champ est vide).
     var customMatches: [CustomFood] {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return store.customFoods }
-        return store.customFoods.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        return store.customFoods.filter { normalizeFoodName($0.name).contains(normalizeFoodName(q).trimmingCharacters(in: .whitespaces)) }
     }
 
     /// Sous-titre d'un résultat, façon Yazio : portion par défaut plutôt que
@@ -302,13 +302,21 @@ struct AddFoodView: View {
     func rankedCiqual(_ q: String) -> [OFFResult] {
         let nq = normSearch(q)
         guard !nq.isEmpty else { return [] }
-        let scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Int, Double, Int, Int, OFFResult)? in
-            let rank = foodNameRank(name: r.name, query: q)
-            guard rank <= 2 else { return nil }
-            return (rank == 0 ? 0 : 1, simpleFoodScore(name: r.name, query: q), rank, i, r)
+        var scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Double, Int, OFFResult)? in
+            guard foodNameRank(name: r.name, query: q) <= 2 else { return nil }
+            return (foodRelevanceScore(name: r.name, query: q), i, r)
         }
-        return Array(scored.sorted { ($0.0, $0.1, $0.2, $0.3) < ($1.0, $1.1, $1.2, $1.3) }
-            .map { $0.4 }.prefix(15))
+        // Faute de frappe : seulement si la recherche normale ramène
+        // presque rien (« bananne » ne doit pas rester sans résultat).
+        if scored.count < 3 {
+            let known = Set(scored.map { $0.1 })
+            for (i, r) in Ciqual.rows.enumerated()
+            where !known.contains(i) && foodNameTypoMatch(name: r.name, query: q) {
+                scored.append((foodRelevanceScore(name: r.name, query: q) + 15, i, r))
+            }
+        }
+        return Array(scored.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+            .map { $0.2 }.prefix(15))
     }
 
     /// Fusion des trois sources sous le même classement : exact
@@ -317,21 +325,25 @@ struct AddFoodView: View {
     /// et rang, ordre d'origine en dernier recours.
     func mergedHits(_ q: String, ciqual: [OFFResult], off: [OFFResult]) -> [OFFResult] {
         let all = FastFood.search(q) + ciqual + off
-        let queryWords = Set(normSearch(q).split(separator: " ").map(String.init))
-        func tier(_ r: OFFResult) -> Int {
-            if foodNameRank(name: r.name, query: q) == 0 { return 0 }
-            let brandWords = Set(normSearch(r.brand).split(separator: " ").map(String.init))
-            if !brandWords.isEmpty && !brandWords.intersection(queryWords).isEmpty { return 1 }
-            return 2
+        let queryWords = Set(searchTokens(q))
+        // Clés calculées une fois par résultat (avant : recalculées à
+        // chaque comparaison du tri). Les résultats en ligne hors sujet
+        // (aucun mot de la requête dans le nom ni la marque) sont écartés
+        // au lieu de polluer la fin de liste ; marque dans la requête
+        // remontée (« chouquette Leclerc »).
+        let decorated = all.enumerated().compactMap { (offset, r) -> (Double, Int, OFFResult)? in
+            let combinedRank = foodNameRank(name: r.name + " " + r.brand, query: q)
+            guard combinedRank <= 3 else { return nil }
+            var score = foodRelevanceScore(name: r.name, query: q)
+            if combinedRank < foodNameRank(name: r.name, query: q) { score -= 6 }
+            let brandWords = Set(searchTokens(r.brand))
+            if !brandWords.isEmpty, !brandWords.intersection(queryWords).isEmpty {
+                score -= 12
+            }
+            return (score, offset, r)
         }
-        let sorted = all.enumerated().sorted { a, b in
-            let ka = (tier(a.element), simpleFoodScore(name: a.element.name, query: q),
-                      foodNameRank(name: a.element.name, query: q), a.offset)
-            let kb = (tier(b.element), simpleFoodScore(name: b.element.name, query: q),
-                      foodNameRank(name: b.element.name, query: q), b.offset)
-            return ka < kb
-        }.map { $0.element }
-        return FoodDB.deduplicated(sorted)
+        let sorted = decorated.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }
+        return Array(FoodDB.deduplicated(sorted).prefix(40))
     }
 
     /// Grammes de la portion choisie (quantité × grammes par unité).
@@ -845,6 +857,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
