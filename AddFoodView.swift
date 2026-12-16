@@ -638,7 +638,7 @@ struct AddFoodView: View {
                             .frame(width: 48, height: 48).clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading) {
-                            Text(r.title).font(.inter(.body, .medium)).lineLimit(1)
+                            Text(r.title).font(.inter(.body, .medium)).lineLimit(2)
                             Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
@@ -678,6 +678,7 @@ struct AddFoodView: View {
                         Button { store.removeFavorite(f.id) } label: {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
+                        .accessibilityLabel("Retirer \(f.name) des favoris")
                         plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source)) }
                     }
                 }

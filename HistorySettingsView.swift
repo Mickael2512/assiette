@@ -8,6 +8,7 @@ struct MacroSlice: Identifiable { let id: String; let v: Double }
 
 struct HistoryView: View {
     @Environment(Store.self) var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showWeightForm = false
     var days: [Date] { Array(Set(store.entries.map { Calendar.current.startOfDay(for: $0.date) })).sorted(by: >) }
     var week: [DayKcal] {
@@ -53,7 +54,7 @@ struct HistoryView: View {
                     .lineLimit(1).minimumScaleFactor(0.65)
             }
             Text(label).font(.inter(.caption2)).foregroundStyle(Palette.muted)
-                .lineLimit(1).minimumScaleFactor(0.8)
+                .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -83,16 +84,21 @@ struct HistoryView: View {
                         .font(.inter(.caption, .semibold)).foregroundStyle(Palette.amber)
                 }
             }
-            HStack(spacing: 0) {
+            let statsLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 0))
+            statsLayout {
                 weekStat(value: "\(Int(avgKcal))", unit: "kcal / jour", label: "Moyenne")
-                Divider().padding(.horizontal, 8)
+                if !dynamicTypeSize.isAccessibilitySize { Divider().padding(.horizontal, 8) }
                 weekStat(value: "\(trackedDays.count)", unit: "/ 7 jours", label: "Jours suivis")
-                Divider().padding(.horizontal, 8)
+                if !dynamicTypeSize.isAccessibilitySize { Divider().padding(.horizontal, 8) }
                 weekStat(value: "\(streak)", unit: streak > 1 ? "jours" : "jour", label: "Série")
             }
         }
         .padding(18)
+        .frame(maxWidth: 680)
         .card(24)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
     var body: some View {
         NavigationStack {

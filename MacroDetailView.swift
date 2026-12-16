@@ -69,8 +69,10 @@ struct MacroDetailView: View {
                     detailRow(name: "Zinc", value: fmt(macros.zinc, unit: "mg", decimals: 1))
                 }
                 .padding(18)
+                .frame(maxWidth: 680)
                 .card(24)
                 .padding()
+                .frame(maxWidth: .infinity, alignment: .center)
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

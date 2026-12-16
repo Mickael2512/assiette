@@ -35,6 +35,7 @@ struct RecipeCard: View {
 
 struct RecipesView: View {
     @Environment(Store.self) var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var filter = 0
     @State private var category = "Toutes"
     @State private var kcalRange = "Toutes calories"
@@ -115,7 +116,7 @@ struct RecipesView: View {
                     ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
                         .padding(.top, 60)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 240 : 160), spacing: 14)], spacing: 14) {
                     ForEach(shown) { r in
                         NavigationLink(value: r.id) { RecipeCard(r: r) }.buttonStyle(.plain)
                             .contextMenu { Button("Supprimer", systemImage: "trash", role: .destructive) { store.drop(r.id) } }
@@ -245,6 +246,7 @@ struct RecipeDetail: View {
                     Image(systemName: r.isFavorite == true ? "heart.fill" : "heart")
                         .foregroundStyle(r.isFavorite == true ? Palette.coral : Palette.ink)
                 }
+                .accessibilityLabel(r.isFavorite == true ? "Retirer des favoris" : "Ajouter aux favoris")
             }
             ToolbarItem(placement: .topBarTrailing) {
             Menu {

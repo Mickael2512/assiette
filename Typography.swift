@@ -29,17 +29,25 @@ enum InterFont {
             var error: Unmanaged<CFError>?
             CTFontManagerRegisterGraphicsFont(font, &error)
         }
-        // Barres de navigation et d'onglets (rendues par UIKit).
-        if let f = UIFont(name: "Inter-SemiBold", size: 17) {
+        // Barres de navigation et d'onglets (rendues par UIKit) :
+        // UIFontMetrics fait suivre Dynamic Type à Inter, comme les
+        // styles SwiftUI ci-dessous (relativeTo).
+        if let f = scaled("Inter-SemiBold", size: 17, style: .headline) {
             UINavigationBar.appearance().titleTextAttributes = [.font: f]
         }
-        if let f = UIFont(name: "Inter-ExtraBold", size: 34) {
+        if let f = scaled("Inter-ExtraBold", size: 34, style: .largeTitle) {
             UINavigationBar.appearance().largeTitleTextAttributes = [.font: f]
         }
-        if let f = UIFont(name: "Inter-Medium", size: 10) {
+        if let f = scaled("Inter-Medium", size: 10, style: .caption2) {
             UITabBarItem.appearance().setTitleTextAttributes([.font: f], for: .normal)
             UITabBarItem.appearance().setTitleTextAttributes([.font: f], for: .selected)
         }
+    }
+
+    private static func scaled(_ name: String, size: CGFloat,
+                               style: UIFont.TextStyle) -> UIFont? {
+        guard let font = UIFont(name: name, size: size) else { return nil }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
     }
 
     static func name(for weight: Font.Weight) -> String {
@@ -80,5 +88,16 @@ extension Font {
     /// échelle Dynamic Type relative au largeTitle.
     static func inter(size: CGFloat, weight: Font.Weight = .bold) -> Font {
         .custom(InterFont.name(for: weight), size: size, relativeTo: .largeTitle)
+    }
+}
+
+extension View {
+    /// Largeur de lecture plafonnée et centrée : sur les très grands
+    /// écrans (iPhone Duo ouvert, 669 pt et plus), les textes et cartes
+    /// ne s'étirent pas sur toute la largeur. Sans effet sur iPhone
+    /// classique, plus étroit que le plafond.
+    func readableWidth(_ maxWidth: CGFloat = 680) -> some View {
+        frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 }

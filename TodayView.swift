@@ -53,6 +53,7 @@ struct MacroBar: View {
 
 struct TodayView: View {
     @Environment(Store.self) var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var day = Date()
     @State private var adding: Meal?
     @State private var pickingRecipe: Meal?
@@ -108,7 +109,8 @@ struct TodayView: View {
                             Text(frDate(d, "EEE")).font(.inter(.caption, .semibold))
                             Text(frDate(d, "d")).font(.inter(.headline))
                         }
-                        .frame(width: 48, height: 58)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 48, minHeight: 58)
                         .background(selected ? Palette.ink : Color.white, in: Capsule())
                         .foregroundStyle(selected ? .white : Palette.ink)
                     }
@@ -156,7 +158,12 @@ struct TodayView: View {
                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
             }
-            HStack(spacing: 10) {
+            // Aux tailles d'accessibilité, les trois macros passent en
+            // colonne plutôt que de s'écraser sur une ligne.
+            let macroLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 10))
+            macroLayout {
                 macroPill("Protéines", t.p, g.p, Palette.coral)
                 macroPill("Lipides", t.l, g.l, Palette.amber)
                 macroPill("Glucides", t.g, g.g, Palette.teal)
@@ -174,8 +181,9 @@ struct TodayView: View {
             .foregroundStyle(.white)
         }
         .padding(20)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 680)
         .card(24)
+        .frame(maxWidth: .infinity, alignment: .center)
         .overlay(alignment: .topTrailing) {
             Image(systemName: "chevron.right")
                 .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
@@ -226,7 +234,7 @@ struct TodayView: View {
                     .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                 if !items.isEmpty {
                     Text(mealSummary(items)).font(.inter(.caption)).foregroundStyle(Palette.muted)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
             Spacer()
@@ -280,6 +288,7 @@ struct TodayView: View {
             }
             Spacer()
             Text("\(Int(e.m.kcal)) kcal").font(.inter(.subheadline).monospacedDigit().weight(.semibold))
+                .layoutPriority(1)
         }
     }
 
@@ -520,7 +529,10 @@ struct TodayView: View {
             }
             ProgressView(value: min(activity.steps, Double(goal)), total: Double(goal))
                 .tint(Palette.primary)
-            HStack(spacing: 14) {
+            let activityLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(spacing: 14))
+            activityLayout {
                 Label("\(Int(Units.energyValue(activity.activeKcal).rounded())) \(unitEnergy) brûlées",
                       systemImage: "flame.fill")
                 if activity.distanceKm > 0 {

@@ -298,7 +298,7 @@ struct PlannerView: View {
                     Spacer()
                     if let id = planner.recipeID(day: day, meal: meal) {
                         if let r = store.recipes.first(where: { $0.id == id }) {
-                            Text(r.title).foregroundStyle(Palette.muted).lineLimit(1)
+                            Text(r.title).foregroundStyle(Palette.muted).lineLimit(2).multilineTextAlignment(.trailing)
                         } else {
                             Text("Recette supprimée").foregroundStyle(.red)
                         }

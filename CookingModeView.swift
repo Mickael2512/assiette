@@ -237,8 +237,10 @@ struct CookingModeView: View {
                                     .font(.inter(.headline).monospacedDigit())
                                 Button { pauseResumeTimer(step) } label: {
                                     Image(systemName: t.running ? "pause.fill" : "play.fill")
+                                        .frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.bordered)
+                                .accessibilityLabel(t.running ? "Mettre le minuteur en pause" : "Reprendre le minuteur")
                             }
                         }
                     }
@@ -264,7 +266,9 @@ struct CookingModeView: View {
                 }
                 .padding()
                 ScrollView {
-                    if page == 0 { ingredientsPage } else { stepPage }
+                    Group {
+                        if page == 0 { ingredientsPage } else { stepPage }
+                    }.readableWidth()
                 }
                 activeTimersBanner
                 HStack(spacing: 12) {

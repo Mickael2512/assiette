@@ -33,7 +33,7 @@ struct ConsentView: View {
                     Button { AIConsent.set(false); dismiss() } label: {
                         Text("Je refuse, désactiver l'IA").frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered)
-                }.padding(20)
+                }.padding(20).readableWidth()
             }.background(Palette.cream)
         }.interactiveDismissDisabled()
     }
@@ -46,7 +46,8 @@ struct LegalTextView: View {
     let body_: String
     var body: some View {
         ScrollView {
-            Text(body_).font(.inter(.body)).frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            Text(body_).font(.inter(.body)).frame(maxWidth: 680, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center).padding(20)
         }.background(Palette.cream).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -333,7 +334,7 @@ struct PaywallView: View {
                 NavigationLink("Lire les conditions dans l'app") {
                     LegalTextView(title: "Conditions", body_: LegalTexts.terms)
                 }
-            }.padding(20)
+            }.padding(20).readableWidth()
         }.background(Palette.cream)
             .navigationTitle("Premium").navigationBarTitleDisplayMode(.inline)
             .task { await store.load() }
@@ -381,8 +382,10 @@ struct PremiumCard: View {
                 Spacer()
                 Button {
                     dismissedUntil = Date().addingTimeInterval(7 * 24 * 3600).timeIntervalSince1970
-                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
+                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted)
+                        .frame(minWidth: 44, minHeight: 44) }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Masquer la carte Premium")
             }
             .padding(16)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 20))

@@ -146,7 +146,8 @@ struct OnboardingView: View {
                 header
                 ScrollView {
                     stepView(currentStep)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: 680, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
                         .padding(.bottom, 24)
@@ -200,6 +201,7 @@ struct OnboardingView: View {
         .padding(.horizontal, 20)
         .padding(.top, 16)
         .padding(.bottom, 8)
+        .readableWidth(720)
     }
 
     var bottomBar: some View {
@@ -233,6 +235,7 @@ struct OnboardingView: View {
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 14)
+        .readableWidth(720)
         .background(Palette.cream)
     }
 
