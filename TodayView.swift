@@ -75,6 +75,8 @@ struct TodayView: View {
     /// le niveau d'activité du profil les compte déjà en partie
     /// (déduire aussi compterait double).
     @AppStorage("healthActivityDeduct") private var healthActivityDeduct = false
+    /// Objectif de pas du jour, réglable dans Réglages → Apple Santé.
+    @AppStorage("healthStepsGoal") private var healthStepsGoal = 8000
     @State private var activity = HealthKitManager.ActivitySummary()
     /// Calories d'activité déduites du budget du jour (0 si réglage off,
     /// synchro off, ou jour affiché différent d'aujourd'hui).
@@ -155,28 +157,6 @@ struct TodayView: View {
                 macroPill("Protéines", t.p, g.p, Palette.coral)
                 macroPill("Lipides", t.l, g.l, Palette.amber)
                 macroPill("Glucides", t.g, g.g, Palette.teal)
-            }
-            if healthSync && Calendar.current.isDateInToday(day) && !activity.isEmpty {
-                HStack(spacing: 14) {
-                    Label("\(Int(Units.energyValue(activity.activeKcal).rounded())) \(unitEnergy) brûlées",
-                          systemImage: "flame.fill")
-                    Label("\(Int(activity.steps)) pas", systemImage: "figure.walk")
-                    if activity.distanceKm > 0 {
-                        Label(String(format: "%.1f km", activity.distanceKm)
-                                .replacingOccurrences(of: ".", with: ","),
-                              systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
-                    }
-                    if activity.workouts > 0 {
-                        Label("\(activity.workouts) exercice\(activity.workouts > 1 ? "s" : "")",
-                              systemImage: "figure.run")
-                    }
-                }
-                .font(.inter(.footnote, .semibold).monospacedDigit())
-                .foregroundStyle(Palette.coral)
-                if activityBudgetKcal > 0 {
-                    Text("Activité déduite du budget : +\(Int(Units.energyValue(activityBudgetKcal).rounded())) \(unitEnergy)")
-                        .font(.inter(.caption)).foregroundStyle(.secondary)
-                }
             }
             Button { showDayAnalysis = true } label: {
                 Label("Analyser ma journée", systemImage: "sparkles")
@@ -515,6 +495,47 @@ struct TodayView: View {
         }
     }
 
+    // MARK: - Activité (Apple Santé)
+
+    /// Carte activité discrète, tout en bas de l'accueil : pas du jour
+    /// avec progression vers l'objectif réglable, calories brûlées,
+    /// distance et exercices lus dans Santé. N'affecte le budget que si
+    /// la déduction est activée dans Réglages → Apple Santé.
+    @ViewBuilder var activityCard: some View {
+        let goal = max(1000, healthStepsGoal)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Activité", systemImage: "figure.walk").font(.inter(.headline))
+                Spacer()
+                Text("\(Int(activity.steps)) / \(goal) pas")
+                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(.secondary)
+            }
+            ProgressView(value: min(activity.steps, Double(goal)), total: Double(goal))
+                .tint(Palette.primary)
+            HStack(spacing: 14) {
+                Label("\(Int(Units.energyValue(activity.activeKcal).rounded())) \(unitEnergy) brûlées",
+                      systemImage: "flame.fill")
+                if activity.distanceKm > 0 {
+                    Label(String(format: "%.1f km", activity.distanceKm)
+                            .replacingOccurrences(of: ".", with: ","),
+                          systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
+                }
+                if activity.workouts > 0 {
+                    Label("\(activity.workouts) exercice\(activity.workouts > 1 ? "s" : "")",
+                          systemImage: "figure.run")
+                }
+            }
+            .font(.inter(.footnote).monospacedDigit())
+            .foregroundStyle(.secondary)
+            if activityBudgetKcal > 0 {
+                Text("Activité déduite du budget : +\(Int(Units.energyValue(activityBudgetKcal).rounded())) \(unitEnergy)")
+                    .font(.inter(.caption)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(18)
+        .card(24)
+    }
+
     // MARK: - Eau
 
     /// Carte eau : verres de 250 ml (tap sur un verre vide = +250 ml,
@@ -594,6 +615,9 @@ struct TodayView: View {
                 }
                 ForEach(visibleMeals) { m in
                     Section { mealRows(m) }
+                }
+                if healthSync && Calendar.current.isDateInToday(day) && !activity.isEmpty {
+                    Section { activityCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 }
             }
             .listSectionSpacing(10)
