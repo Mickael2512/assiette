@@ -81,7 +81,7 @@ enum LegalTexts {
     Vos données étant locales, vous en gardez la maîtrise : effacez le journal dans Réglages, ou supprimez l'app pour tout effacer. Pour toute question ou demande relative à vos données, écrivez à contact.affranchi.app@gmail.com. Vous pouvez aussi saisir la CNIL.
 
     9. Enfants
-    assiette ne s'adresse pas aux enfants de moins de 13 ans.
+    assiette est réservée aux personnes de 16 ans et plus ; elle ne s'adresse pas aux enfants de moins de 16 ans.
 
     10. Modifications
     Cette politique peut évoluer ; la version en vigueur est celle affichée dans l'app et sur notre page de politique de confidentialité.
@@ -137,7 +137,7 @@ enum LegalTexts {
 
     Your data stays on your device: delete the journal in Settings or delete the app to erase everything. For any privacy request, contact contact.affranchi.app@gmail.com.
 
-    assiette is not intended for children under 13.
+    assiette is intended for people aged 16 and over; it is not intended for children under 16.
     """
 
     static let termsEN = """
@@ -389,6 +389,7 @@ struct PremiumCard: View {
         }
     }
 }
+
 
 
 

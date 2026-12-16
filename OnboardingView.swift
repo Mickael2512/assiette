@@ -69,8 +69,8 @@ struct OnboardingView: View {
         case .firstName:
             return nameTrimmed.isEmpty && !firstName.isEmpty ? "Indiquez votre prénom." : nil
         case .birth:
-            return (birthDate > Date() || profileAge < 10 || profileAge > 100)
-                ? "Vérifiez la date de naissance (âge entre 10 et 100 ans)." : nil
+            return (birthDate > Date() || profileAge < 16 || profileAge > 100)
+                ? "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans)." : nil
         case .height:
             if heightText.isEmpty { return nil }
             guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
@@ -89,7 +89,7 @@ struct OnboardingView: View {
     func isStepValid(_ step: Step) -> Bool {
         switch step {
         case .firstName: return !nameTrimmed.isEmpty
-        case .birth: return !(birthDate > Date() || profileAge < 10 || profileAge > 100)
+        case .birth: return !(birthDate > Date() || profileAge < 16 || profileAge > 100)
         case .height: guard let h = parsedHeight else { return false }; return (120...230).contains(h)
         case .weight: guard let w = parsedWeight else { return false }; return (30...250).contains(w)
         case .pace: return targetWeightFieldValid
@@ -104,7 +104,7 @@ struct OnboardingView: View {
         guard let h = parsedHeight, (120...230).contains(h),
               let w = parsedWeight, (30...250).contains(w),
               targetWeightFieldValid, !nameTrimmed.isEmpty,
-              !(birthDate > Date() || profileAge < 10 || profileAge > 100) else { return nil }
+              !(birthDate > Date() || profileAge < 16 || profileAge > 100) else { return nil }
         return UserProfile(firstName: nameTrimmed, birthDate: birthDate, sex: sex,
                            heightCm: h, weightKg: w, activity: activity, goal: goal,
                            paceKgPerWeek: pace, targetWeightKg: parsedTargetWeight)
@@ -584,5 +584,6 @@ struct OnboardingView: View {
         }
     }
 }
+
 
 

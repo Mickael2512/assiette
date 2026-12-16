@@ -251,9 +251,15 @@ struct SettingsView: View {
         return true
     }
     var profileAge: Int { NutritionCalc.age(birthDate: birthDate) }
+    /// Profil déjà créé avant l'alignement 16+ : sa date de naissance
+    /// enregistrée reste acceptée telle quelle (données intactes) ;
+    /// seule une nouvelle date donnant moins de 16 ans est refusée.
+    var birthDateUnchanged: Bool {
+        store.profile.map { Calendar.current.isDate($0.birthDate, inSameDayAs: birthDate) } ?? false
+    }
     var profileValidationMessage: String? {
         if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Indiquez votre prénom." }
-        if birthDate > Date() || profileAge < 10 || profileAge > 100 { return "Vérifiez la date de naissance (âge entre 10 et 100 ans)." }
+        if birthDate > Date() || profileAge > 100 || (profileAge < 16 && !birthDateUnchanged) { return "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans)." }
         guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
         guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
         guard targetWeightFieldValid else { return "Indiquez un poids cible entre 30 et 250 kg (ou laissez vide)." }
@@ -1030,5 +1036,6 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
 
