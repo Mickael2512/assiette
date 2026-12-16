@@ -634,7 +634,14 @@ private struct LossyArray<Element: Decodable>: Decodable {
     /// écrit par une ancienne version (sans `customFoods`, `favorites`, `profile`
     /// ni `fasting`) se charge quand même, avec des listes vides et sans profil
     /// ni jeûne. Aucune donnée existante perdue.
+    /// Version du schéma de `assiette.json`. 1 = fichiers écrits avant
+    /// l'ajout de ce champ (clé absente) ; 2 = champ présent. Toute future
+    /// migration incrémente cette constante : au premier lancement, l'ancien
+    /// fichier est copié dans Documents/backups avant d'être touché.
+    static let currentSchemaVersion = 2
+
     private struct Snap: Codable {
+        var schemaVersion: Int
         var entries: [Entry]
         var recipes: [Recipe]
         var goal: Macros
@@ -646,9 +653,10 @@ private struct LossyArray<Element: Decodable>: Decodable {
         var waterByDay: [String: Int]
         var weightEntries: [WeightEntry]
 
-        enum CodingKeys: String, CodingKey { case entries, recipes, goal, customFoods, favorites, savedMeals, profile, fasting, waterByDay, weightEntries }
+        enum CodingKeys: String, CodingKey { case schemaVersion, entries, recipes, goal, customFoods, favorites, savedMeals, profile, fasting, waterByDay, weightEntries }
 
         init(entries: [Entry], recipes: [Recipe], goal: Macros, customFoods: [CustomFood] = [], favorites: [FavFood] = [], savedMeals: [SavedMeal] = [], profile: UserProfile? = nil, fasting: FastingSettings = FastingSettings(), waterByDay: [String: Int] = [:], weightEntries: [WeightEntry] = []) {
+            self.schemaVersion = Store.currentSchemaVersion
             self.entries = entries; self.recipes = recipes; self.goal = goal
             self.customFoods = customFoods; self.favorites = favorites; self.savedMeals = savedMeals; self.profile = profile; self.fasting = fasting
             self.waterByDay = waterByDay; self.weightEntries = weightEntries
@@ -656,6 +664,7 @@ private struct LossyArray<Element: Decodable>: Decodable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            schemaVersion = (try? c.decodeIfPresent(Int.self, forKey: .schemaVersion)) ?? 1
             // Décodage tolérant : un élément corrompu dans une liste est ignoré,
             // un champ illisible repart sur sa valeur par défaut. Le journal
             // entier ne doit jamais être perdu pour un seul élément abîmé.
@@ -689,15 +698,100 @@ private struct LossyArray<Element: Decodable>: Decodable {
         try? FileManager.default.copyItem(at: url, to: dest)
     }
 
+
+    /// Dossier des copies datées d'avant migration (rotation : 5 dernières).
+    private static let backupsDir = URL.documentsDirectory.appending(path: "backups")
+
+    /// Avant toute migration (nouveau schéma de données ou nouvelle version
+    /// de l'app), copie `assiette.json` tel quel dans Documents/backups.
+    /// Si une mise à jour décode mal l'ancien fichier, l'original reste
+    /// récupérable à la main. Ne touche jamais au fichier source.
+    private static func preMigrationBackupIfNeeded(schemaVersion: Int?) {
+        let fm = FileManager.default
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let stamp = "\(appVersion)-\(build)"
+        let lastStamp = UserDefaults.standard.string(forKey: "lastLaunchedAppVersion")
+        let schemaChanged = (schemaVersion ?? Self.currentSchemaVersion) < Self.currentSchemaVersion
+        defer { UserDefaults.standard.set(stamp, forKey: "lastLaunchedAppVersion") }
+        guard fm.fileExists(atPath: Self.url.path), schemaChanged || lastStamp != stamp else { return }
+        try? fm.createDirectory(at: Self.backupsDir, withIntermediateDirectories: true)
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
+        let name = "assiette-avant-migration-\(f.string(from: Date()))-schema\(schemaVersion ?? 0).json"
+        let dest = Self.backupsDir.appending(path: name)
+        if !fm.fileExists(atPath: dest.path) {
+            try? fm.copyItem(at: Self.url, to: dest)
+        }
+        // Rotation : ne garder que les 5 copies les plus récentes.
+        let files = ((try? fm.contentsOfDirectory(at: Self.backupsDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("assiette-avant-migration-") }
+            .sorted {
+                let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return a > b
+            }
+        for old in files.dropFirst(5) { try? fm.removeItem(at: old) }
+    }
+
+    /// Tests de migration intégrés, joués à chaque lancement sur des
+    /// fixtures en mémoire (jamais sur les vraies données) : ancien format
+    /// sans les clés récentes, repas en texte libre, élément corrompu,
+    /// ancien niveau d'activité, aller-retour du format actuel. Le résultat
+    /// est consigné dans UserDefaults pour diagnostic ; un échec force une
+    /// copie d'avant migration supplémentaire au lieu de bloquer l'app.
+    static func migrationSelfTests() -> Bool {
+        let decoder = JSONDecoder()
+        // 1. Ancien fichier : pas de schemaVersion, pas de customFoods/
+        //    favorites/profile/fasting, repas en texte libre, macros sans
+        //    nutriments détaillés.
+        let legacy = """
+        {"entries":[{"date":700000000,"meal":"déjeuner maison","name":"Pomme","detail":"1 fruit","m":{"kcal":95,"p":0.5,"l":0.3,"g":25}}],
+         "recipes":[],"goal":{"kcal":1690,"p":122,"l":47,"g":195}}
+        """
+        guard let old = try? decoder.decode(Snap.self, from: Data(legacy.utf8)),
+              old.schemaVersion == 1, old.entries.count == 1,
+              old.entries.first?.meal == .lunch,
+              old.entries.first?.m.sugars == nil,
+              old.customFoods.isEmpty, old.profile == nil else { return false }
+        // 2. Un élément corrompu n'emporte pas les autres.
+        let damaged = """
+        {"entries":[{"date":"pas une date"},{"date":700000000,"meal":"dinner","name":"Soupe","detail":"1 bol","m":{"kcal":200,"p":8,"l":6,"g":28}}],
+         "recipes":[],"goal":{"kcal":2000,"p":120,"l":60,"g":220}}
+        """
+        guard let kept = try? decoder.decode(Snap.self, from: Data(damaged.utf8)),
+              kept.entries.count == 1, kept.entries.first?.name == "Soupe" else { return false }
+        // 3. Ancien profil : activité « active » migrée, rythme par défaut.
+        let oldProfile = """
+        {"firstName":"Test","birthDate":0,"sex":"homme","heightCm":175,"weightKg":70,"activity":"active","goal":"lose"}
+        """
+        guard let profile = try? decoder.decode(UserProfile.self, from: Data(oldProfile.utf8)),
+              profile.activity == .moderate, profile.paceKgPerWeek == 0.5 else { return false }
+        // 4. Aller-retour du format actuel, schéma à jour.
+        let current = Snap(entries: old.entries, recipes: [], goal: old.goal)
+        guard let data = try? JSONEncoder().encode(current),
+              let roundTrip = try? decoder.decode(Snap.self, from: data),
+              roundTrip.schemaVersion == Self.currentSchemaVersion,
+              roundTrip.entries.count == 1 else { return false }
+        return true
+    }
+
     init() {
         Keychain.migrateFromUserDefaultsIfNeeded()
         Ciqual.load()
+        let selfTestsOK = Self.migrationSelfTests()
+        UserDefaults.standard.set(selfTestsOK, forKey: "migrationSelfTestOK")
         var snap = Self.loadSnap(from: Self.url)
+        // Copie datée de l'ancien fichier avant la moindre migration ou
+        // sauvegarde de cette version (schéma, images, nettoyages).
+        Self.preMigrationBackupIfNeeded(schemaVersion: selfTestsOK ? snap?.schemaVersion : 0)
         if snap == nil, FileManager.default.fileExists(atPath: Self.url.path) {
             // Fichier présent mais illisible : on le met en quarantaine et on
             // repart de la sauvegarde plutôt que d'un journal vide.
             Self.quarantine(Self.url)
             snap = Self.loadSnap(from: Self.backupURL)
+            if snap == nil, FileManager.default.fileExists(atPath: Self.backupURL.path) {
+                Self.quarantine(Self.backupURL)
+            }
         }
         if let s = snap {
             entries = s.entries; recipes = s.recipes; goal = s.goal
@@ -985,3 +1079,4 @@ extension View {
         }
     }
 }
+
