@@ -195,6 +195,10 @@ struct SettingsView: View {
     @State private var showSupportFallback = false
     @AppStorage(DevPremium.key) private var devPremium = false
     @AppStorage(MealPlan.versionKey) private var mealPlanVersion = 0
+    /// Incrémentée quand les macros sont remplacées en bloc (profil,
+    /// recalcul) pour que les champs grammes/calories affichent
+    /// immédiatement les nouvelles valeurs.
+    @State private var goalRevision = 0
     @AppStorage("waterVisible") private var waterVisible = true
     @AppStorage("waterGoalOverrideMl") private var waterGoalOverrideMl = 0
     @AppStorage("glassMl") private var glassMl = 250
@@ -284,6 +288,7 @@ struct SettingsView: View {
         store.updateProfile(p)
         recalcResult = NutritionCalc.recommendedGoal(p)
         store.goal = recalcResult!
+        goalRevision += 1
         store.save()
         showRecalc = true
     }
@@ -583,12 +588,24 @@ struct SettingsView: View {
             Text("\(macroPercent(store.goal[keyPath: keyPath] * kcalPerGram)) %")
                 .font(.inter(.subheadline)).foregroundStyle(.secondary)
             TextField("g", value: goalBinding(keyPath), format: .number.precision(.fractionLength(0)))
+                .id("\(title)-\(goalRevision)")
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 52)
             Text("g").foregroundStyle(.secondary)
             Stepper("", value: goalBinding(keyPath), in: range, step: 1).labelsHidden()
         }
+    }
+
+    /// Applique un profil d'objectifs : macros recalculées pour les
+    /// calories actuelles, visibles immédiatement dans les champs
+    /// ci-dessus, sur l'accueil et dans « Derniers objectifs calculés ».
+    func applyMacroProfile(_ prof: MacroProfile) {
+        macroProfileRaw = prof.rawValue
+        store.goal = prof.apply(kcal: store.goal.kcal, weightKg: store.profile?.weightKg)
+        recalcResult = store.goal
+        goalRevision += 1
+        store.save()
     }
 
     var objectifsPage: some View {
@@ -621,6 +638,7 @@ struct SettingsView: View {
                     Text("Calories")
                     Spacer()
                     TextField("kcal", value: goalBinding(\.kcal), format: .number.precision(.fractionLength(0)))
+                        .id("kcal-\(goalRevision)")
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 70)
@@ -629,6 +647,20 @@ struct SettingsView: View {
                 }
             } header: { Text("Objectif calorique") } footer: {
                 Text("Saisissez le nombre exact au clavier, ou ajustez par pas de 10 kcal.")
+            }
+            Section {
+                VStack(spacing: 12) {
+                    ForEach(MacroProfile.allCases) { prof in
+                        ChoiceCard(title: prof.title, detail: prof.detail,
+                                   selected: macroProfileRaw == prof.rawValue) {
+                            applyMacroProfile(prof)
+                        }
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                .listRowBackground(Color.clear)
+            } header: { Text("Profil d'objectifs nutritionnels") } footer: {
+                Text("Choisir un profil recalcule protéines, lipides et glucides pour vos calories actuelles, sans changer les calories. Vous pouvez ensuite ajuster les grammes à la main ci-dessous.")
             }
             Section {
                 macroGoalRow("Protéines", \.p, kcalPerGram: 4, range: 0...400)
@@ -646,28 +678,6 @@ struct SettingsView: View {
                 }
             } header: { Text("Objectifs nutritionnels") } footer: {
                 Text("Grammes précis au clavier ou par pas de 1 g. Le pourcentage est la part de chaque macro dans l'objectif calorique.")
-            }
-            Section {
-                ForEach(MacroProfile.allCases) { prof in
-                    Button {
-                        macroProfileRaw = prof.rawValue
-                        store.goal = prof.apply(kcal: store.goal.kcal, weightKg: store.profile?.weightKg)
-                        store.save()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(prof.title).foregroundStyle(Palette.ink)
-                                Text(prof.detail).font(.inter(.footnote)).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if macroProfileRaw == prof.rawValue {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.primary)
-                            }
-                        }
-                    }
-                }
-            } header: { Text("Profil d'objectifs nutritionnels") } footer: {
-                Text("Choisir un profil recalcule protéines, lipides et glucides pour vos calories actuelles, sans changer les calories. Vous pouvez ensuite ajuster les grammes à la main ci-dessus.")
             }
             Section {
                 if let msg = profileValidationMessage {
@@ -917,7 +927,7 @@ struct SettingsView: View {
             .onChange(of: foodCountry) { _, _ in Ciqual.load() }
             Section {
                 Text("France : CIQUAL 2025, \(nCiqual) aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
-                Text("Anglais : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
+                Text("États-Unis : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
                 Text("Allemagne : BLS 4.0, 7 140 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
                 Text("Italie : CREA, 900 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)
                 Text("Japon : MEXT, 2 477 aliments").font(.inter(.footnote)).foregroundStyle(.secondary)

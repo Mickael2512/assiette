@@ -9,7 +9,7 @@ enum FoodCountry: String, CaseIterable {
         switch self {
         case .auto: return "Automatique"
         case .fr: return "France"
-        case .us: return "États-Unis / anglais"
+        case .us: return "États-Unis"
         case .de: return "Allemagne"
         case .it: return "Italie"
         case .jp: return "Japon"
@@ -268,4 +268,5 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
