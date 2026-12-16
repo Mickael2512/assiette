@@ -335,6 +335,195 @@ struct RecipeShoppingSheet: View {
     }
 }
 
+/// Estimation locale des macros d'une ligne d'ingrédient en texte libre
+/// (« 350 g de riz », « 6 œufs », « 2 c. à soupe d'huile d'olive »),
+/// à partir de la base alimentaire embarquée. Sert à recalculer les
+/// macros d'une recette quand un ingrédient est ajouté, retiré ou
+/// modifié : on applique le delta estimé au total existant, donc les
+/// ingrédients inchangés gardent leurs valeurs d'origine.
+enum RecipeIngredientMacros {
+    private static let stopWords: Set<String> = ["de", "du", "des", "d", "a", "au", "aux", "en", "et",
+        "le", "la", "les", "un", "une", "pour", "avec", "sans", "hache", "hachee", "rape", "rapee",
+        "emince", "emincee", "coupe", "coupee", "concassee", "concassees", "gros", "petit", "petite",
+        "grand", "grande", "environ", "bio"]
+    private static let penalties = ["plantain", "chevre", "brebis", "jument", "sauvage", "pilon",
+        "grisons", "orge", "avoine", "allongee", "cerise", "cuit", "cuite", "conserve", "appertise",
+        "sirop", "preemballe", "rayon", "surgele", "deshydrate", "fume", "grille", "roti", "frit",
+        "pane", "instantane", "precuis"]
+    private static let synonyms: [String: String] = [
+        "tahini": "tahin", "farine": "farine de ble tendre t55", "lait": "lait entier",
+        "fromage rape": "emmental rape", "viande hachee": "boeuf", "viandes hachees": "boeuf",
+        "flocons de piment": "piment", "creme fraiche": "creme fraiche epaisse",
+        "pates": "pates seches", "huile": "huile d olive", "sucre roux": "sucre roux",
+        "cassonade": "sucre roux", "maizena": "fecule de mais", "fecule": "fecule de mais",
+    ]
+
+    private static func tokens(_ s: String) -> [String] {
+        normalizeFoodName(s).split(separator: " ").map(String.init).compactMap { w in
+            if stopWords.contains(w) || w.count < 3 { return nil }
+            return w.count > 3 && w.hasSuffix("s") ? String(w.dropLast()) : w
+        }
+    }
+
+    /// Cache des noms normalisés de la base (recalculé si la base change).
+    private static var cachedRows: [(OFFResult, [String], String)] = []
+    private static var cachedKey = ""
+
+    /// Aliment de la base embarquée le plus proche du nom demandé.
+    private static func match(_ food: String) -> OFFResult? {
+        if Ciqual.rows.isEmpty { Ciqual.load() }
+        let cacheKey = "\(Ciqual.rows.count)|\(Ciqual.rows.first?.name ?? "")"
+        if cacheKey != cachedKey {
+            cachedKey = cacheKey
+            cachedRows = Ciqual.rows.map { ($0, tokens($0.name), normalizeFoodName($0.name)) }
+        }
+        let key = normalizeFoodName(food).trimmingCharacters(in: .whitespaces)
+        let query = synonyms[key] ?? food
+        let qt = tokens(query)
+        guard let main = qt.first else { return nil }
+        let qn = normalizeFoodName(query)
+        var best: (Double, OFFResult)?
+        for (row, nt, nn) in cachedRows {
+            let ns = Set(nt)
+            guard ns.contains(main) else { continue }
+            let hits = qt.filter { ns.contains($0) }.count
+            var score = Double(hits) * 10 - Double(nt.count) * 0.7
+            if nt.first == main { score += 6 }
+            for p in penalties where nn.contains(" \(p)") && !qn.contains(" \(p)") { score -= 4 }
+            if nn.contains(" cru") || nn.contains(" crue") { score += 2 }
+            if best == nil || score > best!.0 { best = (score, row) }
+        }
+        return best?.1
+    }
+
+    /// Repli générique (pour 100 g) quand aucun aliment de la base ne
+    /// correspond : ordre de grandeur par famille, jamais un faux zéro.
+    private static func genericPer100(_ food: String) -> Macros {
+        let table: [(String, Macros)] = [
+            ("huile", Macros(kcal: 900, p: 0, l: 100, g: 0)),
+            ("beurre", Macros(kcal: 750, p: 1, l: 82, g: 0)),
+            ("sucre", Macros(kcal: 400, p: 0, l: 0, g: 100)),
+            ("miel", Macros(kcal: 320, p: 0, l: 0, g: 82)),
+            ("chocolat", Macros(kcal: 550, p: 7, l: 35, g: 55)),
+            ("fromage", Macros(kcal: 350, p: 25, l: 28, g: 2)),
+            ("creme", Macros(kcal: 300, p: 3, l: 30, g: 4)),
+            ("farine", Macros(kcal: 350, p: 10, l: 1, g: 73)),
+            ("riz", Macros(kcal: 350, p: 7, l: 1, g: 78)),
+            ("pate", Macros(kcal: 350, p: 12, l: 2, g: 71)),
+            ("pain", Macros(kcal: 260, p: 9, l: 3, g: 50)),
+            ("viande", Macros(kcal: 200, p: 25, l: 11, g: 0)),
+            ("poulet", Macros(kcal: 165, p: 28, l: 6, g: 0)),
+            ("poisson", Macros(kcal: 150, p: 22, l: 7, g: 0)),
+            ("lait", Macros(kcal: 64, p: 3.4, l: 3.5, g: 4.8)),
+            ("yaourt", Macros(kcal: 60, p: 4, l: 3, g: 5)),
+            ("fruit", Macros(kcal: 55, p: 1, l: 0, g: 13)),
+            ("legume", Macros(kcal: 30, p: 2, l: 0, g: 5)),
+            ("sauce", Macros(kcal: 120, p: 2, l: 8, g: 10)),
+            ("noix", Macros(kcal: 620, p: 18, l: 55, g: 12)),
+            ("graine", Macros(kcal: 560, p: 20, l: 45, g: 15)),
+        ]
+        for (k, m) in table where foodNameMatches(food, k) { return m }
+        return Macros(kcal: 120, p: 4, l: 5, g: 14)
+    }
+
+    /// Macros totales estimées pour la ligne telle qu'écrite
+    /// (nil si la ligne est vide ou sans aliment identifiable).
+    static func estimate(line: String) -> Macros? {
+        let raw = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        var qty: Double?
+        var rest = raw
+        // Quantité numérique en tête, fraction comprise (« 1/2 citron »).
+        if let rx = try? NSRegularExpression(pattern: #"^\s*(\d+(?:[.,]\d+)?)\s*(?:/\s*(\d+(?:[.,]\d+)?))?\s*(.*)$"#),
+           let m = rx.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+           let r1 = Range(m.range(at: 1), in: raw) {
+            qty = Double(raw[r1].replacingOccurrences(of: ",", with: "."))
+            if m.range(at: 2).location != NSNotFound, let r2 = Range(m.range(at: 2), in: raw),
+               let den = Double(raw[r2].replacingOccurrences(of: ",", with: ".")), den != 0 {
+                qty = (qty ?? 0) / den
+            }
+            if let r3 = Range(m.range(at: 3), in: raw) { rest = String(raw[r3]) }
+        }
+        var words = normalizeFoodName(rest).split(separator: " ").map(String.init)
+        // Quantité en toutes lettres.
+        if qty == nil, let first = words.first {
+            let wordQty: [String: Double] = ["un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4,
+                "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "demi": 0.5, "demie": 0.5]
+            if let q = wordQty[first] { qty = q; words.removeFirst() }
+        }
+        let smallAmount = words.first == "quelques" || Array(words.prefix(2)) == ["un", "peu"]
+            || Array(words.prefix(2)) == ["une", "pincee"]
+        if words.first == "quelques" { words.removeFirst() }
+        if Array(words.prefix(2)) == ["un", "peu"] { words.removeFirst(2) }
+        // Unité éventuelle juste après la quantité.
+        func starts(_ seq: [String]) -> Bool { Array(words.prefix(seq.count)) == seq }
+        var unitGrams: ((String) -> Double)?
+        var consumed = 0
+        let units: [([String], (String) -> Double)] = [
+            (["kg"], { _ in 1000 }), (["kilo"], { _ in 1000 }), (["kilos"], { _ in 1000 }),
+            (["g"], { _ in 1 }), (["gr"], { _ in 1 }), (["gramme"], { _ in 1 }), (["grammes"], { _ in 1 }),
+            (["mg"], { _ in 0.001 }),
+            (["l"], { density(for: $0) * 1000 }), (["litre"], { density(for: $0) * 1000 }),
+            (["cl"], { density(for: $0) * 10 }), (["ml"], { density(for: $0) }),
+            (["dl"], { density(for: $0) * 100 }),
+            (["c", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
+            (["cuillere", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
+            (["cuilleres", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
+            (["c", "a", "s"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
+            (["cas"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
+            (["c", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
+            (["cuillere", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
+            (["cuilleres", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
+            (["c", "a", "c"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
+            (["cac"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
+            (["tasse"], { gramsPerUnit(.tasse, foodName: $0) ?? 240 }),
+            (["tasses"], { gramsPerUnit(.tasse, foodName: $0) ?? 240 }),
+            (["verre"], { density(for: $0) * 200 }),
+            (["bol"], { density(for: $0) * 300 }),
+            (["pincee"], { _ in 1 }), (["pincees"], { _ in 1 }),
+            (["poignee"], { _ in 30 }), (["poignees"], { _ in 30 }),
+            (["boite"], { foodNameMatches($0, "thon") ? 140 : 400 }),
+            (["boites"], { foodNameMatches($0, "thon") ? 140 : 400 }),
+            (["sachet"], { foodNameMatches($0, "levure") ? 11 : 10 }),
+            (["pot"], { _ in 125 }), (["brique"], { foodNameMatches($0, "lait") ? 1000 : 200 }),
+            (["tranche"], { unitWeight(for: $0) ?? 30 }), (["tranches"], { unitWeight(for: $0) ?? 30 }),
+            (["gousse"], { _ in 5 }), (["gousses"], { _ in 5 }),
+            (["escalope"], { _ in 120 }), (["escalopes"], { _ in 120 }),
+            (["steak"], { _ in 125 }), (["steaks"], { _ in 125 }),
+            (["pave"], { _ in 150 }), (["paves"], { _ in 150 }),
+            (["cuisse"], { _ in 150 }), (["cuisses"], { _ in 150 }),
+            (["filet"], { (foodNameMatches($0, "poulet") || foodNameMatches($0, "poisson") || foodNameMatches($0, "saumon")) ? 150 : 10 }),
+            (["filets"], { (foodNameMatches($0, "poulet") || foodNameMatches($0, "poisson") || foodNameMatches($0, "saumon")) ? 150 : 10 }),
+            (["feuille"], { _ in 2 }), (["feuilles"], { _ in 2 }),
+            (["branche"], { _ in 10 }), (["branches"], { _ in 10 }),
+            (["botte"], { _ in 100 }), (["tete"], { foodNameMatches($0, "ail") ? 50 : 300 }),
+        ]
+        for (seq, grams) in units where starts(seq) {
+            unitGrams = grams; consumed = seq.count; break
+        }
+        words.removeFirst(consumed)
+        while let f = words.first, ["de", "du", "des", "d", "a", "au", "aux"].contains(f) { words.removeFirst() }
+        let food = words.joined(separator: " ")
+        guard !tokens(food).isEmpty else { return nil }
+        // Assaisonnements sans apport mesurable.
+        let zero: Set<String> = ["sel", "poivre", "epice", "herbe", "eau"]
+        if tokens(food).allSatisfy({ zero.contains($0) }) { return Macros() }
+        let grams: Double
+        if let unitGrams {
+            grams = (qty ?? 1) * unitGrams(food)
+        } else if let qty {
+            grams = qty * (unitWeight(for: food) ?? 100)
+        } else if smallAmount {
+            grams = 5
+        } else {
+            grams = unitWeight(for: food) ?? 100
+        }
+        guard grams > 0 else { return nil }
+        let per100 = match(food)?.per100 ?? genericPer100(food)
+        return per100.scaled(grams / 100)
+    }
+}
+
 /// Édition complète d'une recette : titre, photo, portions, catégorie,
 /// ingrédients, étapes et macros par portion.
 struct RecipeEditorView: View {
@@ -355,6 +544,11 @@ struct RecipeEditorView: View {
     @State private var photo: PhotosPickerItem?
     @State private var imageData: Data?
     @State private var loaded = true
+    /// Ingrédients au dernier recalcul des macros : le delta entre cette
+    /// liste et la liste courante est appliqué aux macros par portion.
+    @State private var ingredientSnapshot: [String] = []
+    @State private var recalcTask: Task<Void, Never>?
+    @State private var recalcNotice = ""
     static let cats = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
 
     init(recipe: Recipe) {
@@ -370,6 +564,7 @@ struct RecipeEditorView: View {
         _gluc = State(initialValue: "\(Int(recipe.m.g))")
         _prep = State(initialValue: recipe.prepMinutes.map { "\($0)" } ?? "")
         _cook = State(initialValue: recipe.cookMinutes.map { "\($0)" } ?? "")
+        _ingredientSnapshot = State(initialValue: recipe.ingredients)
     }
 
     var body: some View {
@@ -395,11 +590,16 @@ struct RecipeEditorView: View {
                     HStack { Text("Préparation (min)"); Spacer(); TextField("0", text: $prep).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Cuisson (min)"); Spacer(); TextField("0", text: $cook).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90) }
                 }
-                Section("Macros par portion") {
+                Section {
+                    HStack { Text("Total de la recette"); Spacer(); Text("\(Int((num(kcal) * Double(servings)).rounded())) kcal · P \(Int((num(prot) * Double(servings)).rounded())) · L \(Int((num(lip) * Double(servings)).rounded())) · G \(Int((num(gluc) * Double(servings)).rounded()))").foregroundStyle(.secondary) }
                     HStack { Text("Calories (kcal)"); Spacer(); TextField("0", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Protéines (g)"); Spacer(); TextField("0", text: $prot).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Lipides (g)"); Spacer(); TextField("0", text: $lip).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Glucides (g)"); Spacer(); TextField("0", text: $gluc).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
+                } header: { Text("Macros par portion") } footer: {
+                    Text(recalcNotice.isEmpty
+                         ? "Recalculées automatiquement quand un ingrédient est ajouté, retiré ou modifié. Vous pouvez aussi les ajuster à la main."
+                         : recalcNotice)
                 }
                 Section("Ingrédients") {
                     ForEach(ingredients.indices, id: \.self) { i in
@@ -434,6 +634,14 @@ struct RecipeEditorView: View {
                 lip = "\(Int((num(lip) * f).rounded()))"
                 gluc = "\(Int((num(gluc) * f).rounded()))"
             }
+            .onChange(of: ingredients) { _, _ in
+                // Recalcul différé : laisse finir la saisie de la ligne.
+                recalcTask?.cancel()
+                recalcTask = Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled { applyIngredientDelta() }
+                }
+            }
             .onChange(of: photo) { _, item in
                 Task {
                     if let d = try? await item?.loadTransferable(type: Data.self),
@@ -446,7 +654,51 @@ struct RecipeEditorView: View {
     }
 
     func num(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+
+    /// Applique aux macros par portion le delta estimé entre les
+    /// ingrédients du dernier recalcul et la liste courante : ajout,
+    /// retrait et modification (retrait + ajout) sont couverts, les
+    /// ingrédients inchangés s'annulent. Le total de la recette bouge
+    /// du delta, la portion du delta divisé par le nombre de portions.
+    func applyIngredientDelta() {
+        func cleaned(_ lines: [String]) -> [String] {
+            lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+        var removed = cleaned(ingredientSnapshot)
+        var added: [String] = []
+        for line in cleaned(ingredients) {
+            if let i = removed.firstIndex(of: line) { removed.remove(at: i) } else { added.append(line) }
+        }
+        guard !removed.isEmpty || !added.isEmpty else { return }
+        var delta = Macros()
+        for line in added {
+            guard let m = RecipeIngredientMacros.estimate(line: line) else {
+                recalcNotice = "Recalcul impossible pour « \(line) » : précisez la quantité ou ajustez les macros à la main."
+                return
+            }
+            delta = delta + m
+        }
+        for line in removed {
+            guard let m = RecipeIngredientMacros.estimate(line: line) else {
+                recalcNotice = "Recalcul impossible pour « \(line) » : ajustez les macros à la main."
+                return
+            }
+            delta = delta + m.scaled(-1)
+        }
+        let per = delta.scaled(1 / Double(max(1, servings)))
+        kcal = "\(Int(max(0, num(kcal) + per.kcal).rounded()))"
+        prot = "\(Int(max(0, num(prot) + per.p).rounded()))"
+        lip = "\(Int(max(0, num(lip) + per.l).rounded()))"
+        gluc = "\(Int(max(0, num(gluc) + per.g).rounded()))"
+        ingredientSnapshot = ingredients
+        recalcNotice = ""
+    }
+
     func save() {
+        // Filet de sécurité : recalcul immédiat si l'utilisateur
+        // enregistre avant la fin du délai de saisie.
+        recalcTask?.cancel()
+        applyIngredientDelta()
         var x = recipe
         x.title = title.trimmingCharacters(in: .whitespaces).isEmpty ? recipe.title : title
         x.servings = servings
@@ -605,6 +857,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
 
 
