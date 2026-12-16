@@ -57,6 +57,60 @@ struct AddFoodView: View {
             .map { Cand(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source) }
     }
 
+    // MARK: - Personnalisation locale (sans compte, sans envoi)
+    //
+    // Le classement apprend du journal de l'appareil uniquement :
+    // fréquence d'ajout, récence, même repas et favoris remontent
+    // l'aliment habituel dans les résultats. Bonus plafonné pour ne
+    // jamais faire passer un aliment hors sujet devant le résultat
+    // exact cherché. Aucune donnée ne quitte l'iPhone.
+
+    struct UsageStat {
+        var count = 0
+        var last = Date.distantPast
+        var sameMealCount = 0
+        var brands: Set<String> = []
+    }
+
+    func usageStats() -> [String: UsageStat] {
+        var stats: [String: UsageStat] = [:]
+        for e in store.entries {
+            let key = normSearch(e.name)
+            var st = stats[key] ?? UsageStat()
+            st.count += 1
+            if e.date > st.last { st.last = e.date }
+            if e.meal == meal { st.sameMealCount += 1 }
+            if let sep = e.detail.range(of: " · ") {
+                let brand = String(e.detail[..<sep.lowerBound])
+                if !brand.isEmpty, Double(brand) == nil {
+                    st.brands.insert(normSearch(brand))
+                }
+            }
+            stats[key] = st
+        }
+        return stats
+    }
+
+    func personalBonus(name: String, brand: String = "",
+                       stats: [String: UsageStat]) -> Double {
+        var bonus = 0.0
+        if let st = stats[normSearch(name)] {
+            bonus += min(6, log2(Double(st.count) + 1) * 1.8)
+            let days = Date().timeIntervalSince(st.last) / 86400
+            if days <= 7 { bonus += 3 }
+            else if days <= 30 { bonus += 2 }
+            else if days <= 90 { bonus += 1 }
+            bonus += min(3, Double(st.sameMealCount))
+            if !brand.isEmpty, st.brands.contains(normSearch(brand)) {
+                bonus += 2
+            }
+        }
+        if store.favorites.contains(where: { normSearch($0.name) == normSearch(name) }) {
+            bonus += 4
+        }
+        return min(12, bonus)
+    }
+
     func add(_ c: Cand) {
         // Avertissement doux si on ajoute un aliment hors fenêtre de repas
         // (seulement pour aujourd'hui : un repas passé ne concerne pas le
@@ -148,14 +202,32 @@ struct AddFoodView: View {
     var favoriteMatches: [FavFood] {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return store.favorites }
-        return store.favorites.filter { normalizeFoodName($0.name).contains(normalizeFoodName(q).trimmingCharacters(in: .whitespaces)) }
+        let stats = usageStats()
+        return store.favorites
+            .filter { foodNameRank(name: $0.name, query: q) <= 2
+                || foodNameTypoMatch(name: $0.name, query: q) }
+            .sorted {
+                foodRelevanceScore(name: $0.name, query: q)
+                    - personalBonus(name: $0.name, stats: stats)
+                < foodRelevanceScore(name: $1.name, query: q)
+                    - personalBonus(name: $1.name, stats: stats)
+            }
     }
 
     /// Aliments perso filtrés par la recherche (tous si le champ est vide).
     var customMatches: [CustomFood] {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return store.customFoods }
-        return store.customFoods.filter { normalizeFoodName($0.name).contains(normalizeFoodName(q).trimmingCharacters(in: .whitespaces)) }
+        let stats = usageStats()
+        return store.customFoods
+            .filter { foodNameRank(name: $0.name, query: q) <= 2
+                || foodNameTypoMatch(name: $0.name, query: q) }
+            .sorted {
+                foodRelevanceScore(name: $0.name, query: q)
+                    - personalBonus(name: $0.name, stats: stats)
+                < foodRelevanceScore(name: $1.name, query: q)
+                    - personalBonus(name: $1.name, stats: stats)
+            }
     }
 
     /// Sous-titre d'un résultat, façon Yazio : portion par défaut plutôt que
@@ -302,9 +374,30 @@ struct AddFoodView: View {
     func rankedCiqual(_ q: String) -> [OFFResult] {
         let nq = normSearch(q)
         guard !nq.isEmpty else { return [] }
+        let stats = usageStats()
+        // Rareté des mots cherchés dans la base (IDF) : « râpé » ou
+        // « bifteck », rares, doivent peser plus que « fromage » ou
+        // « bœuf », présents partout. Bonus seulement pour le mot
+        // exact présent dans le nom.
+        let queryTokens = searchTokens(q)
+        let rowWords = Ciqual.rows.map { Set(searchTokens($0.name)) }
+        var idf: [String: Double] = [:]
+        for token in queryTokens {
+            let df = rowWords.filter {
+                $0.contains(token) || $0.contains(token + "s") || $0.contains(token + "x")
+            }.count
+            idf[token] = log((Double(Ciqual.rows.count) + 1) / (Double(df) + 1))
+        }
         var scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Double, Int, OFFResult)? in
             guard foodNameRank(name: r.name, query: q) <= 2 else { return nil }
-            return (foodRelevanceScore(name: r.name, query: q), i, r)
+            var score = foodRelevanceScore(name: r.name, query: q)
+                - personalBonus(name: r.name, brand: r.brand, stats: stats)
+            for token in queryTokens
+            where rowWords[i].contains(token) || rowWords[i].contains(token + "s")
+                || rowWords[i].contains(token + "x") {
+                score -= (idf[token] ?? 0) * 1.5
+            }
+            return (score, i, r)
         }
         // Faute de frappe : seulement si la recherche normale ramène
         // presque rien (« bananne » ne doit pas rester sans résultat).
@@ -312,11 +405,15 @@ struct AddFoodView: View {
             let known = Set(scored.map { $0.1 })
             for (i, r) in Ciqual.rows.enumerated()
             where !known.contains(i) && foodNameTypoMatch(name: r.name, query: q) {
-                scored.append((foodRelevanceScore(name: r.name, query: q) + 15, i, r))
+                scored.append((foodRelevanceScore(name: r.name, query: q) + 15
+                               - personalBonus(name: r.name, brand: r.brand, stats: stats), i, r))
             }
         }
+        // 25 candidats locaux : la personnalisation et la fusion
+        // avec les résultats en ligne choisissent ensuite les 40
+        // affichés, un aliment habituel ne doit pas être coupé avant.
         return Array(scored.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
-            .map { $0.2 }.prefix(15))
+            .map { $0.2 }.prefix(25))
     }
 
     /// Fusion des trois sources sous le même classement : exact
@@ -326,6 +423,7 @@ struct AddFoodView: View {
     func mergedHits(_ q: String, ciqual: [OFFResult], off: [OFFResult]) -> [OFFResult] {
         let all = FastFood.search(q) + ciqual + off
         let queryWords = Set(searchTokens(q))
+        let stats = usageStats()
         // Clés calculées une fois par résultat (avant : recalculées à
         // chaque comparaison du tri). Les résultats en ligne hors sujet
         // (aucun mot de la requête dans le nom ni la marque) sont écartés
@@ -335,6 +433,10 @@ struct AddFoodView: View {
             let combinedRank = foodNameRank(name: r.name + " " + r.brand, query: q)
             guard combinedRank <= 3 else { return nil }
             var score = foodRelevanceScore(name: r.name, query: q)
+            score -= personalBonus(name: r.name, brand: r.brand, stats: stats)
+            if r.popularity > 0 {
+                score -= min(4, log10(Double(r.popularity) + 1) * 0.8)
+            }
             if combinedRank < foodNameRank(name: r.name, query: q) { score -= 6 }
             let brandWords = Set(searchTokens(r.brand))
             if !brandWords.isEmpty, !brandWords.intersection(queryWords).isEmpty {
@@ -426,7 +528,13 @@ struct AddFoodView: View {
                 guard mode == 0 else { return }
                 searchTask?.cancel()
                 let q = v.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard q.count >= 3 else { hits = []; err = ""; return }
+                let isCJK = q.unicodeScalars.contains {
+                    (0x3040...0x30FF).contains($0.value)
+                        || (0x4E00...0x9FFF).contains($0.value)
+                }
+                guard q.count >= 3 || (isCJK && q.count >= 1) else {
+                    hits = []; err = ""; return
+                }
                 searchTask = Task {
                     try? await Task.sleep(nanoseconds: 450_000_000)
                     guard !Task.isCancelled else { return }
@@ -857,6 +965,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

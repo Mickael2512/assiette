@@ -80,6 +80,10 @@ func normalizeFoodName(_ s: String) -> String {
         .folding(options: .diacriticInsensitive, locale: nil)
         .replacingOccurrences(of: "œ", with: "oe")
         .replacingOccurrences(of: "æ", with: "ae")
+        .replacingOccurrences(of: "ß", with: "ss")
+        .replacingOccurrences(of: "ø", with: "o")
+        .replacingOccurrences(of: "đ", with: "d")
+        .replacingOccurrences(of: "ł", with: "l")
     let cleaned = String(folded.map { $0.isLetter || $0.isNumber ? $0 : " " })
     let result = " " + cleaned.split(separator: " ").joined(separator: " ") + " "
     normalizeCacheLock.lock()
@@ -127,7 +131,19 @@ func simpleFoodScore(name: String, query: String) -> Double {
         "aromatisee", "sucre", "sucree", "en sauce", "farci", "farcie", "bebe",
         "nourrisson", "belle helene", "poudre", "chausson", "gateau", "tarte", "confit",
         "marine", "marinee", "sale", "salee", "au lait", "a la creme", "en boite",
-        "egoutte", "egouttee"]
+        "egoutte", "egouttee", "edulcorant", "edulcorants", "sans sucres",
+        "sans sucre", "zero", "light", "allege", "allegee",
+        // Équivalents étrangers : la même logique « simple d'abord »
+        // doit valoir pour USDA, BLS, CREA et les génériques espagnols.
+        "cooked", "fried", "roasted", "grilled", "baked", "boiled", "canned",
+        "sweetened", "flavored", "flavoured", "smoked", "dried", "frozen",
+        "prepared", "instant", "powdered", "concentrated", "in syrup",
+        "gekocht", "gebraten", "gegrillt", "gerostet", "geraeuchert",
+        "getrocknet", "gefroren", "konserve", "gezuckert", "aromatisiert",
+        "cocido", "cocida", "frito", "frita", "asado", "asada", "ahumado",
+        "enlatado", "endulzado", "congelado", "deshidratado",
+        "cotto", "cotta", "fritto", "fritta", "arrosto", "affumicato",
+        "congelato", "essiccato", "zuccherato", "in scatola"]
     var score = 0.0
     for w in penalties where n.contains(" \(w) ") && !q.contains(" \(w) ") {
         score += 4
@@ -148,6 +164,11 @@ func simpleFoodScore(name: String, query: String) -> Double {
     if n.contains(" nature ") { score -= 2 }
     if n.contains(" aliment moyen ") { score -= 2 }
     if n.contains(" frais ") || n.contains(" fraiche ") { score -= 1 }
+    if ["raw", "fresh", "plain", "natural", "roh", "frisch", "natur",
+        "crudo", "cruda", "fresco", "fresca", "naturale"]
+        .contains(where: { n.contains(" \($0) ") }) {
+        score -= 2
+    }
     let words = n.split(separator: " ").count
     if words > 4 { score += min(4, Double(words - 4) * 0.5) }
     return score
@@ -157,7 +178,9 @@ func simpleFoodScore(name: String, query: String) -> Double {
 /// « compote de pomme » doivent retrouver les fiches même si l'ordre
 /// ou les liaisons diffèrent).
 private let searchStopwords: Set<String> = ["de", "du", "des", "la", "le", "les",
-    "au", "aux", "a", "d", "l", "en", "et", "ou", "the", "of", "with"]
+    "au", "aux", "a", "d", "l", "en", "et", "ou", "the", "of", "with", "and", "or",
+    "in", "on", "und", "mit", "von", "der", "die", "das", "den", "con", "di",
+    "e", "y", "il", "lo", "gli", "al", "alla", "del", "della"]
 
 func searchTokens(_ s: String) -> [String] {
     normalizeFoodName(s).split(separator: " ").map(String.init)
@@ -178,9 +201,71 @@ private func queryTokenAlternatives(_ token: String, queryTokens: [String]) -> [
     case "escalope" where q.contains("poulet"): alt.append("filet")
     case "blanc" where !q.intersection(["poulet", "dinde", "volaille"]).isEmpty:
         alt.append("filet")
-    case "lait" where !q.intersection(["amande", "avoine", "soja", "noisette", "coco"]).isEmpty:
+    case "lait" where !q.intersection(["amande", "avoine", "soja", "noisette", "coco", "vegetal", "vegetale"]).isEmpty:
         alt.append("boisson")
     case "fraiche" where q.contains("creme"): alt.append("epaisse")
+    // Français courant / fautes fréquentes.
+    case "steack": alt += ["steak", "bifteck"]
+    case "bifteck": alt += ["steak", "boeuf"]
+    case "hache", "hachee" where q.contains("boeuf"): alt += ["steak", "viande"]
+    case "cacahuete", "cacahuetes": alt.append("arachide")
+    case "arachide": alt.append("cacahuete")
+    case "pates": alt.append("pate")
+    case "spaghettis": alt.append("spaghetti")
+    case "frites": alt.append("frite")
+    case "dur" where q.contains("oeuf"): alt += ["cuit", "dur"]
+    case "mollet" where q.contains("oeuf"): alt.append("cuit")
+    case "rapé", "rape" where q.contains("fromage"): alt += ["emmental", "gruyere"]
+    case "soda": alt.append("cola")
+    case "cola": alt += ["soda", "coca"]
+    case "coca": alt.append("cola")
+    case "yaourt": alt += ["yogourt", "yogurt", "joghurt", "yogur"]
+    case "yogourt": alt += ["yaourt", "yogurt"]
+    // Anglais (USDA) et variantes internationales.
+    case "yoghurt": alt += ["yogurt", "yaourt", "joghurt", "yogur"]
+    case "yogurt": alt += ["yoghurt", "yaourt", "joghurt", "yogur"]
+    case "aubergine": alt.append("eggplant")
+    case "eggplant": alt.append("aubergine")
+    case "courgette": alt.append("zucchini")
+    case "zucchini": alt.append("courgette")
+    case "coriander": alt.append("cilantro")
+    case "cilantro": alt.append("coriander")
+    case "prawn", "prawns": alt.append("shrimp")
+    case "shrimp": alt += ["prawn", "crevette"]
+    case "crisps": alt.append("chips")
+    case "fries": alt += ["fried", "frites"]
+    case "oatmeal": alt.append("oats")
+    case "oats": alt += ["oatmeal", "avoine", "hafer"]
+    case "minced": alt.append("ground")
+    case "ground" where q.contains("beef"): alt.append("minced")
+    case "beefsteak": alt.append("steak")
+    case "sweetcorn": alt.append("corn")
+    case "corn": alt += ["sweetcorn", "mais"]
+    // Allemand (BLS) : pluriels et composés fréquents.
+    case "joghurt": alt += ["yogurt", "yaourt", "yogur"]
+    case "haehnchen": alt += ["hahnchen", "huhn", "huhner", "poulet"]
+    case "hahnchen": alt += ["haehnchen", "huhn", "huhner", "poulet"]
+    case "huhn": alt += ["haehnchen", "huhner"]
+    case "rind": alt.append("rindfleisch")
+    case "schwein": alt.append("schweinefleisch")
+    case "kartoffeln": alt.append("kartoffel")
+    case "eier": alt.append("ei")
+    case "apfel": alt.append("aepfel")
+    case "bananen": alt.append("banane")
+    case "tomaten": alt.append("tomate")
+    case "haferflocken": alt += ["hafer", "oats"]
+    // Espagnol / italien.
+    case "yogur": alt += ["yogurt", "yaourt", "joghurt"]
+    case "platano": alt.append("banana")
+    case "banana": alt.append("platano")
+    case "fresa": alt.append("frutilla")
+    case "frutilla": alt.append("fresa")
+    case "aguacate": alt.append("palta")
+    case "palta": alt.append("aguacate")
+    case "maiz": alt.append("choclo")
+    case "choclo": alt.append("maiz")
+    case "uova": alt.append("uovo")
+    case "uovo": alt.append("uova")
     default: break
     }
     return alt
@@ -190,6 +275,11 @@ private func rewrittenQueryTokens(_ query: String) -> [String] {
     let tokens = searchTokens(query)
     if tokens == ["patate"] || tokens == ["patates"] { return ["pomme", "terre"] }
     if tokens == ["jambon", "blanc"] { return ["jambon", "cuit"] }
+    if tokens == ["lait", "vegetal"] || tokens == ["lait", "vegetale"] {
+        return ["boisson", "vegetale"]
+    }
+    if tokens == ["pate", "tartiner"] { return ["pate", "tartiner"] }
+    if tokens == ["beurre", "cacahuete"] { return ["beurre", "cacahuete"] }
     return tokens
 }
 
@@ -219,6 +309,12 @@ private func searchTokenMatch(_ token: String, nameWords: [String],
             }
         }
     }
+    // Composés allemands et noms collés : « kartoffel » dans
+    // « Süßkartoffel », « hafer » dans « Haferflocken ». Pénalisé
+    // comme un préfixe pour ne pas passer devant le mot exact.
+    if token.count >= 5, nameWords.contains(where: { $0.contains(token) }) {
+        return 1
+    }
     return prefixOnly ? 1 : nil
 }
 
@@ -234,6 +330,16 @@ func foodNameRank(name: String, query: String) -> Int {
     let q = normalizeFoodName(query).trimmingCharacters(in: .whitespaces)
     guard !q.isEmpty else { return 4 }
     if n == q { return 0 }
+    // Japonais / chinois : pas d'espaces entre les mots, la
+    // correspondance se fait en sous-chaîne (« 鶏むね » dans le nom).
+    let isCJK = q.unicodeScalars.contains {
+        (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value)
+    }
+    if isCJK {
+        if n.hasPrefix(q) { return 1 }
+        if n.contains(q) { return 2 }
+        return 4
+    }
     let queryTokens = rewrittenQueryTokens(query)
     guard !queryTokens.isEmpty else { return 4 }
     let nameWords = searchTokens(name)
@@ -265,8 +371,20 @@ func foodRelevanceScore(name: String, query: String) -> Double {
     let queryTokens = rewrittenQueryTokens(query)
     let nameWords = searchTokens(name)
     if let first = nameWords.first, let head = queryTokens.first,
-       searchTokenMatch(head, nameWords: [first], queryTokens: queryTokens) == 0 {
+       first == head || first == head + "s" || first == head + "x" {
         score -= 4
+    }
+    // Mot exact cherché présent : bonus. Mot retrouvé seulement par
+    // synonyme (« bifteck » → tous les bœufs) : pénalité, sinon le
+    // synonyme large écrase la fiche qui porte le mot exact.
+    for token in queryTokens {
+        if nameWords.contains(token) || nameWords.contains(token + "s")
+            || nameWords.contains(token + "x") {
+            score -= 5
+        } else if searchTokenMatch(token, nameWords: nameWords,
+                                   queryTokens: queryTokens) == 0 {
+            score += 4
+        }
     }
     if queryTokens.contains(where: {
         searchTokenMatch($0, nameWords: nameWords, queryTokens: queryTokens) == 1
@@ -281,6 +399,15 @@ func foodRelevanceScore(name: String, query: String) -> Double {
     if queryTokens == ["salade"], n.contains(" salade de fruits ") { score += 6 }
     if queryTokens == ["chevre"], n.contains(" fromage ") { score -= 4 }
     if queryTokens == ["noix"], n.contains(" cerneau ") { score -= 4 }
+    if Set(queryTokens) == ["blanc", "poulet"] || Set(queryTokens) == ["escalope", "poulet"],
+       n.contains(" filet ") { score -= 14 }
+    if queryTokens == ["milk"], n.contains(" whole ") { score -= 2 }
+    if queryTokens == ["egg"], n.contains(" whole ") { score -= 3 }
+    if queryTokens == ["rice"], n.contains(" white ") { score -= 2 }
+    if queryTokens == ["chicken"], n.contains(" breast ") { score -= 2 }
+    if queryTokens == ["milch"], n.contains(" vollmilch ") { score -= 2 }
+    if queryTokens == ["leche"], n.contains(" entera ") { score -= 2 }
+    if queryTokens == ["latte"], n.contains(" intero ") { score -= 2 }
     return score
 }
 
@@ -775,3 +902,4 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
 
 
 // Relance build : file macos-26 sans runner.
+

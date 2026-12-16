@@ -78,7 +78,47 @@ enum AI {
     }
 }
 
-struct OFFResult: Identifiable { let id = UUID(); var name: String; var brand: String; var per100: Macros; var source = "Open Food Facts"; var portionGrams: Double? = nil }
+struct OFFResult: Identifiable {
+    let id = UUID()
+    var name: String
+    var brand: String
+    var per100: Macros
+    var source = "Open Food Facts"
+    var portionGrams: Double? = nil
+    /// Popularité en ligne (nombre de scans uniques), quand elle est
+    /// connue : petit bonus de classement, jamais affichée.
+    var popularity: Int = 0
+}
+
+/// Cache mémoire des résultats en ligne, local à l'appareil : une même
+/// recherche retapée (retour arrière, correction d'une lettre, retour
+/// sur l'écran) ne repart pas sur le réseau. 30 minutes pour les
+/// résultats, 2 minutes pour les recherches vides, 40 entrées maximum.
+actor FoodResultCache {
+    static let shared = FoodResultCache()
+    private struct Entry { var results: [OFFResult]; var expires: Date }
+    private var searchEntries: [String: Entry] = [:]
+    private var barcodeEntries: [String: Entry] = [:]
+
+    func search(_ key: String) -> [OFFResult]? {
+        guard let e = searchEntries[key], e.expires > Date() else { return nil }
+        return e.results
+    }
+    func storeSearch(_ key: String, _ results: [OFFResult]) {
+        if searchEntries.count >= 40 { searchEntries.removeAll() }
+        let ttl: TimeInterval = results.isEmpty ? 120 : 1800
+        searchEntries[key] = Entry(results: results, expires: Date().addingTimeInterval(ttl))
+    }
+    func barcode(_ key: String) -> OFFResult? {
+        guard let e = barcodeEntries[key], e.expires > Date() else { return nil }
+        return e.results.first
+    }
+    func storeBarcode(_ key: String, _ result: OFFResult) {
+        if barcodeEntries.count >= 80 { barcodeEntries.removeAll() }
+        barcodeEntries[key] = Entry(results: [result],
+                                    expires: Date().addingTimeInterval(6 * 3600))
+    }
+}
 
 enum FoodDB {
     /// Nettoie une marque Open Food Facts : retire le préfixe de langue
@@ -94,57 +134,108 @@ enum FoodDB {
     }
 
 
-    /// Déduplication des résultats : même nom + même marque normalisés
-    /// (accents, casse, ponctuation, pluriels simples ; « E.Leclerc » et
-    /// « Leclerc » confondus) = une seule fiche, la plus complète
-    /// (nutriments détaillés connus, macros, portion). Les marques
-    /// différentes ne sont jamais fusionnées. Ordre d'origine conservé.
+    /// Déduplication des résultats : même produit sous des variantes
+    /// d'écriture (« Chouquettes », « Chouquettes x12 », « Chouquettes
+    /// 200 g », marque répétée dans le nom, « E.Leclerc » / « Leclerc »)
+    /// = une seule fiche, la plus complète et la plus scannée. Les
+    /// marques différentes ne sont jamais fusionnées, et deux fiches
+    /// aux valeurs nettement différentes restent toutes les deux
+    /// (un générique et un produit de marque ne sont confondus que si
+    /// leurs valeurs sont proches). Ordre d'origine conservé.
     static func deduplicated(_ results: [OFFResult]) -> [OFFResult] {
-        func norm(_ s: String) -> String {
+        func singular(_ w: String) -> String {
+            if w.count > 4, w.hasSuffix("ies") { return String(w.dropLast(3)) + "y" }
+            if w.count > 4, w.hasSuffix("aux") { return String(w.dropLast(3)) + "al" }
+            if w.count > 3, w.hasSuffix("s") || w.hasSuffix("x") {
+                return String(w.dropLast())
+            }
+            return w
+        }
+        func words(_ s: String) -> [String] {
             let folded = s.folding(options: [.diacriticInsensitive, .caseInsensitive],
                                    locale: Locale(identifier: "fr_FR"))
                 .replacingOccurrences(of: "œ", with: "oe")
                 .replacingOccurrences(of: "æ", with: "ae")
-            let words = folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
-                .filter { !$0.isEmpty }
-                .map { w -> String in
-                    (w.count > 3 && w.hasSuffix("s")) ? String(w.dropLast()) : w
-                }
-            return words.joined(separator: " ")
+                .replacingOccurrences(of: "ß", with: "ss")
+            return folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { !$0.isEmpty }.map(singular)
         }
-        func brandKey(_ s: String) -> String {
-            var b = norm(s).replacingOccurrences(of: " ", with: "")
-            if b.hasPrefix("e") && b.count > 4 { b = String(b.dropFirst()) }
+        let packWords: Set<String> = ["x", "pack", "paquet", "lot", "format",
+            "familial", "familiale", "maxi", "multipack", "piece", "portion",
+            "unite", "sachet", "boite", "nouveau", "nouvelle", "recette",
+            "g", "kg", "mg", "ml", "cl", "l"]
+        func isPackToken(_ w: String) -> Bool {
+            if packWords.contains(w) { return true }
+            // « 500 », « 500g », « 33cl », « x12 », « 12x ».
+            let digits = w.filter { $0.isNumber }
+            guard !digits.isEmpty else { return false }
+            let rest = w.filter { !$0.isNumber }
+            return rest.isEmpty || ["g", "kg", "mg", "ml", "cl", "l", "x"].contains(rest)
+        }
+        func brandWords(_ s: String) -> [String] {
+            var b = words(s)
+            if b.first == "e", b.count > 1 { b.removeFirst() }
+            if b.first == "marque", b.count > 1 { b.removeFirst() }
             return b
         }
-        func completeness(_ r: OFFResult) -> Int {
+        func coreWords(_ r: OFFResult) -> [String] {
+            let brand = Set(brandWords(r.brand))
+            return words(r.name).filter { !isPackToken($0) && !brand.contains($0) }
+        }
+        func completeness(_ r: OFFResult) -> Double {
             let m = r.per100
             let detailed: [Double?] = [m.water, m.sugars, m.fibers, m.alcohol,
                 m.saturatedFat, m.monounsaturatedFat, m.polyunsaturatedFat,
                 m.cholesterol, m.salt, m.sodium, m.calcium, m.iron,
                 m.magnesium, m.potassium, m.zinc, m.vitaminC, m.vitaminD,
                 m.vitaminE, m.vitaminK]
-            var score = detailed.compactMap { $0 }.count * 2
+            var score = Double(detailed.compactMap { $0 }.count) * 2
             if m.kcal > 0 { score += 2 }
             if m.p > 0 { score += 1 }
             if m.l > 0 { score += 1 }
             if m.g > 0 { score += 1 }
             if !r.brand.isEmpty { score += 1 }
             if r.portionGrams != nil { score += 1 }
+            if r.popularity > 0 { score += min(4, log10(Double(r.popularity) + 1)) }
             return score
         }
-        var order: [String] = []
-        var best: [String: OFFResult] = [:]
+        func macrosClose(_ a: Macros, _ b: Macros) -> Bool {
+            func close(_ x: Double, _ y: Double, _ floor: Double, _ ratio: Double) -> Bool {
+                abs(x - y) <= max(floor, max(x, y) * ratio)
+            }
+            return close(a.kcal, b.kcal, 15, 0.10)
+                && close(a.p, b.p, 2, 0.30)
+                && close(a.l, b.l, 2, 0.30)
+                && close(a.g, b.g, 2, 0.30)
+        }
+        func isDuplicate(_ a: OFFResult, _ b: OFFResult) -> Bool {
+            let brandA = Set(brandWords(a.brand)), brandB = Set(brandWords(b.brand))
+            let brandsCompatible = brandA.isEmpty || brandB.isEmpty
+                || !brandA.intersection(brandB).isEmpty
+            guard brandsCompatible else { return false }
+            let coreA = coreWords(a), coreB = coreWords(b)
+            guard !coreA.isEmpty, !coreB.isEmpty else { return false }
+            if coreA == coreB {
+                // Même nom : fusion seulement si marques identiques/vides
+                // et valeurs proches, sinon ce sont deux produits.
+                return macrosClose(a.per100, b.per100)
+            }
+            // Variantes proches (« chouquette chocolat » / « chouquettes
+            // au chocolat ») : forte ressemblance + valeurs proches.
+            let setA = Set(coreA), setB = Set(coreB)
+            let jaccard = Double(setA.intersection(setB).count)
+                / Double(max(1, setA.union(setB).count))
+            return jaccard >= 0.8 && macrosClose(a.per100, b.per100)
+        }
+        var kept: [OFFResult] = []
         for r in results {
-            let key = norm(r.name) + "|" + brandKey(r.brand)
-            if let existing = best[key] {
-                if completeness(r) > completeness(existing) { best[key] = r }
+            if let i = kept.firstIndex(where: { isDuplicate($0, r) }) {
+                if completeness(r) > completeness(kept[i]) { kept[i] = r }
             } else {
-                order.append(key)
-                best[key] = r
+                kept.append(r)
             }
         }
-        return order.compactMap { best[$0] }
+        return kept
     }
 
     static func search(_ q: String) async throws -> [OFFResult] {
@@ -154,12 +245,22 @@ enum FoodDB {
         let digits = q.trimmingCharacters(in: .whitespaces)
         if (8...14).contains(digits.count), digits.allSatisfy({ $0.isNumber }),
            let r = try await barcode(digits) { return [r] }
+        let cacheKey = FoodCountry.offLanguage + "|" + normalizeFoodName(q)
+            .trimmingCharacters(in: .whitespaces)
+        if let cached = await FoodResultCache.shared.search(cacheKey) {
+            return cached
+        }
         var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
-        c.queryItems = [("q", q), ("page_size", "50"), ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments")].map { URLQueryItem(name: $0.0, value: $0.1) }
-        var r = URLRequest(url: c.url!); r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+        // `langs` : sans lui, l'index cherche dans la langue par défaut
+        // et rate des produits du pays choisi. `unique_scans_n` sert de
+        // petit bonus de popularité au classement.
+        c.queryItems = [("q", q), ("page_size", "50"), ("langs", FoodCountry.offLanguage),
+                        ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")].map { URLQueryItem(name: $0.0, value: $0.1) }
+        var r = URLRequest(url: c.url!); r.timeoutInterval = 12
+        r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let ps = j["hits"] as? [[String: Any]] else { return [] }
-        return deduplicated(ps.compactMap { p -> OFFResult? in
+        let results = deduplicated(ps.compactMap { p -> OFFResult? in
             guard let raw = (p["product_name_\(FoodCountry.offLanguage)"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
             let n = FoodDB.clearName(raw, generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
             func rawVal(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
@@ -205,8 +306,19 @@ enum FoodDB {
             // Grammes → microgrammes.
             m.vitaminD = v("vitamin-d_100g").map { $0 * 1_000_000 }
             m.vitaminK = v("vitamin-k_100g").map { $0 * 1_000_000 }
-            return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n, brand: brands, per100: m)
+            let popularity = (p["unique_scans_n"] as? NSNumber)?.intValue
+                ?? Int(p["unique_scans_n"] as? String ?? "") ?? 0
+            let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
+                ?? Double(p["serving_quantity"] as? String ?? "")
+            let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
+            let portion = (servingUnit == "g" || servingUnit.isEmpty)
+                ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
+            return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
+                             brand: brands, per100: m, portionGrams: portion,
+                             popularity: popularity)
         })
+        await FoodResultCache.shared.storeSearch(cacheKey, results)
+        return results
     }
 }
 
@@ -312,6 +424,7 @@ enum Importer {
         return (dto, data)
     }
 }
+
 
 
 

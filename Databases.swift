@@ -57,7 +57,12 @@ extension FoodDB {
     }
 
     static func barcode(_ code: String) async throws -> OFFResult? {
-        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments")!)
+        let cacheKey = FoodCountry.offLanguage + "|" + code
+        if let cached = await FoodResultCache.shared.barcode(cacheKey) {
+            return cached
+        }
+        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")!)
+        r.timeoutInterval = 12
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
         guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["product"] as? [String: Any],
@@ -79,7 +84,12 @@ extension FoodDB {
         // Valeurs du produit préparé : le dire dans le nom, pour que les
         // grammes saisis soient ceux du plat/boisson préparé, pas du sec.
         let displayName = preparedOnly && !name.lowercased().contains("prépar") ? name + " (préparé)" : name
-        return OFFResult(name: displayName, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
+        let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
+            ?? Double(p["serving_quantity"] as? String ?? "")
+        let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
+        let portion = (servingUnit == "g" || servingUnit.isEmpty)
+            ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
+        let result = OFFResult(name: displayName, brand: cleanBrand(p["brands"] as? String ?? "", productName: name),
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
                                         alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
@@ -95,7 +105,11 @@ extension FoodDB {
                                         vitaminC: v("vitamin-c_100g").map { $0 * 1000 },
                                         vitaminD: v("vitamin-d_100g").map { $0 * 1_000_000 },
                                         vitaminE: v("vitamin-e_100g").map { $0 * 1000 },
-                                        vitaminK: v("vitamin-k_100g").map { $0 * 1_000_000 }))
+                                        vitaminK: v("vitamin-k_100g").map { $0 * 1_000_000 }),
+                         portionGrams: portion,
+                         popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0)
+        await FoodResultCache.shared.storeBarcode(cacheKey, result)
+        return result
     }
 }
 
@@ -268,5 +282,6 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
