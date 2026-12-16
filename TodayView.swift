@@ -664,6 +664,9 @@ struct TodayView: View {
                 return
             }
             activity = await HealthKitManager.shared.fetchActivity(day: day)
+            UserDefaults.standard.set(activity.steps, forKey: "healthStepsToday")
+            UserDefaults.standard.set(Store.dayKey(day), forKey: "healthStepsDayKey")
+            store.save()
         }
     }
 }

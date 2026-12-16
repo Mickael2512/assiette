@@ -852,13 +852,35 @@ private struct LossyArray<Element: Decodable>: Decodable {
         guard let dir = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: "group.app.assiette.ios") else { return }
         let t = total(Date())
-        let snap: [String: Any] = [
+        var snap: [String: Any] = [
             "dayKey": Self.dayKey(Date()),
             "kcalEaten": t.kcal, "kcalGoal": goal.kcal,
             "p": t.p, "l": t.l, "g": t.g,
             "pGoal": goal.p, "lGoal": goal.l, "gGoal": goal.g,
             "waterMl": waterMl(Date()), "waterGoalMl": waterGoalMl,
+            "breakfastKcal": total(Date(), .breakfast).kcal,
+            "lunchKcal": total(Date(), .lunch).kcal,
+            "dinnerKcal": total(Date(), .dinner).kcal,
+            "snackKcal": total(Date(), .snack).kcal,
+            "stepsGoal": max(1000, UserDefaults.standard.integer(forKey: "healthStepsGoal") == 0
+                             ? 8000 : UserDefaults.standard.integer(forKey: "healthStepsGoal")),
         ]
+        if let status = fastingStatus() {
+            switch status {
+            case .eating(let endsAt):
+                snap["fastingEndsAt"] = endsAt.timeIntervalSince1970
+                snap["fastingIsEating"] = true
+            case .fasting(let resumesAt):
+                snap["fastingEndsAt"] = resumesAt.timeIntervalSince1970
+                snap["fastingIsEating"] = false
+            }
+        }
+        // Pas du jour : dernière valeur lue dans Santé par l'accueil,
+        // seulement si elle date d'aujourd'hui.
+        let stepsDay = UserDefaults.standard.string(forKey: "healthStepsDayKey")
+        if stepsDay == Self.dayKey(Date()) {
+            snap["steps"] = UserDefaults.standard.double(forKey: "healthStepsToday")
+        }
         if let d = try? JSONSerialization.data(withJSONObject: snap) {
             try? d.write(to: dir.appending(path: "widget-snapshot.json"), options: .atomic)
             WidgetCenter.shared.reloadAllTimelines()
