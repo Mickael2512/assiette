@@ -148,6 +148,52 @@ private func spoonEntry(for foodName: String) -> SpoonEntry? {
 /// (première correspondance gagne, du plus précis au plus général :
 /// « oeuf de caille » avant « oeuf »).
 private let unitWeights: [(keys: [String], grams: Double)] = [
+    // Viennoiseries et pâtisseries (poids usuels d'une pièce, prudents :
+    // chouquette ~15 g, croissant ~60 g, pain au chocolat ~70 g)
+    (["chouquette"], 15),
+    (["pain au chocolat", "chocolatine"], 70),
+    (["croissant"], 60),
+    (["pain suisse", "brioche suisse"], 80),
+    (["chausson aux pommes"], 90),
+    (["brioche"], 60),
+    (["madeleine"], 25),
+    (["financier"], 20),
+    (["muffin"], 80),
+    (["cookie"], 40),
+    (["brownie"], 60),
+    (["beignet", "donut", "doughnut"], 60),
+    (["eclair"], 80),
+    (["tartelette"], 90),
+    (["macaron"], 15),
+    (["canele"], 45),
+    (["palmier"], 30),
+    (["gaufre"], 60),
+    (["crepe"], 50),
+    (["pancake"], 40),
+    (["part de tarte", "tarte", "part de gateau", "gateau", "quiche", "pizza"], 100),
+    (["cake", "pain d'epices"], 40),
+    // Biscuits
+    (["speculoos"], 8),
+    (["petit beurre"], 9),
+    (["sable"], 12),
+    (["galette"], 15),
+    (["boudoir"], 8),
+    // Bonbons et chocolats
+    (["barre chocolatee", "barre de chocolat"], 45),
+    (["carre de chocolat", "chocolat"], 5),
+    (["bonbon"], 5),
+    (["dragee"], 3),
+    (["chewing gum", "chewing-gum"], 2),
+    (["sucette"], 12),
+    (["guimauve", "chamallow"], 8),
+    (["nougat"], 20),
+    (["praline"], 10),
+    (["truffe au chocolat"], 12),
+    // Charcuterie en tranches et compote en pot
+    (["tranche de saucisson", "saucisson", "salami"], 10),
+    (["mortadelle"], 20),
+    (["bacon"], 15),
+    (["compote"], 100),
     (["oeuf de caille"], 10),
     (["oeuf"], 60),
     (["pomme de terre"], 150),
@@ -216,11 +262,25 @@ func isFruit(_ foodName: String) -> Bool {
 
 /// Libellé de l'unité pièce pour cet aliment : « fruit » ou « unité ».
 func pieceLabel(for foodName: String, qty: Double = 1) -> String {
-    if ["pain", "baguette", "brioche", "tranche de jambon", "tranche de fromage"]
+    if ["part de tarte", "tarte", "part de gateau", "gateau", "quiche", "pizza", "cake"]
+        .contains(where: { foodNameMatches(foodName, $0) }) {
+        return qty > 1 ? "parts" : "part"
+    }
+    if ["chouquette", "pain au chocolat", "chocolatine", "croissant", "pain suisse",
+        "chausson aux pommes", "brioche", "madeleine", "financier", "muffin",
+        "cookie", "brownie", "beignet", "donut", "eclair", "tartelette",
+        "macaron", "canele", "palmier", "gaufre", "crepe", "pancake",
+        "bonbon", "dragee", "sucette", "guimauve", "chamallow", "nougat",
+        "praline", "barre chocolatee"]
+        .contains(where: { foodNameMatches(foodName, $0) }) {
+        return qty > 1 ? "pièces" : "pièce"
+    }
+    if ["pain", "baguette", "tranche de jambon", "tranche de fromage",
+        "saucisson", "salami", "mortadelle", "bacon", "pain d'epices"]
         .contains(where: { foodNameMatches(foodName, $0) }) {
         return qty > 1 ? "tranches" : "tranche"
     }
-    if foodNameMatches(foodName, "yaourt") { return qty > 1 ? "pots" : "pot" }
+    if foodNameMatches(foodName, "yaourt") || foodNameMatches(foodName, "compote") { return qty > 1 ? "pots" : "pot" }
     if foodNameMatches(foodName, "gousse d'ail") { return qty > 1 ? "gousses" : "gousse" }
     if foodNameMatches(foodName, "biscuit") { return qty > 1 ? "biscuits" : "biscuit" }
     if isFruit(foodName) { return qty > 1 ? "fruits" : "fruit" }
@@ -231,7 +291,7 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
 /// l'unité « unité » n'est alors pas proposée).
 func unitWeight(for foodName: String) -> Double? {
     // Pas de pièce pour les jus, confitures, compotes, sirops…
-    for bad in ["jus", "confiture", "marmelade", "compote", "sirop", "nectar", "puree", "soupe"] {
+    for bad in ["jus", "confiture", "marmelade", "sirop", "nectar", "puree", "soupe", "chocolat chaud"] {
         if foodNameMatches(foodName, bad) { return nil }
     }
     for e in unitWeights {
@@ -323,11 +383,10 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil) -> [Porti
         if ["huile", "lait", "creme", "vinaigre", "sauce"].contains(where: { foodNameMatches(foodName, $0) }) {
             add(.millilitre)
         }
-    } else if !piece && portionGrams == nil {
-        // Aliment inconnu ou plat : cuillère et tasse restent des
-        // estimations utiles, en plus des grammes.
-        add(.cuillereSoupe); add(.tasse)
     }
+    // Sinon (viande, poisson, fromage, plat préparé, aliment inconnu) :
+    // grammes, plus la portion si son poids est connu. Jamais de
+    // cuillère ou de tasse absurdes pour un aliment solide.
     add(.gramme)
     return units
 }
@@ -367,6 +426,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int((qty * g).rounded())) g)"
 }
+
 
 
 
