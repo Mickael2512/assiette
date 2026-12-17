@@ -744,7 +744,8 @@ enum DrinkKind {
 /// energy drinks, sodas, bières, cidres, thés glacés. Cherchées dans
 /// le nom ET la marque (« Monster Lando Norris », marque Monster Energy).
 private let cannedDrinkBrands = ["monster", "red bull", "redbull", "rockstar",
-    "celsius", "reign", "relentless", "crazy tiger", "dark dog", "burn energy",
+    "celsius", "celcius", "ciao energy", "reign", "relentless",
+    "crazy tiger", "dark dog", "burn energy",
     "coca cola", "coca-cola", "pepsi", "fanta", "sprite", "orangina",
     "schweppes", "canada dry", "dr pepper", "mountain dew", "7up", "7 up",
     "mirinda", "oasis", "fuze tea", "nestea", "lipton ice tea", "arizona",
@@ -783,7 +784,7 @@ private let drinkBrands: [(DrinkKind, [String])] = [
 /// (« Prime » hydratation, pas un steak prime ; « Burn », « Nos »…).
 private let drinkBrandsOnly: [(DrinkKind, [String])] = [
     (.canned, ["burn", "nos", "bang", "hell", "battery", "black energy",
-               "full throttle", "prime energy"]),
+               "full throttle", "prime energy", "ciao"]),
     (.generic, ["prime", "huel", "feed", "jimmy joy",
                 "innocent", "arizona", "pago", "oasis", "lipton",
                 "twinings", "tetley", "kusmi", "yogi tea", "lavazza",
@@ -1012,6 +1013,43 @@ func drinkDefault(for foodName: String, brand: String = "",
     }
 }
 
+/// Portion produit Open Food Facts convertie en grammes. Les fiches
+/// boissons donnent souvent la portion en ml (« 250 ml » pour une
+/// Ciao Energy, « 355 ml » pour une Celsius) : l'ignorer retombait
+/// sur la canette générique de 33 cl, fausse dans les deux cas.
+/// Volume × densité pour ml/cl/l, poids direct pour g/kg.
+/// Une portion de 100 ml sur une boisson en canette est la référence
+/// d'étiquette, pas la canette : ignorée, le défaut canette s'applique.
+func offServingPortionGrams(quantity: Double?, unit: String,
+                            foodName: String, brand: String = "",
+                            categories: [String] = []) -> Double? {
+    guard let quantity, quantity.isFinite, quantity > 0 else { return nil }
+    let u = unit.lowercased().trimmingCharacters(in: .whitespaces)
+    let grams: Double
+    switch u {
+    case "", "g", "gramme", "grammes", "gram", "grams":
+        grams = quantity
+    case "kg":
+        grams = quantity * 1000
+    case "ml", "millilitre", "millilitres", "milliliter", "milliliters":
+        grams = quantity * density(for: foodName, brand: brand, categories: categories)
+    case "cl", "centilitre", "centilitres":
+        grams = quantity * 10 * density(for: foodName, brand: brand, categories: categories)
+    case "l", "litre", "litres", "liter", "liters":
+        grams = quantity * 1000 * density(for: foodName, brand: brand, categories: categories)
+    case "fl oz", "floz", "fluid ounce", "fluid ounces":
+        grams = quantity * 29.5735 * density(for: foodName, brand: brand, categories: categories)
+    default:
+        return nil
+    }
+    guard grams > 0, grams <= 1000 else { return nil }
+    if abs(grams - 100) < 0.5,
+       drinkKind(for: foodName, brand: brand, categories: categories) == .canned {
+        return nil
+    }
+    return grams
+}
+
 /// Vrai si l'aliment se sert à la cuillère (poudre, pâte, sauce, liquide gras).
 func isSpoonable(_ foodName: String) -> Bool {
     ["huile", "oil", "beurre", "butter", "sucre", "sugar", "farine",
@@ -1055,7 +1093,10 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
     switch kind {
     case .canned:
         // Energy drink, soda, bière… : canette d'abord, ml et verre ensuite.
-        add(.canette); add(.millilitre); add(.verre)
+        // Portion produit connue (Ciao Energy 250 g, Celsius 355 g) :
+        // c'est la vraie canette, l'unité générique de 33 cl ferait doublon faux.
+        if portionGrams == nil { add(.canette) }
+        add(.millilitre); add(.verre)
     case .syrup:
         // Un sirop se mesure en ml ou à la cuillère, pas au verre.
         add(.millilitre); add(.cuillereSoupe); add(.cuillereCafe)
@@ -1066,7 +1107,7 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
         if kind == .milk { add(.cuillereSoupe); add(.cuillereCafe) }
     case .water, .smoothie, .wine, .spirits, .generic:
         add(.millilitre); add(.verre)
-        if kind == .water { add(.canette) }
+        if kind == .water, portionGrams == nil { add(.canette) }
     case nil:
         if isSpoonable(foodName) || isCupFood(foodName) {
             if isCupFood(foodName) { add(.tasse) }

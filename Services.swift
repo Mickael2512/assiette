@@ -400,9 +400,12 @@ enum FoodDB {
                     ?? Int(p["unique_scans_n"] as? String ?? "") ?? 0
                 let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
                     ?? Double(p["serving_quantity"] as? String ?? "")
-                let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
-                let portion = (servingUnit == "g" || servingUnit.isEmpty)
-                    ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
+                let servingUnit = p["serving_quantity_unit"] as? String ?? "g"
+                // Portion en ml/cl/l convertie (Ciao Energy 250 ml,
+                // Celsius 355 ml), pas seulement en grammes.
+                let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
+                                                     foodName: n, brand: brands,
+                                                     categories: p["categories_tags"] as? [String] ?? [])
                 return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
                                  brand: brands, per100: m, portionGrams: portion,
                                  popularity: popularity,

@@ -86,10 +86,14 @@ extension FoodDB {
         let displayName = preparedOnly && !name.lowercased().contains("prépar") ? name + " (préparé)" : name
         let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
             ?? Double(p["serving_quantity"] as? String ?? "")
-        let servingUnit = (p["serving_quantity_unit"] as? String ?? "g").lowercased()
-        let portion = (servingUnit == "g" || servingUnit.isEmpty)
-            ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
-        let result = OFFResult(name: displayName, brand: displayBrand((p["brands"] as? String ?? "").components(separatedBy: ","), query: name, productName: name),
+        let servingUnit = p["serving_quantity_unit"] as? String ?? "g"
+        let brand = displayBrand((p["brands"] as? String ?? "").components(separatedBy: ","), query: name, productName: name)
+        // Portion en ml/cl/l convertie (Ciao Energy 250 ml,
+        // Celsius 355 ml), pas seulement en grammes.
+        let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
+                                             foodName: displayName, brand: brand,
+                                             categories: p["categories_tags"] as? [String] ?? [])
+        let result = OFFResult(name: displayName, brand: brand,
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
                                         alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
