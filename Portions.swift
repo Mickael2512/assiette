@@ -93,19 +93,135 @@ func normalizeFoodName(_ s: String) -> String {
     return result
 }
 
+/// Mots normalisés d'un nom, calculés une fois par aliment puis
+/// réutilisés par toutes les listes de mots-clés (catégories,
+/// boissons, unités). Avant : chaque mot-clé rescannait la chaîne
+/// entière (~800 `contains` par aliment, × 3 341 lignes au
+/// chargement et à chaque recherche : clavier figé, watchdog).
+struct FoodNameWords {
+    let words: [String]
+    let set: Set<String>
+    init(_ name: String) {
+        words = normalizeFoodName(name).split(separator: " ").map(String.init)
+        set = Set(words)
+    }
+}
+
+private let keywordWordsLock = NSLock()
+private var keywordWordsCache: [String: [String]] = [:]
+
+/// Mots normalisés d'un mot-clé, mis en cache (les listes sont fixes).
+private func keywordWords(_ keyword: String) -> [String] {
+    keywordWordsLock.lock()
+    if let hit = keywordWordsCache[keyword] {
+        keywordWordsLock.unlock(); return hit
+    }
+    keywordWordsLock.unlock()
+    let words = normalizeFoodName(keyword).split(separator: " ").map(String.init)
+    keywordWordsLock.lock()
+    if keywordWordsCache.count > 5000 { keywordWordsCache.removeAll() }
+    keywordWordsCache[keyword] = words
+    keywordWordsLock.unlock()
+    return words
+}
+
+/// Correspondance mot-clé / nom sur mots déjà découpés : séquence de
+/// mots entiers, pluriel simple sur le premier mot (« oeuf » →
+/// « oeufs », « pomme de terre » → « pommes de terre »). Équivalent
+/// exact de l'ancien test par sous-chaîne entourée d'espaces.
+func foodWordsMatch(_ name: FoodNameWords, _ keyword: String) -> Bool {
+    let k = keywordWords(keyword)
+    guard let first = k.first else { return false }
+    if k.count == 1 {
+        return name.set.contains(first) || name.set.contains(first + "s")
+    }
+    guard name.set.contains(first) || name.set.contains(first + "s") else {
+        return false
+    }
+    let rest = Array(k.dropFirst())
+    for i in name.words.indices where name.words[i] == first
+        || name.words[i] == first + "s" {
+        let tail = Array(name.words.dropFirst(i + 1).prefix(rest.count))
+        if tail == rest { return true }
+    }
+    return false
+}
+
 /// Vrai si le mot ou l'expression `keyword` apparaît dans le nom
 /// (mot entier, pluriel simple accepté : « oeuf » correspond à « oeufs »,
 /// « pomme de terre » à « pommes de terre »).
 func foodNameMatches(_ name: String, _ keyword: String) -> Bool {
-    let n = normalizeFoodName(name)
-    let k = normalizeFoodName(keyword).trimmingCharacters(in: .whitespaces)
-    guard !k.isEmpty else { return false }
-    if n.contains(" \(k) ") { return true }
-    let words = k.split(separator: " ")
-    if words.count > 1 {
-        let plural = ([String(words[0]) + "s"] + words.dropFirst().map(String.init)).joined(separator: " ")
-        if n.contains(" \(plural) ") { return true }
-    } else if n.contains(" \(k)s ") { return true }
+    foodWordsMatch(FoodNameWords(name), keyword)
+}
+
+/// Index de mots-clés par premier mot : pour un nom de quelques
+/// mots, seuls les mots-clés commençant par un de ces mots sont
+/// testés (quelques-uns), au lieu des 400 à 800 de chaque liste.
+/// L'ordre des groupes (priorité) est conservé : on renvoie le
+/// premier groupe qui correspond. Les mots-clés chinois/japonais,
+/// cherchés en sous-chaîne, sont toujours testés.
+struct KeywordOrderIndex {
+    private var byFirstWord: [String: [(order: Int, words: [String])]] = [:]
+    private var always: [(order: Int, raw: String)] = []
+
+    init(groups: [[String]]) {
+        for (order, keys) in groups.enumerated() {
+            for key in keys {
+                if key.unicodeScalars.contains(where: {
+                    (0x3040...0x30FF).contains($0.value)
+                        || (0x4E00...0x9FFF).contains($0.value)
+                }) {
+                    always.append((order, key))
+                    continue
+                }
+                let words = keywordWords(key)
+                guard let first = words.first else { continue }
+                byFirstWord[first, default: []].append((order, words))
+            }
+        }
+    }
+
+    /// Premier groupe (plus petit ordre) dont un mot-clé correspond
+    /// au nom, nil si aucun.
+    func firstMatchingOrder(words name: FoodNameWords,
+                            rawText: String) -> Int? {
+        var best: Int?
+        for (order, raw) in always where rawText.contains(raw) {
+            if best == nil || order < best! { best = order }
+        }
+        for word in name.set {
+            var candidates = byFirstWord[word] ?? []
+            if word.hasSuffix("s"), word.count > 1 {
+                candidates += byFirstWord[String(word.dropLast())] ?? []
+            }
+            for candidate in candidates {
+                if let b = best, candidate.order >= b { continue }
+                if foodWordsMatch(name, candidate.words) {
+                    best = candidate.order
+                    if best == 0 { return 0 }
+                }
+            }
+        }
+        return best
+    }
+}
+
+/// Correspondance sur mots-clé déjà découpé (index ci-dessus).
+func foodWordsMatch(_ name: FoodNameWords, _ k: [String]) -> Bool {
+    guard let first = k.first else { return false }
+    if k.count == 1 {
+        return name.set.contains(first) || name.set.contains(first + "s")
+    }
+    guard name.set.contains(first) || name.set.contains(first + "s") else {
+        return false
+    }
+    let rest = Array(k.dropFirst())
+    for i in name.words.indices where name.words[i] == first
+        || name.words[i] == first + "s" {
+        if Array(name.words.dropFirst(i + 1).prefix(rest.count)) == rest {
+            return true
+        }
+    }
     return false
 }
 
@@ -340,6 +456,9 @@ private let inferredCategoryKeywords: [(FoodCategoryKind, [String])] = [
                      "buddha bowl", "ramen", "sushi", "maki"]),
 ]
 
+private let inferredCategoryIndex = KeywordOrderIndex(
+    groups: inferredCategoryKeywords.map { $0.1 })
+
 private func singularCategoryWord(_ w: String) -> String {
     if w.count > 4, w.hasSuffix("ies") { return String(w.dropLast(3)) + "y" }
     if w.count > 3, w.hasSuffix("s") || w.hasSuffix("x") {
@@ -367,20 +486,60 @@ private func normalizedCategory(_ category: String) -> String {
     return " " + words.joined(separator: " ") + " "
 }
 
-private func categoryKeywordMatches(_ normalized: String, _ keyword: String) -> Bool {
+private let categoryKeywordLock = NSLock()
+private var categoryKeywordCache: [String: String] = [:]
+
+/// Mot-clé de catégorie normalisé (mots singuliers), mis en cache.
+private func normalizedCategoryKeyword(_ keyword: String) -> String {
+    categoryKeywordLock.lock()
+    if let hit = categoryKeywordCache[keyword] {
+        categoryKeywordLock.unlock(); return hit
+    }
+    categoryKeywordLock.unlock()
     let k = normalizeFoodName(keyword).split(separator: " ")
         .map { singularCategoryWord(String($0)) }.joined(separator: " ")
-    return !k.isEmpty && normalized.contains(" \(k) ")
+    categoryKeywordLock.lock()
+    if categoryKeywordCache.count > 5000 { categoryKeywordCache.removeAll() }
+    categoryKeywordCache[keyword] = k
+    categoryKeywordLock.unlock()
+    return k
+}
+
+/// Tous les n-grammes (1 à 4 mots) des catégories normalisées d'un
+/// produit, en un ensemble : tester 417 mots-clés devient 417
+/// lectures d'ensemble au lieu de 417 × (jusqu'à 40 catégories)
+/// scans de chaînes.
+private func categoryNGrams(_ categories: [String]) -> Set<String> {
+    var grams = Set<String>()
+    for cat in categories {
+        let words = normalizedCategory(cat).split(separator: " ").map(String.init)
+        for i in words.indices {
+            var gram = ""
+            for j in i..<min(words.count, i + 4) {
+                gram = gram.isEmpty ? words[j] : gram + " " + words[j]
+                grams.insert(gram)
+            }
+        }
+    }
+    return grams
 }
 
 /// Famille déduite des seules catégories produit (nil si aucune
 /// catégorie reconnaissable : on déduira alors depuis le nom).
 func foodCategoryKind(fromCategories categories: [String]) -> FoodCategoryKind? {
-    let normalized = categories.map(normalizedCategory)
-    guard !normalized.isEmpty else { return nil }
+    guard !categories.isEmpty else { return nil }
+    // Tag interne exact (« assiette:yogurt ») : réponse immédiate,
+    // sans balayer les 417 mots-clés.
+    for c in categories where c.hasPrefix("assiette:") {
+        if let kind = FoodCategoryKind(
+            rawValue: String(c.dropFirst("assiette:".count))) {
+            return kind
+        }
+    }
+    let grams = categoryNGrams(categories)
     for (kind, keys) in foodCategoryKeywords
-    where normalized.contains(where: { cat in
-        keys.contains { categoryKeywordMatches(cat, $0) }
+    where keys.contains(where: {
+        grams.contains(normalizedCategoryKeyword($0))
     }) {
         return kind
     }
@@ -392,9 +551,10 @@ func foodCategoryKind(fromCategories categories: [String]) -> FoodCategoryKind? 
 func inferredFoodCategoryKind(name: String, brand: String = "",
                               sourceHint: String = "") -> FoodCategoryKind? {
     if drinkKind(for: name, brand: brand) != nil { return .drink }
-    for (kind, keys) in inferredCategoryKeywords
-    where keys.contains(where: { foodNameMatches(name, $0) }) {
-        return kind
+    let nameWords = FoodNameWords(name)
+    if let order = inferredCategoryIndex.firstMatchingOrder(
+        words: nameWords, rawText: name) {
+        return inferredCategoryKeywords[order].0
     }
     let hint = normalizeFoodName(sourceHint + " " + brand)
     if hint.contains(" boulangerie ") { return .pastry }
@@ -411,15 +571,34 @@ func inferredFoodCategoryKind(name: String, brand: String = "",
 /// Famille effective d'un aliment : boisson d'abord (marque/catégorie/
 /// nom, voir drinkKind), puis catégorie produit, puis nom. C'est elle
 /// qui pilote unités, libellés et quantités par défaut partout.
+private let foodKindLock = NSLock()
+private var foodKindCache: [String: FoodCategoryKind?] = [:]
+
+/// Famille effective, mise en cache par (nom, marque, catégories) :
+/// les lignes de résultats et le sélecteur de quantité la demandent
+/// à chaque rendu, elle ne doit être déduite qu'une fois.
 func foodCategoryKind(name: String, brand: String = "",
                       categories: [String] = []) -> FoodCategoryKind? {
+    let key = name + "\u{1}" + brand + "\u{1}"
+        + categories.joined(separator: "\u{2}")
+    foodKindLock.lock()
+    if let hit = foodKindCache[key] {
+        foodKindLock.unlock(); return hit
+    }
+    foodKindLock.unlock()
+    let kind: FoodCategoryKind?
     if drinkKind(for: name, brand: brand, categories: categories) != nil {
-        return .drink
+        kind = .drink
+    } else if let fromCats = foodCategoryKind(fromCategories: categories) {
+        kind = fromCats
+    } else {
+        kind = inferredFoodCategoryKind(name: name, brand: brand)
     }
-    if let kind = foodCategoryKind(fromCategories: categories) {
-        return kind
-    }
-    return inferredFoodCategoryKind(name: name, brand: brand)
+    foodKindLock.lock()
+    if foodKindCache.count > 20000 { foodKindCache.removeAll() }
+    foodKindCache[key] = kind
+    foodKindLock.unlock()
+    return kind
 }
 
 /// Catégories complétées et dédupliquées : canoniques + localisées
@@ -556,10 +735,9 @@ let customFoodCategoryOptions: [CustomFoodCategoryOption] = [
 /// bonus cru/nature/aliment moyen. Une pénalité ne compte que si le mot
 /// est dans le nom et absent de la requête (« tomate cuite » cherchée
 /// reste en tête). Tri d'affichage uniquement, données inchangées.
-func simpleFoodScore(name: String, query: String) -> Double {
-    let n = normalizeFoodName(name)
-    let q = normalizeFoodName(query)
-    let penalties = ["plantain", "chevre", "brebis", "jument", "sauvage", "pilon",
+/// Pénalités de préparation, liste fixe calculée une fois (avant :
+/// reconstruite à chaque aliment classé).
+private let simpleFoodPenalties = ["plantain", "chevre", "brebis", "jument", "sauvage", "pilon",
         "grisons", "orge", "avoine", "allongee", "cerise", "cuit", "cuite", "cuits",
         "cuites", "conserve", "appertise", "appertisee", "appertises", "sirop", "preemballe",
         "preemballee", "rayon", "surgele", "surgelee", "deshydrate", "deshydratee", "puree",
@@ -582,8 +760,12 @@ func simpleFoodScore(name: String, query: String) -> Double {
         "enlatado", "endulzado", "congelado", "deshidratado",
         "cotto", "cotta", "fritto", "fritta", "arrosto", "affumicato",
         "congelato", "essiccato", "zuccherato", "in scatola"]
+
+func simpleFoodScore(name: String, query: String) -> Double {
+    let n = normalizeFoodName(name)
+    let q = normalizeFoodName(query)
     var score = 0.0
-    for w in penalties where n.contains(" \(w) ") && !q.contains(" \(w) ") {
+    for w in simpleFoodPenalties where n.contains(" \(w) ") && !q.contains(" \(w) ") {
         score += 4
     }
     // Cas particuliers : « pomme » ne doit pas ramener la pomme de terre,
@@ -1456,24 +1638,60 @@ private let drinkExclusions = ["yaourt", "yogurt", "yoghurt", "joghurt",
     "tea powder", "capsule", "dosette", "sachet", "tea bag", "poudre",
     "powder", "tang", "kool aid"]
 
-private func drinkKeywordMatches(_ text: String, _ keyword: String) -> Bool {
+/// Même test sur mots déjà découpés (le nom n'est normalisé qu'une
+/// fois pour les ~450 marques/mots de boisson testés).
+private func drinkWordsMatch(_ text: String, _ words: FoodNameWords,
+                             _ keyword: String) -> Bool {
     // Chinois / japonais : sous-chaîne, pas de frontières de mot.
     if keyword.unicodeScalars.contains(where: {
         (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value)
     }) {
         return text.contains(keyword)
     }
-    return foodNameMatches(text, keyword)
+    return foodWordsMatch(words, keyword)
 }
 
 /// Type de boisson de l'aliment, nil si ce n'est pas une boisson.
 /// La marque et la catégorie comptent autant que le nom : c'est ce
 /// qui manquait à « Monster Lando Norris » (grammes seuls) et à
 /// « RedBull Orange » (1 fruit) dans le build 109.
+private let drinkExclusionIndex = KeywordOrderIndex(groups: [drinkExclusions])
+private let cannedBrandIndex = KeywordOrderIndex(groups: [cannedDrinkBrands])
+private let drinkBrandIndex = KeywordOrderIndex(
+    groups: drinkBrands.map { $0.1 })
+private let drinkBrandOnlyIndex = KeywordOrderIndex(
+    groups: drinkBrandsOnly.map { $0.1 })
+private let drinkNameIndex = KeywordOrderIndex(
+    groups: drinkNameKeywords.map { $0.1 })
+
+private let drinkKindLock = NSLock()
+private var drinkKindCache: [String: DrinkKind?] = [:]
+
 func drinkKind(for foodName: String, brand: String = "",
                categories: [String] = []) -> DrinkKind? {
+    let cacheKey = foodName + "\u{1}" + brand + "\u{1}"
+        + categories.joined(separator: "\u{2}")
+    drinkKindLock.lock()
+    if let hit = drinkKindCache[cacheKey] {
+        drinkKindLock.unlock(); return hit
+    }
+    drinkKindLock.unlock()
+    let result = drinkKindUncached(for: foodName, brand: brand,
+                                   categories: categories)
+    drinkKindLock.lock()
+    if drinkKindCache.count > 20000 { drinkKindCache.removeAll() }
+    drinkKindCache[cacheKey] = result
+    drinkKindLock.unlock()
+    return result
+}
+
+private func drinkKindUncached(for foodName: String, brand: String = "",
+                               categories: [String] = []) -> DrinkKind? {
     let name = foodName
     let combined = brand.isEmpty ? name : name + " " + brand
+    let combinedWords = FoodNameWords(combined)
+    let nameWords = brand.isEmpty ? combinedWords : FoodNameWords(name)
+    let brandWords = FoodNameWords(brand)
     // Boissons qui contiennent un mot d'exclusion mais se boivent.
     let drinkableExceptions = ["yaourt a boire", "yaourt à boire",
         "drinking yogurt", "chocolat chaud", "hot chocolate",
@@ -1481,10 +1699,11 @@ func drinkKind(for foodName: String, brand: String = "",
         "the glace", "thé glacé", "cafe glace", "café glacé",
         "lait fermente a boire", "lait fermenté à boire"]
     let isException = drinkableExceptions.contains {
-        drinkKeywordMatches(combined, $0)
+        drinkWordsMatch(combined, combinedWords, $0)
     }
     if !isException {
-        for bad in drinkExclusions where drinkKeywordMatches(combined, bad) {
+        if drinkExclusionIndex.firstMatchingOrder(
+            words: combinedWords, rawText: combined) != nil {
             return nil
         }
         if (foodNameMatches(name, "chocolat") || foodNameMatches(name, "chocolate"))
@@ -1495,25 +1714,25 @@ func drinkKind(for foodName: String, brand: String = "",
     }
     // 1. Marques boissons (nom + marque), puis marques ambiguës
     //    seulement dans le champ marque.
-    if cannedDrinkBrands.contains(where: { drinkKeywordMatches(combined, $0) }) {
+    if cannedBrandIndex.firstMatchingOrder(
+        words: combinedWords, rawText: combined) != nil {
         return .canned
     }
-    for (kind, brands) in drinkBrands
-    where brands.contains(where: { drinkKeywordMatches(combined, $0) }) {
-        return kind
+    if let order = drinkBrandIndex.firstMatchingOrder(
+        words: combinedWords, rawText: combined) {
+        return drinkBrands[order].0
     }
     if !brand.isEmpty {
-        for (kind, brands) in drinkBrandsOnly
-        where brands.contains(where: { drinkKeywordMatches(brand, $0) }) {
+        if let order = drinkBrandOnlyIndex.firstMatchingOrder(
+            words: brandWords, rawText: brand) {
+            let kind = drinkBrandsOnly[order].0
             // Marques de café/thé en poudre ou capsules : les valeurs
             // sont celles du produit sec, grammes sauf nom de boisson.
-            if ["nescafe", "nespresso", "dolce gusto", "tassimo",
-                "lavazza", "illy"].contains(where: {
-                    drinkKeywordMatches(brand, $0)
-                }) {
-                break
-            }
-            return kind
+            let powderBrand = ["nescafe", "nespresso", "dolce gusto",
+                "tassimo", "lavazza", "illy"].contains(where: {
+                    drinkWordsMatch(brand, brandWords, $0)
+                })
+            if !powderBrand { return kind }
         }
     }
     // 2. Catégorie produit canonique, sauf préparations/poudres.
@@ -1526,10 +1745,10 @@ func drinkKind(for foodName: String, brand: String = "",
     if !preparation {
         // Frontières de mot : « en:chocolate-bars » contient « cola »
         // en sous-chaîne et ne doit pas devenir une boisson en canette.
-        let normalized = categories.map(normalizedCategory)
+        let grams = categoryNGrams(categories)
         for (kind, keys) in drinkCategoryKeywords
-        where normalized.contains(where: { cat in
-            keys.contains { categoryKeywordMatches(cat, $0) }
+        where keys.contains(where: {
+            grams.contains(normalizedCategoryKeyword($0))
         }) {
             return kind
         }
@@ -1541,9 +1760,9 @@ func drinkKind(for foodName: String, brand: String = "",
         }
         return .hot
     }
-    for (kind, keys) in drinkNameKeywords
-    where keys.contains(where: { drinkKeywordMatches(name, $0) }) {
-        return kind
+    if let order = drinkNameIndex.firstMatchingOrder(
+        words: nameWords, rawText: name) {
+        return drinkNameKeywords[order].0
     }
     return nil
 }
@@ -1829,6 +2048,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
+
 
 
 
