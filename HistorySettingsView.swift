@@ -107,7 +107,7 @@ struct HistoryView: View {
                     ContentUnavailableView("Rien pour l’instant", systemImage: "clock", description: Text("Vos repas apparaîtront ici, jour par jour."))
                 } else {
                     Section {
-                        if DevPremium.effective {
+                        if PremiumAccess.effective {
                             weekSummary.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                         } else {
                             NavigationLink { PaywallView() } label: {
@@ -200,7 +200,6 @@ struct SettingsView: View {
     @State private var wipe = false
     @State private var showSupportMail = false
     @State private var showSupportFallback = false
-    @AppStorage(DevPremium.key) private var devPremium = false
     @AppStorage(MealPlan.versionKey) private var mealPlanVersion = 0
     /// Incrémentée quand les macros sont remplacées en bloc (profil,
     /// recalcul) pour que les champs grammes/calories affichent
@@ -432,17 +431,12 @@ struct SettingsView: View {
                     Button(role: .destructive) { wipe = true } label: {
                         Label("Effacer tout le journal", systemImage: "trash")
                     }
-                    // Appui long = déblocage Premium de test (temporaire,
-                    // à retirer avant soumission App Store).
                     HStack {
                         Text("Version").foregroundStyle(Palette.ink)
                         Spacer()
-                        Text(appVersion + (devPremium ? " · premium test" : ""))
-                            .font(.inter(.footnote)).foregroundStyle(devPremium ? Palette.primary : Palette.muted)
+                        Text(appVersion)
+                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     }
-                    .contentShape(Rectangle())
-                    .onLongPressGesture(minimumDuration: 1.2) { devPremium.toggle() }
-                    .sensoryFeedback(.success, trigger: devPremium)
                 }
                 // Signature du studio affranchi, commune à ses apps.
                 Section {
@@ -1043,6 +1037,3 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
-
-
-

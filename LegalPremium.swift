@@ -627,18 +627,16 @@ enum LegalTexts {
     }
 }
 
-// MARK: - Déblocage développeur temporaire (À RETIRER avant soumission)
+// MARK: - Accès Premium
 
-/// Interrupteur de test décidé le 15/12/2026 : appui long sur le numéro
-/// de version dans Réglages. Active Premium localement, sans achat.
-/// ⚠️ Point de contrôle bloquant : retirer ce déblocage (et ses usages)
-/// avant toute soumission App Store — voir preparation-app-store.md.
-enum DevPremium {
-    static let key = "devPremiumUnlocked"
-    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
-    /// Premium effectif : achat Apple réel OU déblocage de test.
+/// Premium effectif : uniquement un abonnement Apple actif (statut
+/// mis en cache par PremiumStore après vérification StoreKit).
+/// Le déblocage de test local a été retiré le 17/12/2026 avant
+/// l'ouverture TestFlight externe ; l'ancienne clé est effacée.
+enum PremiumAccess {
     static var effective: Bool {
-        isOn || UserDefaults.standard.bool(forKey: "isPremiumCached")
+        UserDefaults.standard.removeObject(forKey: "devPremiumUnlocked")
+        return UserDefaults.standard.bool(forKey: "isPremiumCached")
     }
 }
 
@@ -723,7 +721,7 @@ final class PremiumStore {
                t.revocationDate == nil { active = true }
         }
         UserDefaults.standard.set(active, forKey: "isPremiumCached")
-        isPremium = active || DevPremium.isOn
+        isPremium = active
     }
 
     func buy(_ product: Product) async {
@@ -765,7 +763,7 @@ struct PaywallView: View {
                 Text("assiette premium").font(.inter(.title2, .bold))
                 Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, partage de recettes depuis les réseaux sociaux, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.")
                 if store.isPremium {
-                    Label(DevPremium.isOn ? "Premium actif (mode test)" : "Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
+                    Label("Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Palette.primary).font(.inter(.headline))
                 } else if store.products.isEmpty {
                     // Produits non chargés (App Store Connect pas encore
@@ -859,9 +857,8 @@ struct PaywallView: View {
 struct PremiumCard: View {
     @AppStorage("premiumCardDismissedUntil") private var dismissedUntil = 0.0
     @AppStorage("isPremiumCached") private var isPremium = false
-    @AppStorage(DevPremium.key) private var devPremium = false
     var body: some View {
-        if !isPremium && !devPremium && Date().timeIntervalSince1970 > dismissedUntil {
+        if !isPremium && Date().timeIntervalSince1970 > dismissedUntil {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "crown.fill").foregroundStyle(Palette.amber)
                 VStack(alignment: .leading, spacing: 4) {
@@ -884,12 +881,3 @@ struct PremiumCard: View {
         }
     }
 }
-
-
-
-
-
-
-
-
-

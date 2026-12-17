@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 enum AIError: LocalizedError {
     case bad(String)
@@ -48,10 +49,46 @@ enum AILanguage {
     }
 }
 
+/// Plafond IA pendant l'essai TestFlight (plan figé le 16/12/2026) :
+/// 3 photos + 2 analyses texte par appareil et par jour, pour protéger
+/// le quota gratuit du relais. Ne s'applique qu'hors production
+/// (environnement sandbox/xcode, ou inconnu sous LiveContainer) ;
+/// l'IA Apple sur l'appareil ne consomme pas le relais et n'est pas
+/// comptée. Le relais applique en plus un plafond par adresse IP et
+/// un coupe-circuit global quotidien.
+enum AIQuota {
+    static let photoLimit = 3
+    static let textLimit = 2
+    private static let lock = NSLock()
+
+    static func consume(photo: Bool) async throws {
+        if case .verified(let t) = try? await AppTransaction.shared,
+           t.environment == .production { return }
+        lock.lock(); defer { lock.unlock() }
+        let d = UserDefaults.standard
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let today = f.string(from: Date())
+        if d.string(forKey: "aiQuotaDay") != today {
+            d.set(today, forKey: "aiQuotaDay")
+            d.set(0, forKey: "aiQuotaPhoto")
+            d.set(0, forKey: "aiQuotaText")
+        }
+        let key = photo ? "aiQuotaPhoto" : "aiQuotaText"
+        let limit = photo ? photoLimit : textLimit
+        guard d.integer(forKey: key) < limit else {
+            throw AIError.bad(String(localized: "Limite IA du jour atteinte pendant l'essai (3 photos et 2 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible."))
+        }
+        d.set(d.integer(forKey: key) + 1, forKey: key)
+    }
+}
+
 enum AI {
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         // IA = Premium dès le premier usage (pas d'essai gratuit).
-        if !DevPremium.effective {
+        if !PremiumAccess.effective {
             let store = await PremiumStore()
             await store.refreshStatus()
             guard await store.isPremium else {
@@ -65,6 +102,7 @@ enum AI {
         // Texte : IA Apple sur l'appareil d'abord si l'iPhone est compatible
         // (gratuit, hors-ligne), repli silencieux sur le relais sinon.
         if image == nil, let r = await AppleAI.json(t, prompt: prompt) { return r }
+        try await AIQuota.consume(photo: image != nil)
         return try await jsonRelay(t, prompt: prompt, image: image)
     }
 
@@ -95,7 +133,7 @@ enum AI {
         guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad(String(localized: "Réponse invalide.")) }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            throw AIError.bad(code == "1305" ? String(localized: "L'IA est momentanément saturée, réessayez dans un instant.") : String(localized: "L'IA n'a pas répondu, réessayez."))
+            throw AIError.bad(code == "quota_exceeded" ? String(localized: "Limite IA du jour atteinte pendant l'essai (3 photos et 2 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.") : code == "1305" ? String(localized: "L'IA est momentanément saturée, réessayez dans un instant.") : String(localized: "L'IA n'a pas répondu, réessayez."))
         }
         let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad(String(localized: "Réponse illisible, réessayez.")) }
@@ -715,5 +753,3 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
-
-
