@@ -97,6 +97,15 @@ struct RootView: View {
             try? FileManager.default.removeItem(at: imgFile)
         }
         guard !parts.isEmpty || imageData != nil else { return }
+        // Partage depuis un réseau social : Premium (paywall doux,
+        // fermable ; repartager après abonnement). L'import web
+        // classique partagé de la même façon n'est pas concerné.
+        if !DevPremium.effective
+            && (SocialRecipeLink.isSocial(urlString: share.url)
+                || SocialRecipeLink.isSocial(inText: share.text ?? "")) {
+            pendingPaywall = true
+            return
+        }
         // Même limite gratuite que le bouton + : le partage ne la contourne pas.
         if !DevPremium.effective && store.recipes.count >= 10 {
             pendingPaywall = true
@@ -105,3 +114,4 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: parts.joined(separator: "\n\n"), imageData: imageData)
     }
 }
+

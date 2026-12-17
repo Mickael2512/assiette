@@ -736,6 +736,7 @@ struct ImportView: View {
 
     @State private var prefillImage: Data?
     @State private var autoStarted = false
+    @State private var showPaywall = false
 
     /// Pré-remplissage depuis l'extension de partage (URL, texte, image).
     init(prefill: String = "", prefillImage: Data? = nil) {
@@ -773,6 +774,13 @@ struct ImportView: View {
     }
     func importText() {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Lien d'un réseau social collé ou partagé : Premium, paywall
+        // doux plutôt qu'un échec d'import. Le lien web classique
+        // n'est pas concerné par ce contrôle.
+        if !DevPremium.effective && SocialRecipeLink.isSocial(inText: t) {
+            showPaywall = true
+            return
+        }
         run {
             // Lien seul, ou lien + légende partagés ensemble : on garde
             // les deux, la légende sert si la page bloque l'accès.
@@ -806,7 +814,7 @@ struct ImportView: View {
                         TextField("Lien ou texte de la recette", text: $text, axis: .vertical).lineLimit(3...8)
                         Button("Coller depuis le presse-papiers") { text = UIPasteboard.general.string ?? text }
                         Button("Importer", action: importText).disabled(text.isEmpty || busy)
-                    } footer: { Text("Instagram, TikTok, Facebook, YouTube, blogs… Partagez la publication vers assiette, ou collez son lien. Si le lien est bloqué, collez la description : une recette seulement dite ou montrée dans la vidéo ne peut pas être lue.") }
+                    } footer: { Text("Instagram, TikTok, Facebook, YouTube… : le partage de recettes depuis les réseaux sociaux fait partie d'assiette premium. Partagez la publication vers assiette, ou collez son lien. Si le lien est bloqué, collez la description : une recette seulement dite ou montrée dans la vidéo ne peut pas être lue.") }
                 }
                 if mode == 1 {
                     PhotosPicker(selection: $photo, matching: .images) { Label("Choisir la photo d’une page de livre", systemImage: "book") }
@@ -840,6 +848,7 @@ struct ImportView: View {
                 }
             }
             .fullScreenCover(isPresented: $cam) { CameraView { bookImage($0) }.ignoresSafeArea() }
+            .sheet(isPresented: $showPaywall) { NavigationStack { PaywallView() } }
         }
     }
 }
@@ -883,3 +892,4 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+

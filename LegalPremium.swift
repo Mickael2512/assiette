@@ -642,6 +642,31 @@ enum DevPremium {
     }
 }
 
+/// Partage de recettes depuis les réseaux sociaux : fonction Premium
+/// (décidé le 17/12/2026, comme l'import assisté). Détection par le
+/// domaine du lien partagé ou collé ; l'import web classique et les
+/// recettes manuelles restent dans le gratuit (limite 10 recettes).
+enum SocialRecipeLink {
+    static let domains = ["instagram.com", "tiktok.com", "facebook.com",
+                          "fb.watch", "fb.com", "youtube.com", "youtu.be",
+                          "x.com", "twitter.com", "threads.net",
+                          "snapchat.com"]
+    static func isSocial(urlString: String?) -> Bool {
+        guard let urlString,
+              let host = URL(string: urlString.trimmingCharacters(in: .whitespacesAndNewlines))?.host?.lowercased()
+        else { return false }
+        if host == "pinterest.com" || host.hasPrefix("pinterest.") || host.contains(".pinterest.") { return true }
+        return domains.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+    /// Lien social repéré dans un texte partagé (lien + légende mêlés).
+    static func isSocial(inText text: String) -> Bool {
+        guard let r = try? NSRegularExpression(pattern: "https?://[^\\s]+") else { return false }
+        let ns = text as NSString
+        return r.matches(in: text, range: NSRange(location: 0, length: ns.length))
+            .contains { isSocial(urlString: ns.substring(with: $0.range)) }
+    }
+}
+
 // MARK: - Abonnement Premium (StoreKit 2)
 
 @MainActor
@@ -738,7 +763,7 @@ struct PaywallView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: "crown.fill").font(.inter(.largeTitle)).foregroundStyle(Palette.amber)
                 Text("assiette premium").font(.inter(.title2, .bold))
-                Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.")
+                Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, partage de recettes depuis les réseaux sociaux, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.")
                 if store.isPremium {
                     Label(DevPremium.isOn ? "Premium actif (mode test)" : "Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Palette.primary).font(.inter(.headline))
@@ -841,7 +866,7 @@ struct PremiumCard: View {
                 Image(systemName: "crown.fill").foregroundStyle(Palette.amber)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("assiette premium").font(.inter(.headline))
-                    Text("Estimation IA par photo ou texte, analyse de vos journées, recettes illimitées : en France 1,99 €/mois ou 19,99 €/an.")
+                    Text("Estimation IA par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an.")
                         .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     NavigationLink("Découvrir Premium") { PaywallView() }
                         .font(.inter(.footnote, .semibold))
@@ -859,6 +884,7 @@ struct PremiumCard: View {
         }
     }
 }
+
 
 
 
