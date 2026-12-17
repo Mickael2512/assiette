@@ -559,7 +559,7 @@ enum NutriScoreLogo {
         ZwTwJkn5JoAz8WYSt2tdqcFgMBiMAVgyMzBVdNzU1HQXETUQ0U5mvgdAHZhrAayxLEuKsNY/vif0XLL2o1LDeMkhEYG1RlAwHeME
         DDLRx0TUwcxnLOaz475/4ZlnnhmNHyudTstwtkOv5MxTg8FgMBgDsBhmALHkwcl/U62UqgWwCUpt0kS1BKwD8DkwV4FoNYBSZnZQ
         KDe0MHXLYAbghwv5eSK6wcwjJMRVYh5ioivE3E3Ml4XjXAbQF20DGWffvn2yvr6ebvdmEgaDwWC4/fgfdaG9DlJdas0AAAAASUVO
-RK5CYII=
+        RK5CYII=
         """,
         "b": """
         iVBORw0KGgoAAAANSUhEUgAAAgAAAAEfCAYAAAA3EH4pAAABJWlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGAycHRxcmUSYGDIzSspCnJ3
@@ -2785,7 +2785,7 @@ RK5CYII=
         on8o4Cyce4MymbPlcvla+no6Ozs1ZmlHFwMgCIIgPLQws+rt7Z1tiFuTc66VmXeB+UlmblPAZgbWEVHeaA0V7y+QCHn6MWexS3UV
         pB/MnEQiLID/KqXeBfO/lNZ/A9BPRAPlcvnqTFGO5Sj6YgAEQRCEBxoZKBaLanBwkGfqhT9x4kRucnKyEFUqn7LMm1mpx5l5o1Jq
         LTu3Rim1kpkblVLZWIgzqchAWvUBIMLdiYUBgEkwT0CpYQC3AFxXRO8CGAIwZK29euTIkVszXbTv+yZ+uaxFP83/ACd8TznUVUif
-AAAAAElFTkSuQmCC
+        AAAAAElFTkSuQmCC
         """,
     ]
 }
