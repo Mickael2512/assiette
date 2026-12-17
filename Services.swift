@@ -447,21 +447,80 @@ enum Importer {
         guard let r = try? NSRegularExpression(pattern: p, options: [.dotMatchesLineSeparators, .caseInsensitive]) else { return [] }
         return r.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { m in Range(m.range(at: 1), in: s).map { String(s[$0]) } }
     }
+    /// Décode les entités HTML des métadonnées sociales
+    /// (&quot;, &#x1f34b;, &#xe9;…), sinon la légende arrive illisible.
+    static func decodeEntities(_ s: String) -> String {
+        var out = s
+        for (entity, ch) in [("&quot;", "\""), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", " ")] {
+            out = out.replacingOccurrences(of: entity, with: ch)
+        }
+        if let r = try? NSRegularExpression(pattern: "&#(x[0-9a-fA-F]+|[0-9]+);") {
+            let ns = out as NSString
+            var result = ""
+            var last = 0
+            for m in r.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
+                result += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+                let code = ns.substring(with: m.range(at: 1))
+                let value = code.hasPrefix("x") ? UInt32(code.dropFirst(), radix: 16) : UInt32(code)
+                if let value, let scalar = UnicodeScalar(value) { result += String(scalar) }
+                last = m.range.location + m.range.length
+            }
+            result += ns.substring(from: last)
+            out = result
+        }
+        return out.replacingOccurrences(of: "&amp;", with: "&")
+    }
+
     static func meta(_ k: String, _ h: String) -> String {
         let a = rx("<meta[^>]+(?:property|name)=\"\(k)\"[^>]*content=\"([^\"]*)\"", h)
         let b = rx("<meta[^>]+content=\"([^\"]*)\"[^>]*(?:property|name)=\"\(k)\"", h)
-        return (a.first ?? b.first ?? "").replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&#039;", with: "'").replacingOccurrences(of: "&#x27;", with: "'")
+        return decodeEntities(a.first ?? b.first ?? "")
     }
 
-    static func fromURL(_ s: String) async throws -> (RecipeDTO, Data?) {
+    /// Premier lien http(s) d'un texte partagé (lien + légende mêlés).
+    static func firstURL(in t: String) -> String? {
+        rx("(https?://[^\\s]+)", t).first?.trimmingCharacters(in: CharacterSet(charactersIn: ")]}>.,;"))
+    }
+
+    /// Légende TikTok : l'oEmbed ne renvoie plus ni titre ni miniature,
+    /// la description vit dans les données embarquées de la page
+    /// (itemStruct.desc), que le repli texte visible supprimait.
+    static func tiktokCaption(_ html: String) -> (caption: String, cover: String) {
+        for b in rx("<script id=\"__UNIVERSAL_DATA_FOR_REHYDRATION__\"[^>]*>(.*?)</script>", html) {
+            guard let j = try? JSONSerialization.jsonObject(with: Data(b.utf8)) else { continue }
+            func find(_ o: Any) -> [String: Any]? {
+                if let d = o as? [String: Any] {
+                    if let item = d["itemStruct"] as? [String: Any] { return item }
+                    for v in d.values { if let r = find(v) { return r } }
+                }
+                if let a = o as? [Any] { for v in a { if let r = find(v) { return r } } }
+                return nil
+            }
+            guard let item = find(j) else { continue }
+            let caption = item["desc"] as? String ?? ""
+            let video = item["video"] as? [String: Any]
+            let cover = (video?["originCover"] as? String) ?? (video?["cover"] as? String) ?? ""
+            if !caption.isEmpty || !cover.isEmpty { return (caption, cover) }
+        }
+        return ("", "")
+    }
+
+    static func fromURL(_ s: String, sharedText: String? = nil) async throws -> (RecipeDTO, Data?) {
         guard let url = URL(string: s) else { throw AIError.bad("Lien invalide.") }
         var r = URLRequest(url: url)
         r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
         r.setValue("fr-FR,fr;q=0.9", forHTTPHeaderField: "Accept-Language")
-        let d = (try? await URLSession.shared.data(for: r))?.0 ?? Data()
+        let fetched = try? await URLSession.shared.data(for: r)
+        let d = fetched?.0 ?? Data()
+        let finalURL = fetched?.1.url ?? url
         let html = String(decoding: d, as: UTF8.self)
-        var text = "Titre : \(meta("og:title", html))\nDescription : \(meta("og:description", html))\n"
+        let host = (finalURL.host ?? url.host ?? "").lowercased()
+        let isSocial = ["tiktok.com", "instagram.com", "facebook.com", "fb.watch", "youtube.com", "youtu.be"].contains { host.contains($0) }
+        var text = ""
+        if let sharedText, !sharedText.isEmpty {
+            text += "Légende partagée avec le lien :\n\(sharedText)\n\n"
+        }
+        text += "Titre : \(meta("og:title", html))\nDescription : \(meta("og:description", html))\n"
         // Extraction structurée du JSON-LD Recipe (ingrédients/étapes complets,
         // sans troncature : Marmiton met les ingrédients loin dans le bloc).
         var structured = ""
@@ -498,8 +557,22 @@ enum Importer {
             }
             if !structured.isEmpty { break }
         }
+        var img = meta("og:image", html)
+        if host.contains("tiktok.com") {
+            let (caption, cover) = tiktokCaption(html)
+            if !caption.isEmpty { text += "Légende de la publication :\n\(caption)\n" }
+            if img.isEmpty { img = cover }
+        }
         if !structured.isEmpty {
             text += structured
+        } else if isSocial {
+            // Réseaux sociaux : la recette est dans la légende ou la
+            // description ci-dessus. Le texte visible de ces pages est
+            // du bruit d'interface qui pollue l'extraction.
+            if meta("og:description", html).isEmpty && (sharedText ?? "").isEmpty
+                && !text.contains("Légende de la publication") {
+                throw AIError.bad("Cette publication ne laisse pas lire sa description. Partagez-la vers assiette depuis l'app du réseau, ou collez sa description ici. Une recette seulement dite ou montrée dans la vidéo ne peut pas être lue.")
+            }
         } else {
             // Repli : texte visible de la page (balises retirées).
             var plain = html.replacingOccurrences(of: "<script[\\s\\S]*?</script>", with: " ", options: .regularExpression)
@@ -508,13 +581,18 @@ enum Importer {
             let lines = plain.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 2 }
             text += "Contenu de la page :\n" + String(lines.joined(separator: "\n").prefix(12000))
         }
-        var img = meta("og:image", html)
-        if url.host?.contains("tiktok.com") == true,
-           let o = URL(string: "https://www.tiktok.com/oembed?url=" + (s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s)),
+        // oEmbed TikTok/YouTube : titre et miniature quand ils existent
+        // (TikTok ne les renvoie plus, YouTube oui, sans description).
+        let oembedBase = host.contains("tiktok.com") ? "https://www.tiktok.com/oembed?url="
+            : (host.contains("youtube.com") || host.contains("youtu.be")) ? "https://www.youtube.com/oembed?format=json&url=" : nil
+        if let oembedBase,
+           let o = URL(string: oembedBase + (finalURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s)),
            let od = (try? await URLSession.shared.data(from: o))?.0,
            let j = try? JSONSerialization.jsonObject(with: od) as? [String: Any] {
-            text = "Légende de la publication : \(j["title"] as? String ?? "")\n" + text
-            if let t = j["thumbnail_url"] as? String { img = t }
+            if let t = j["title"] as? String, !t.isEmpty, !text.contains(t) {
+                text = "Titre de la publication : \(t)\n" + text
+            }
+            if img.isEmpty, let t = j["thumbnail_url"] as? String { img = t }
         }
         let dto = await sane(try await AI.json(RecipeDTO.self, prompt: prompt(text)))
         var data: Data?
@@ -543,4 +621,3 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
-

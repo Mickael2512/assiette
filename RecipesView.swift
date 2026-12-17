@@ -734,9 +734,13 @@ struct ImportView: View {
     @State private var photo: PhotosPickerItem?
     @State private var cam = false
 
-    /// Pré-remplissage depuis l'extension de partage (URL ou texte partagé).
-    init(prefill: String = "") {
+    @State private var prefillImage: Data?
+    @State private var autoStarted = false
+
+    /// Pré-remplissage depuis l'extension de partage (URL, texte, image).
+    init(prefill: String = "", prefillImage: Data? = nil) {
         _text = State(initialValue: prefill)
+        _prefillImage = State(initialValue: prefillImage)
     }
 
     func bookImage(_ img: UIImage) {
@@ -770,8 +774,12 @@ struct ImportView: View {
     func importText() {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         run {
-            if t.lowercased().hasPrefix("http"), !t.contains(" ") {
-                let (d, img) = try await Importer.fromURL(t); try await save(d, img, t)
+            // Lien seul, ou lien + légende partagés ensemble : on garde
+            // les deux, la légende sert si la page bloque l'accès.
+            if let url = Importer.firstURL(in: t) {
+                let caption = t.replacingOccurrences(of: url, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let (d, img) = try await Importer.fromURL(url, sharedText: caption.isEmpty ? nil : caption)
+                try await save(d, img, url)
             } else { try await save(try await AI.json(RecipeDTO.self, prompt: Importer.prompt(t)), nil, nil) }
         }
     }
@@ -798,7 +806,7 @@ struct ImportView: View {
                         TextField("Lien ou texte de la recette", text: $text, axis: .vertical).lineLimit(3...8)
                         Button("Coller depuis le presse-papiers") { text = UIPasteboard.general.string ?? text }
                         Button("Importer", action: importText).disabled(text.isEmpty || busy)
-                    } footer: { Text("Instagram, TikTok, blogs… Si le lien est bloqué, collez la description de la publication.") }
+                    } footer: { Text("Instagram, TikTok, Facebook, YouTube, blogs… Partagez la publication vers assiette, ou collez son lien. Si le lien est bloqué, collez la description : une recette seulement dite ou montrée dans la vidéo ne peut pas être lue.") }
                 }
                 if mode == 1 {
                     PhotosPicker(selection: $photo, matching: .images) { Label("Choisir la photo d’une page de livre", systemImage: "book") }
@@ -819,6 +827,18 @@ struct ImportView: View {
             .navigationTitle("Nouvelle recette").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onChange(of: photo) { _, item in book(item) }
+            .task {
+                // Partage explicite vers assiette : import direct, sans
+                // second tap. L'utilisateur peut fermer pendant le travail.
+                guard !autoStarted else { return }
+                autoStarted = true
+                if let d = prefillImage, let img = UIImage(data: d) {
+                    mode = 1
+                    bookImage(img)
+                } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    importText()
+                }
+            }
             .fullScreenCover(isPresented: $cam) { CameraView { bookImage($0) }.ignoresSafeArea() }
         }
     }
@@ -863,16 +883,3 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -37,18 +37,21 @@ struct AssietteApp: App {
 struct PendingShare: Codable {
     var url: String?
     var text: String?
+    var imageFile: String?
     var date: Date
 }
 
 struct PendingRecipe: Identifiable {
     let id = UUID()
     let text: String
+    var imageData: Data? = nil
 }
 
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingImport: PendingRecipe?
+    @State private var pendingPaywall = false
 
     var body: some View {
         TabView {
@@ -72,7 +75,8 @@ struct RootView: View {
                 store.syncHealthWeights()
             }
         }
-        .sheet(item: $pendingImport) { p in ImportView(prefill: p.text) }
+        .sheet(item: $pendingImport) { p in ImportView(prefill: p.text, prefillImage: p.imageData) }
+        .sheet(isPresented: $pendingPaywall) { NavigationStack { PaywallView() } }
     }
 
     func checkPendingShare() {
@@ -83,8 +87,21 @@ struct RootView: View {
         decoder.dateDecodingStrategy = .iso8601
         guard let share = try? decoder.decode(PendingShare.self, from: data) else { return }
         try? FileManager.default.removeItem(at: file)
-        let text = (share.url ?? "").isEmpty ? (share.text ?? "") : (share.url ?? "")
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        pendingImport = PendingRecipe(text: text)
+        // Lien ET légende : les réseaux partagent souvent les deux, et la
+        // légende contient la recette quand la page est bloquée.
+        let parts = [share.url, share.text].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var imageData: Data?
+        if let name = share.imageFile {
+            let imgFile = dir.appendingPathComponent(name)
+            imageData = try? Data(contentsOf: imgFile)
+            try? FileManager.default.removeItem(at: imgFile)
+        }
+        guard !parts.isEmpty || imageData != nil else { return }
+        // Même limite gratuite que le bouton + : le partage ne la contourne pas.
+        if !DevPremium.effective && store.recipes.count >= 10 {
+            pendingPaywall = true
+            return
+        }
+        pendingImport = PendingRecipe(text: parts.joined(separator: "\n\n"), imageData: imageData)
     }
 }
