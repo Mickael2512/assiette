@@ -49,7 +49,7 @@ enum AILanguage {
     }
 }
 
-/// Plafond IA pendant l'essai TestFlight (plan figé le 16/12/2026) :
+/// Plafond IA pendant l'essai TestFlight (relevé le 17/12/2026) :
 /// 10 photos + 10 analyses texte par appareil et par jour, pour protéger
 /// le quota gratuit du relais. Ne s'applique qu'hors production
 /// (environnement sandbox/xcode, ou inconnu sous LiveContainer) ;
