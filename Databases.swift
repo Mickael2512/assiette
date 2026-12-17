@@ -61,7 +61,7 @@ extension FoodDB {
         if let cached = await FoodResultCache.shared.barcode(cacheKey) {
             return cached
         }
-        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")!)
+        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")!)
         r.timeoutInterval = 12
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
@@ -107,7 +107,8 @@ extension FoodDB {
                                         vitaminE: v("vitamin-e_100g").map { $0 * 1000 },
                                         vitaminK: v("vitamin-k_100g").map { $0 * 1_000_000 }),
                          portionGrams: portion,
-                         popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0)
+                         popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0,
+                         categories: p["categories_tags"] as? [String] ?? [])
         await FoodResultCache.shared.storeBarcode(cacheKey, result)
         return result
     }
@@ -282,6 +283,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 

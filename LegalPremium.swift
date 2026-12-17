@@ -766,6 +766,7 @@ struct PaywallView: View {
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text(p.displayPrice).font(.inter(.headline))
+                                        .lineLimit(1).minimumScaleFactor(0.8)
                                     Text(durationLabel(p)).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                 }
                             }.padding().frame(maxWidth: .infinity)
@@ -817,9 +818,15 @@ struct PaywallView: View {
     }
 
     func planRow(title: String, price: String) -> some View {
-        HStack { Text(title).font(.inter(.headline)); Spacer(); Text(price).font(.inter(.headline)) }
-            .padding().frame(maxWidth: .infinity)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
+        // Titre et prix empilés : côte à côte, « En France : 1,99 € / mois »
+        // passait sur deux lignes à côté de « Mensuel — 1 mois » (build 109).
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.inter(.headline))
+            Text(price).font(.inter(.headline)).foregroundStyle(Palette.primary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding().frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -852,6 +859,7 @@ struct PremiumCard: View {
         }
     }
 }
+
 
 
 

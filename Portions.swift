@@ -456,7 +456,13 @@ func foodNameTypoMatch(name: String, query: String) -> Bool {
 /// Densité en g/ml d'après le nom de l'aliment (1,0 par défaut :
 /// eau, jus, crème). Sert au repli quand aucune valeur de table
 /// n'existe pour l'unité choisie (ex. 1 c. à soupe de lait = 15 ml × 1,03).
-func density(for foodName: String) -> Double {
+func density(for foodName: String, brand: String = "", categories: [String] = []) -> Double {
+    switch drinkKind(for: foodName, brand: brand, categories: categories) {
+    case .syrup: return 1.3
+    case .juice: return 1.04
+    case .milk: return 1.03
+    default: break
+    }
     if foodNameMatches(foodName, "huile") || foodNameMatches(foodName, "oil") { return 0.92 }
     if foodNameMatches(foodName, "miel") || foodNameMatches(foodName, "honey") { return 1.42 }
     if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") { return 1.3 }
@@ -664,7 +670,7 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
 
 /// Poids d'une pièce en grammes pour cet aliment (nil si inconnu :
 /// l'unité « unité » n'est alors pas proposée).
-func unitWeight(for foodName: String) -> Double? {
+func unitWeight(for foodName: String, brand: String = "", categories: [String] = []) -> Double? {
     // Pas de pièce pour les jus, confitures, compotes, sirops…
     for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "chocolat chaud", "hot chocolate",
                 "huile", "sauce", "veau", "boeuf", "coquille", "petoncle", "pecten", "ecorce", "farine"] {
@@ -673,7 +679,7 @@ func unitWeight(for foodName: String) -> Double? {
     // Une boisson ne se compte pas en pièce (« cidre de pomme » n'est
     // pas une pomme, « jus d'orange » pas une orange) : ml / verre /
     // canette / portion à la place.
-    if isDrink(foodName) { return nil }
+    if isDrink(foodName, brand: brand, categories: categories) { return nil }
     for e in unitWeights {
         if e.keys.contains(where: { foodNameMatches(foodName, $0) }) { return e.grams }
     }
@@ -685,105 +691,325 @@ func unitWeight(for foodName: String) -> Double? {
 /// Grammes correspondant à 1 unité de mesure pour cet aliment.
 /// Gramme : 1. Millilitre / cuillères / tasse : valeur de table si elle
 /// existe, sinon volume × densité. Unité : poids de la pièce (nil si inconnu).
-func gramsPerUnit(_ unit: PortionUnit, foodName: String) -> Double? {
+func gramsPerUnit(_ unit: PortionUnit, foodName: String, brand: String = "", categories: [String] = []) -> Double? {
     switch unit {
     case .gramme:
         return 1
     case .millilitre:
-        return density(for: foodName)
+        return density(for: foodName, brand: brand, categories: categories)
     case .cuillereCafe:
         if let v = spoonEntry(for: foodName)?.cac { return v }
-        return 5 * density(for: foodName)
+        return 5 * density(for: foodName, brand: brand, categories: categories)
     case .cuillereSoupe:
         if let v = spoonEntry(for: foodName)?.cas { return v }
-        return 15 * density(for: foodName)
+        return 15 * density(for: foodName, brand: brand, categories: categories)
     case .tasse:
         if let v = spoonEntry(for: foodName)?.tasse { return v }
-        return 240 * density(for: foodName)
+        return 240 * density(for: foodName, brand: brand, categories: categories)
     case .verre:
-        return 200 * density(for: foodName)
+        return 200 * density(for: foodName, brand: brand, categories: categories)
     case .canette:
-        return 330 * density(for: foodName)
+        return 330 * density(for: foodName, brand: brand, categories: categories)
     case .portion:
         // Poids d'une portion inconnu en général : fourni par l'appelant
         // quand la fiche le connaît (produit emballé, fast-food, recette).
         return nil
     case .unite:
-        return unitWeight(for: foodName)
+        return unitWeight(for: foodName, brand: brand, categories: categories)
     }
+}
+
+/// Type de boisson : pilote l'unité par défaut et les unités proposées.
+/// Le classement croise trois signaux, du plus fiable au moins fiable :
+/// la catégorie produit (Open Food Facts, étiquettes canoniques), la
+/// marque quand elle ne fait que des boissons (Monster, Red Bull,
+/// Coca-Cola, Perrier… : « Monster Lando Norris » ou « RedBull Orange »
+/// ne contiennent aucun mot de boisson, et « Orange » seul donnait
+/// « 1 fruit »), puis le nom dans les langues des bases (français,
+/// anglais, allemand, espagnol, italien, russe, chinois, japonais).
+enum DrinkKind {
+    case canned    // canette 33 cl : energy drink, soda, bière, cidre, thé glacé
+    case juice     // jus, nectar : 250 ml
+    case milk      // lait, boissons végétales, lait aromatisé : 250 ml
+    case water     // eau plate/gazeuse/aromatisée : 250 ml
+    case hot       // café, thé, tisane, chocolat chaud : 1 tasse
+    case wine      // vin, champagne, saké : 125 ml
+    case spirits   // spiritueux, liqueurs, apéritifs : 40 ml
+    case syrup     // sirop, concentré à diluer : 20 ml
+    case smoothie  // smoothie, milkshake, kéfir, yaourt à boire : 250 ml
+    case generic   // boisson sans type précis : 250 ml
+}
+
+/// Marques qui ne font (pratiquement) que des boissons en canette :
+/// energy drinks, sodas, bières, cidres, thés glacés. Cherchées dans
+/// le nom ET la marque (« Monster Lando Norris », marque Monster Energy).
+private let cannedDrinkBrands = ["monster", "red bull", "redbull", "rockstar",
+    "celsius", "reign", "relentless", "crazy tiger", "dark dog", "burn energy",
+    "coca cola", "coca-cola", "pepsi", "fanta", "sprite", "orangina",
+    "schweppes", "canada dry", "dr pepper", "mountain dew", "7up", "7 up",
+    "mirinda", "oasis", "fuze tea", "nestea", "lipton ice tea", "arizona",
+    "snapple", "capri sun", "capri-sun", "heineken", "kronenbourg", "1664",
+    "leffe", "grimbergen", "desperados", "corona extra", "budweiser",
+    "guinness", "carlsberg", "stella artois", "hoegaarden", "affligem",
+    "pelforth", "fischer", "meteor", "pietra", "skoll", "somersby",
+    "strongbow", "magners", "san pellegrino", "sanpellegrino"]
+
+/// Marques boissons cherchées dans le nom ET la marque, par type.
+private let drinkBrands: [(DrinkKind, [String])] = [
+    (.juice, ["tropicana", "minute maid", "granini", "pampryl", "pressade",
+              "sunny delight", "sunnyd", "hi c", "pago"]),
+    (.milk, ["alpro", "oatly", "lactel", "candia", "bjorg boisson",
+             "provamel", "isola bio", "rude health"]),
+    (.water, ["perrier", "badoit", "evian", "volvic", "vittel", "cristaline",
+              "hepar", "contrex", "quezac", "salvetat", "rozana", "arvie",
+              "mont roucous", "fiji water", "smartwater", "dasani",
+              "aquafina", "vichy celestins", "saint yorre", "courmayeur"]),
+    (.smoothie, ["innocent", "yfood", "soylent", "ensure", "fresubin",
+                 "karma kombucha", "captain kombucha"]),
+    (.syrup, ["teisseire", "monin", "moulin de valdonne", "routin"]),
+    (.spirits, ["ricard", "pastis 51", "martini", "aperol", "campari",
+                "jack daniel", "johnnie walker", "absolut", "smirnoff",
+                "bacardi", "havana club", "tanqueray", "bombay sapphire",
+                "baileys", "jagermeister", "get 27", "malibu", "cointreau",
+                "grand marnier", "chivas", "glenfiddich", "gordon s"]),
+    (.wine, ["moet", "veuve clicquot", "nicolas feuillatte", "mumm",
+             "laurent perrier", "taittinger", "ruinart"]),
+    (.generic, ["gatorade", "powerade", "aquarius", "isostar", "nocco",
+                "vitamin well", "holy energy", "holy hydration", "air up",
+                "starbucks", "costa coffee", "pret a manger"]),
+]
+
+/// Marques ambiguës : seulement si c'est la marque du produit
+/// (« Prime » hydratation, pas un steak prime ; « Burn », « Nos »…).
+private let drinkBrandsOnly: [(DrinkKind, [String])] = [
+    (.canned, ["burn", "nos", "bang", "hell", "battery", "black energy",
+               "full throttle", "prime energy"]),
+    (.generic, ["prime", "huel", "feed", "jimmy joy",
+                "innocent", "arizona", "pago", "oasis", "lipton",
+                "twinings", "tetley", "kusmi", "yogi tea", "lavazza",
+                "illy", "nescafe", "nespresso", "dolce gusto", "tassimo"]),
+]
+
+/// Mots de boisson dans le nom, par type, ordre = priorité.
+/// « thé » est testé à part avec son accent : normalisé en « the »,
+/// il correspondrait à l'article anglais de n'importe quel nom.
+/// Les mots chinois/japonais sont cherchés en sous-chaîne (pas
+/// d'espaces entre les mots dans ces langues).
+private let drinkNameKeywords: [(DrinkKind, [String])] = [
+    (.syrup, ["sirop", "syrup", "sirup", "sciroppo", "jarabe", "grenadine",
+              "orgeat", "cordial", "concentré à diluer", "concentrate",
+              "сироп", "シロップ", "糖浆"]),
+    (.spirits, ["whisky", "whiskey", "vodka", "rhum", "rum", "gin",
+                "tequila", "liqueur", "aperitif", "apéritif", "pastis",
+                "ricard", "eau de vie", "cognac", "armagnac",
+                "calvados", "porto", "madere", "vermouth", "digestif",
+                "schnaps", "likor", "likör", "grappa", "liquore",
+                "aguardiente", "licor", "водка", "виски", "коньяк",
+                "ウイスキー", "焼酎", "白酒", "烈酒"]),
+    (.wine, ["vin", "wine", "wein", "vino", "champagne", "prosecco",
+             "cava", "sake", "saké", "gluhwein", "sekt", "spumante",
+             "sangria", "kir", "вино", "шампанское", "ワイン", "日本酒",
+             "葡萄酒", "红酒"]),
+    (.canned, ["energy drink", "boisson energisante", "boisson énergisante",
+               "bebida energetica", "bevanda energetica", "energydrink",
+               "soda", "cola", "soft drink", "boisson gazeuse",
+               "limonade", "lemonade", "ginger beer", "root beer",
+               "cream soda", "tonic", "the glace", "thé glacé",
+               "iced tea", "eistee", "te freddo", "té helado",
+               "biere", "beer", "bier", "birra", "cerveza", "ale",
+               "lager", "stout", "porter", "pilsner", "ipa", "radler",
+               "weizenbier", "pils", "helles", "dunkel", "kolsch",
+               "altbier", "schwarzbier", "apfelschorle",
+               "panache", "monaco", "cidre", "cider", "sidra", "sidro",
+               "kombucha", "hard seltzer", "seltzer", "квас", "пиво",
+               "ビール", "コーラ", "ソーダ", "啤酒", "可乐", "汽水",
+               "энергетик", "エナジードリンク", "能量饮料"]),
+    (.juice, ["jus", "juice", "saft", "zumo", "jugo", "succo", "suco",
+              "nectar", "nektar", "spremuta", "сок", "ジュース", "果汁",
+              "apfelsaft", "orangensaft", "fruchtsaft", "汁"]),
+    (.smoothie, ["smoothie", "milkshake", "batido", "frullato", "lassi",
+                 "ayran", "kefir", "kéfir", "yaourt a boire",
+                 "yaourt à boire", "drinking yogurt", "protein shake",
+                 "meal replacement", "nutrition shake", "bubble tea",
+                 "iced coffee", "cafe glace", "café glacé", "cold brew",
+                 "frappuccino",
+                 "boba", "смузи", "кефир", "スムージー", "奶昔"]),
+    (.milk, ["lait", "milk", "milch", "leche", "latte intero",
+             "latte fresco", "leite", "boisson vegetale",
+             "boisson végétale", "oat drink", "almond drink",
+             "soy drink", "coconut drink", "rice drink", "pea milk",
+             "hafermilch", "sojamilch", "mandelmilch", "bebida vegetal",
+             "bevanda vegetale", "молоко", "牛乳", "ミルク", "牛奶",
+             "豆乳", "豆浆"]),
+    (.hot, ["cafe", "coffee", "kaffee", "caffe", "espresso", "cappuccino",
+            "latte", "americano", "macchiato", "mocha", "chai", "tea",
+            "tee", "tisane", "infusion", "decoction", "matcha",
+            "chocolat chaud", "hot chocolate", "cacao chaud",
+            "кофе", "чай", "какао", "コーヒー", "お茶", "紅茶", "緑茶",
+            "咖啡", "奶茶"]),
+    (.water, ["eau", "water", "wasser", "agua", "acqua", "mineralwasser",
+              "sprudel", "coconut water", "eau de coco", "вода", "水",
+              "ミネラルウォーター", "矿泉水", "苏打水", "椰子水"]),
+    (.generic, ["boisson", "drink", "beverage", "getrank", "getränk",
+                "bebida", "bevanda", "refresco", "gaseosa", "bibita",
+                "refrigerante", "sports drink", "boisson isotonique",
+                "bebida isotonica", "electrolyte", "hydration drink",
+                "horchata", "agua fresca", "tepache",
+                "ginger shot", "aloe vera drink", "birch water", "diabolo",
+                "spritz", "mojito", "margarita", "pina colada",
+                "bloody mary", "cocktail",
+                "maple water", "напиток", "газировка", "лимонад",
+                "морс", "飲料", "饮料", "スポーツドリンク", "运动饮料",
+                "ラムネ", "カルピス", "甘酒"]),
+]
+
+/// Catégories produit canoniques (Open Food Facts, « en:… ») par type.
+private let drinkCategoryKeywords: [(DrinkKind, [String])] = [
+    (.canned, ["energy-drink", "carbonated-drink", "soda", "cola",
+               "iced-tea", "beer", "cider", "kombucha", "lemonade"]),
+    (.juice, ["fruit-juice", "vegetable-juice", "juice", "nectar"]),
+    (.milk, ["milk", "plant-based-beverage", "flavoured-milk",
+             "chocolate-milk"]),
+    (.water, ["water"]),
+    (.hot, ["coffee", "tea", "herbal-tea", "hot-chocolate", "cocoa-drink"]),
+    (.wine, ["wine", "champagne", "sparkling-wine", "sake"]),
+    (.spirits, ["spirit", "liqueur", "aperitif", "whisky", "vodka",
+                "rum", "gin", "tequila"]),
+    (.syrup, ["syrup", "cordial", "concentrate"]),
+    (.smoothie, ["smoothie", "milkshake", "kefir", "drinking-yogurt",
+                 "protein-shake", "meal-replacement"]),
+    (.generic, ["beverage", "drink", "sports-drink", "soft-drink"]),
+]
+
+/// Solides et poudres qui contiennent un mot de boisson : jamais
+/// classés boisson (« chocolat au lait », « lait concentré »,
+/// « café en grains », yaourt à la cuillère, capsules…).
+private let drinkExclusions = ["yaourt", "yogurt", "yoghurt", "joghurt",
+    "lait fermente", "fromage blanc", "chocolat au lait", "milk chocolate",
+    "lait concentre", "condensed milk", "lait en poudre", "milk powder",
+    "powdered milk", "cafe en grains", "cafe en grain", "grains de cafe",
+    "coffee beans", "cafe moulu", "sauce", "poulet", "boeuf", "veau",
+    "porc", "gateau", "cake", "biscuit", "cookie", "bonbon", "candy",
+    "glace", "sorbet", "fromage", "brioche", "crepe", "gaufre", "tarte",
+    "pizza", "riz au lait", "semoule au lait", "flan", "tiramisu",
+    "ground coffee", "cafe soluble", "instant coffee", "the en poudre",
+    "tea powder", "capsule", "dosette", "sachet", "tea bag", "poudre",
+    "powder", "tang", "kool aid"]
+
+private func drinkKeywordMatches(_ text: String, _ keyword: String) -> Bool {
+    // Chinois / japonais : sous-chaîne, pas de frontières de mot.
+    if keyword.unicodeScalars.contains(where: {
+        (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value)
+    }) {
+        return text.contains(keyword)
+    }
+    return foodNameMatches(text, keyword)
+}
+
+/// Type de boisson de l'aliment, nil si ce n'est pas une boisson.
+/// La marque et la catégorie comptent autant que le nom : c'est ce
+/// qui manquait à « Monster Lando Norris » (grammes seuls) et à
+/// « RedBull Orange » (1 fruit) dans le build 109.
+func drinkKind(for foodName: String, brand: String = "",
+               categories: [String] = []) -> DrinkKind? {
+    let name = foodName
+    let combined = brand.isEmpty ? name : name + " " + brand
+    // Boissons qui contiennent un mot d'exclusion mais se boivent.
+    let drinkableExceptions = ["yaourt a boire", "yaourt à boire",
+        "drinking yogurt", "chocolat chaud", "hot chocolate",
+        "lait chocolate", "chocolate milk", "protein shake",
+        "the glace", "thé glacé", "cafe glace", "café glacé",
+        "lait fermente a boire", "lait fermenté à boire"]
+    let isException = drinkableExceptions.contains {
+        drinkKeywordMatches(combined, $0)
+    }
+    if !isException {
+        for bad in drinkExclusions where drinkKeywordMatches(combined, bad) {
+            return nil
+        }
+        if (foodNameMatches(name, "chocolat") || foodNameMatches(name, "chocolate"))
+            && !foodNameMatches(name, "chocolat chaud")
+            && !foodNameMatches(name, "hot chocolate") {
+            return nil
+        }
+    }
+    // 1. Marques boissons (nom + marque), puis marques ambiguës
+    //    seulement dans le champ marque.
+    if cannedDrinkBrands.contains(where: { drinkKeywordMatches(combined, $0) }) {
+        return .canned
+    }
+    for (kind, brands) in drinkBrands
+    where brands.contains(where: { drinkKeywordMatches(combined, $0) }) {
+        return kind
+    }
+    if !brand.isEmpty {
+        for (kind, brands) in drinkBrandsOnly
+        where brands.contains(where: { drinkKeywordMatches(brand, $0) }) {
+            // Marques de café/thé en poudre ou capsules : les valeurs
+            // sont celles du produit sec, grammes sauf nom de boisson.
+            if ["nescafe", "nespresso", "dolce gusto", "tassimo",
+                "lavazza", "illy"].contains(where: {
+                    drinkKeywordMatches(brand, $0)
+                }) {
+                break
+            }
+            return kind
+        }
+    }
+    // 2. Catégorie produit canonique, sauf préparations/poudres.
+    let cats = categories.map { $0.lowercased() }
+    let preparation = cats.contains {
+        $0.contains("beverage-preparation") || $0.contains("instant")
+            || $0.contains("powder") || $0.contains("capsule")
+            || $0.contains("coffee-bean") || $0.contains("ground-coffee")
+    }
+    if !preparation {
+        for (kind, keys) in drinkCategoryKeywords
+        where cats.contains(where: { cat in keys.contains { cat.contains($0) } }) {
+            return kind
+        }
+    }
+    // 3. Nom, toutes langues des bases. « thé » avec accent à part.
+    if name.lowercased().contains("thé") {
+        if foodNameMatches(name, "glace") || foodNameMatches(name, "glacé") {
+            return .canned
+        }
+        return .hot
+    }
+    for (kind, keys) in drinkNameKeywords
+    where keys.contains(where: { drinkKeywordMatches(name, $0) }) {
+        return kind
+    }
+    return nil
 }
 
 /// Vrai si l'aliment se boit ou se verse (ml / verre / canette logiques).
-/// Noms français ET anglais : les fiches en ligne arrivent souvent en
-/// anglais (« Energy Drink Sugarfree », « Orange Juice », « Oat Milk »),
-/// qui ne doivent pas retomber sur les seuls grammes.
-/// « thé » est testé avec son accent : normalisé en « the », il
-/// correspondrait à l'article anglais de n'importe quel nom.
-func isDrink(_ foodName: String) -> Bool {
-    // Solides et poudres qui contiennent un mot de boisson.
-    for bad in ["yaourt", "yogurt", "yoghurt", "lait fermente", "fromage blanc",
-                "chocolat au lait", "milk chocolate", "lait concentre",
-                "condensed milk", "lait en poudre", "milk powder",
-                "powdered milk", "cafe en grains", "coffee beans",
-                "cafe moulu", "ground coffee", "cafe soluble",
-                "instant coffee", "the en poudre", "tea powder"] {
-        if foodNameMatches(foodName, bad) { return false }
-    }
-    if (foodNameMatches(foodName, "chocolat") || foodNameMatches(foodName, "chocolate"))
-        && !foodNameMatches(foodName, "chocolat chaud")
-        && !foodNameMatches(foodName, "hot chocolate") {
-        return false
-    }
-    if foodName.lowercased().contains("thé") { return true }
-    return ["lait", "milk", "jus", "juice", "eau", "water", "soda", "cola",
-     "limonade", "lemonade", "biere", "beer", "vin", "wine", "cidre",
-     "cider", "champagne", "cafe", "coffee", "espresso", "cappuccino",
-     "latte", "americano", "macchiato", "tea", "iced tea", "the glace",
-     "smoothie", "milkshake", "boisson", "drink", "beverage", "nectar",
-     "sirop", "syrup", "chocolat chaud", "hot chocolate", "kombucha",
-     "kefir", "cocktail", "spritz", "mojito", "whisky", "whiskey",
-     "vodka", "rhum", "rum", "gin", "tequila", "liqueur", "aperitif",
-     "energy drink", "soft drink", "sports drink", "protein shake",
-     "sparkling water", "eau petillante", "eau minerale", "mineral water",
-     "matcha", "canette"]
-        .contains { foodNameMatches(foodName, $0) }
+func isDrink(_ foodName: String, brand: String = "",
+             categories: [String] = []) -> Bool {
+    drinkKind(for: foodName, brand: brand, categories: categories) != nil
 }
 
-/// Vrai si la boisson se vend couramment en canette de 33 cl
-/// (soda, energy drink, bière, cidre, limonade, thé glacé, kombucha).
-/// Pas le jus (brique), le lait, le vin ni les boissons chaudes.
-func isCannedDrink(_ foodName: String) -> Bool {
-    ["energy drink", "soda", "cola", "soft drink", "limonade", "lemonade",
-     "biere", "beer", "cidre", "cider", "kombucha", "iced tea",
-     "the glace", "sparkling water", "eau petillante", "canette"]
-        .contains { foodNameMatches(foodName, $0) }
+/// Vrai si la boisson se vend couramment en canette de 33 cl.
+func isCannedDrink(_ foodName: String, brand: String = "",
+                   categories: [String] = []) -> Bool {
+    drinkKind(for: foodName, brand: brand, categories: categories) == .canned
 }
 
 /// Quantité par défaut d'une boisson sans portion produit connue :
-/// 1 canette pour les boissons en canette, 1 tasse pour café/thé,
-/// 125 ml pour vin et champagne, 40 ml pour les alcools forts,
-/// 20 ml pour un sirop, sinon 250 ml (jus, lait, soda en bouteille…).
+/// 1 canette (energy drink, soda, bière…), 1 tasse (café, thé),
+/// 125 ml (vin), 40 ml (spiritueux), 20 ml (sirop), sinon 250 ml.
 /// Nil si ce n'est pas une boisson.
-func drinkDefault(for foodName: String) -> (qty: Double, unit: PortionUnit)? {
-    guard isDrink(foodName) else { return nil }
-    if isCannedDrink(foodName) { return (1, .canette) }
-    if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") {
-        return (20, .millilitre)
+func drinkDefault(for foodName: String, brand: String = "",
+                  categories: [String] = []) -> (qty: Double, unit: PortionUnit)? {
+    switch drinkKind(for: foodName, brand: brand, categories: categories) {
+    case .canned: return (1, .canette)
+    case .hot: return (1, .tasse)
+    case .wine: return (125, .millilitre)
+    case .spirits: return (40, .millilitre)
+    case .syrup: return (20, .millilitre)
+    case .juice, .milk, .water, .smoothie, .generic: return (250, .millilitre)
+    case nil: return nil
     }
-    if ["whisky", "whiskey", "vodka", "rhum", "rum", "gin", "tequila",
-        "liqueur", "aperitif"].contains(where: { foodNameMatches(foodName, $0) }) {
-        return (40, .millilitre)
-    }
-    if ["vin", "wine", "champagne"].contains(where: { foodNameMatches(foodName, $0) }) {
-        return (125, .millilitre)
-    }
-    if ["cafe", "coffee", "espresso", "cappuccino", "latte", "americano",
-        "macchiato", "tea", "matcha", "chocolat chaud", "hot chocolate"]
-        .contains(where: { foodNameMatches(foodName, $0) })
-        || foodName.lowercased().contains("thé") {
-        return (1, .tasse)
-    }
-    return (250, .millilitre)
 }
 
 /// Vrai si l'aliment se sert à la cuillère (poudre, pâte, sauce, liquide gras).
@@ -817,36 +1043,39 @@ func isCupFood(_ foodName: String) -> Bool {
 /// naturelle d'abord (fruit, tranche, pot, verre, cuillère, tasse,
 /// portion quand son poids est connu), grammes toujours disponibles.
 /// On ne propose ni ml pour un fruit, ni cuillère pour un œuf.
-func availableUnits(for foodName: String, portionGrams: Double? = nil) -> [PortionUnit] {
+func availableUnits(for foodName: String, portionGrams: Double? = nil,
+                    brand: String = "", categories: [String] = []) -> [PortionUnit] {
     var units: [PortionUnit] = []
     func add(_ u: PortionUnit) { if !units.contains(u) { units.append(u) } }
-    let piece = unitWeight(for: foodName) != nil
-    if piece { add(.unite) }
+    let kind = drinkKind(for: foodName, brand: brand, categories: categories)
+    if kind == nil, unitWeight(for: foodName, brand: brand, categories: categories) != nil {
+        add(.unite)
+    }
     if portionGrams != nil { add(.portion) }
-    if isDrink(foodName) {
-        if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") {
-            // Un sirop se mesure en ml ou à la cuillère, pas au verre.
-            add(.millilitre); add(.cuillereSoupe); add(.cuillereCafe)
-        } else {
-            if isCannedDrink(foodName) { add(.canette) }
-            add(.millilitre); add(.verre)
-            if ["lait", "milk", "jus", "juice", "cafe", "coffee", "tea",
-                "smoothie", "chocolat chaud", "hot chocolate"]
-                .contains(where: { foodNameMatches(foodName, $0) })
-                || foodName.lowercased().contains("thé") {
-                add(.tasse)
+    switch kind {
+    case .canned:
+        // Energy drink, soda, bière… : canette d'abord, ml et verre ensuite.
+        add(.canette); add(.millilitre); add(.verre)
+    case .syrup:
+        // Un sirop se mesure en ml ou à la cuillère, pas au verre.
+        add(.millilitre); add(.cuillereSoupe); add(.cuillereCafe)
+    case .hot:
+        add(.tasse); add(.millilitre)
+    case .juice, .milk:
+        add(.millilitre); add(.verre); add(.tasse)
+        if kind == .milk { add(.cuillereSoupe); add(.cuillereCafe) }
+    case .water, .smoothie, .wine, .spirits, .generic:
+        add(.millilitre); add(.verre)
+        if kind == .water { add(.canette) }
+    case nil:
+        if isSpoonable(foodName) || isCupFood(foodName) {
+            if isCupFood(foodName) { add(.tasse) }
+            add(.cuillereSoupe); add(.cuillereCafe)
+            if ["huile", "oil", "lait", "milk", "creme", "cream", "vinaigre",
+                "vinegar", "sauce", "soupe", "soup", "bouillon", "broth"]
+                .contains(where: { foodNameMatches(foodName, $0) }) {
+                add(.millilitre)
             }
-            if ["lait", "milk", "creme", "cream"].contains(where: { foodNameMatches(foodName, $0) }) {
-                add(.cuillereSoupe); add(.cuillereCafe)
-            }
-        }
-    } else if isSpoonable(foodName) || isCupFood(foodName) {
-        if isCupFood(foodName) { add(.tasse) }
-        add(.cuillereSoupe); add(.cuillereCafe)
-        if ["huile", "oil", "lait", "milk", "creme", "cream", "vinaigre",
-            "vinegar", "sauce", "soupe", "soup", "bouillon", "broth"]
-            .contains(where: { foodNameMatches(foodName, $0) }) {
-            add(.millilitre)
         }
     }
     // Sinon (viande, poisson, fromage, plat préparé, aliment inconnu) :
@@ -885,11 +1114,12 @@ func formatQty(_ q: Double) -> String {
 /// Détail de la portion affichée et enregistrée, ex. « 2 c. à soupe (27 g) »,
 /// « 1 unité (60 g) », « 100 g ».
 func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
-                   portionGrams: Double? = nil, customLabel: String? = nil) -> String {
+                   portionGrams: Double? = nil, customLabel: String? = nil,
+                   brand: String = "", categories: [String] = []) -> String {
     let q = formatQty(qty)
     if unit == .gramme { return "\(q) g" }
     let label = customLabel ?? unitDisplayLabel(unit, foodName: foodName, qty: qty)
-    let g = unit == .portion ? portionGrams : gramsPerUnit(unit, foodName: foodName)
+    let g = unit == .portion ? portionGrams : gramsPerUnit(unit, foodName: foodName, brand: brand, categories: categories)
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
@@ -901,5 +1131,5 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
 
 
 
-// Relance build : file macos-26 sans runner.
+
 

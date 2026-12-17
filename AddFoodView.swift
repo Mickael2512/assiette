@@ -237,13 +237,13 @@ struct AddFoodView: View {
         if let g = h.portionGrams, g != 100 {
             return "1 portion (\(Int(g)) g) : \(h.per100.scaled(g / 100).line)"
         }
-        if let w = unitWeight(for: h.name) {
+        if let w = unitWeight(for: h.name, brand: h.brand, categories: h.categories) {
             return "1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
         }
-        if let d = drinkDefault(for: h.name),
-           let g = gramsPerUnit(d.unit, foodName: h.name) {
+        if let d = drinkDefault(for: h.name, brand: h.brand, categories: h.categories),
+           let g = gramsPerUnit(d.unit, foodName: h.name, brand: h.brand, categories: h.categories) {
             let grams = d.qty * g
-            return "\(portionDetail(qty: d.qty, unit: d.unit, foodName: h.name)) : \(h.per100.scaled(grams / 100).line)"
+            return "\(portionDetail(qty: d.qty, unit: d.unit, foodName: h.name, brand: h.brand, categories: h.categories)) : \(h.per100.scaled(grams / 100).line)"
         }
         return "100 g : \(h.per100.line)"
     }
@@ -258,16 +258,17 @@ struct AddFoodView: View {
         let grams: Double
         if let g = h.portionGrams {
             qty = 1; unit = .portion; grams = g
-        } else if let w = unitWeight(for: h.name) {
+        } else if let w = unitWeight(for: h.name, brand: h.brand, categories: h.categories) {
             qty = 1; unit = .unite; grams = w
-        } else if let d = drinkDefault(for: h.name),
-                  let g = gramsPerUnit(d.unit, foodName: h.name) {
+        } else if let d = drinkDefault(for: h.name, brand: h.brand, categories: h.categories),
+                  let g = gramsPerUnit(d.unit, foodName: h.name, brand: h.brand, categories: h.categories) {
             qty = d.qty; unit = d.unit; grams = d.qty * g
         } else {
             qty = 100; unit = .gramme; grams = 100
         }
         let detail = portionDetail(qty: qty, unit: unit, foodName: h.name,
-                                   portionGrams: h.portionGrams)
+                                   portionGrams: h.portionGrams,
+                                   brand: h.brand, categories: h.categories)
         add(Cand(name: h.name,
                  detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
                  m: h.per100.scaled(grams / 100), source: h.source))
@@ -289,7 +290,7 @@ struct AddFoodView: View {
     /// que `gramsIn` continue de les extraire (favoris, récents).
     func pickedDetail() -> String {
         guard let p = picked else { return portionDetail(qty: qty, unit: unit, foodName: "") }
-        let d = portionDetail(qty: qty, unit: unit, foodName: p.name, portionGrams: p.portionGrams)
+        let d = portionDetail(qty: qty, unit: unit, foodName: p.name, portionGrams: p.portionGrams, brand: p.brand, categories: p.categories)
         return p.brand.isEmpty ? d : "\(p.brand) · \(d)"
     }
 
@@ -452,7 +453,7 @@ struct AddFoodView: View {
     var portionGrams: Double {
         guard let p = picked else { return 0 }
         if unit == .portion { return qty * (p.portionGrams ?? 0) }
-        return qty * (gramsPerUnit(unit, foodName: p.name) ?? 0)
+        return qty * (gramsPerUnit(unit, foodName: p.name, brand: p.brand, categories: p.categories) ?? 0)
     }
 
     /// Macros de la portion choisie, calculées depuis les grammes.
@@ -466,9 +467,9 @@ struct AddFoodView: View {
     func resetQuantity() {
         if let p = picked, p.portionGrams != nil {
             qty = 1; unit = .portion
-        } else if let p = picked, unitWeight(for: p.name) != nil {
+        } else if let p = picked, unitWeight(for: p.name, brand: p.brand, categories: p.categories) != nil {
             qty = 1; unit = .unite
-        } else if let p = picked, let d = drinkDefault(for: p.name) {
+        } else if let p = picked, let d = drinkDefault(for: p.name, brand: p.brand, categories: p.categories) {
             qty = d.qty; unit = d.unit
         } else {
             qty = 100; unit = .gramme
@@ -682,7 +683,7 @@ struct AddFoodView: View {
                             defaultQuantity(for: newUnit)
                             unit = newUnit
                         })) {
-                            ForEach(availableUnits(for: p.name, portionGrams: p.portionGrams)) { u in
+                            ForEach(availableUnits(for: p.name, portionGrams: p.portionGrams, brand: p.brand, categories: p.categories)) { u in
                                 Text(unitDisplayLabel(u, foodName: p.name)).tag(u)
                             }
                         }
@@ -965,6 +966,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

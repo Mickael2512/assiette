@@ -95,7 +95,7 @@ struct EntryQuantity {
                                  unitLabel: g[2].trimmingCharacters(in: .whitespaces),
                                  gramsPerUnit: grams / q, initialQuantity: q)
         }
-        if let g = groups("^\(num)\\s+(c\\. à café|c\\. à soupe|tasses?|verres?|portions?|unités?|fruits?|tranches?|pots?|gousses?|biscuits?|ml)$") {
+        if let g = groups("^\(num)\\s+(c\\. à café|c\\. à soupe|tasses?|verres?|canettes?|portions?|unités?|fruits?|tranches?|pots?|gousses?|biscuits?|ml)$") {
             return EntryQuantity(mode: .unit, prefix: prefix, unitLabel: g[2],
                                  gramsPerUnit: nil, initialQuantity: value(g[1]))
         }
@@ -185,6 +185,14 @@ struct EditEntryView: View {
 
     var initialUnit: PortionUnit { Self.unit(for: parsed) }
 
+    /// Marque relue dans le préfixe du détail (« Monster Energy · 100 g ») :
+    /// elle reclasse les boissons de marque en édition comme à l'ajout
+    /// (« RedBull Orange » ne redevient pas un fruit).
+    var entryBrand: String {
+        parsed.prefix.replacingOccurrences(of: " · ", with: "")
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     /// Grammes par unité, en gardant la valeur exacte du détail quand
     /// l'unité est celle d'origine (« 1 fruit (2 g) » : 2 g, pas l'estimation).
     func gpu(for u: PortionUnit) -> Double? {
@@ -195,7 +203,7 @@ struct EditEntryView: View {
             return nil
         }
         if u == .unite, initialUnit == .unite, let g = parsed.gramsPerUnit { return g }
-        return gramsPerUnit(u, foodName: entry.name)
+        return gramsPerUnit(u, foodName: entry.name, brand: entryBrand)
     }
 
     /// Poids total d'origine en grammes, quand il est connu.
@@ -223,7 +231,8 @@ struct EditEntryView: View {
     var units: [PortionUnit] {
         if parsed.mode == .portions { return [.portion] }
         var list = availableUnits(for: entry.name,
-                                  portionGrams: initialUnit == .portion ? gpu(for: .portion) : nil)
+                                  portionGrams: initialUnit == .portion ? gpu(for: .portion) : nil,
+                                  brand: entryBrand)
         if !list.contains(initialUnit) { list.insert(initialUnit, at: 0) }
         return list
     }
@@ -363,11 +372,12 @@ struct EditEntryView: View {
         let detail = parsed.prefix + portionDetail(qty: qty, unit: unit,
                                                    foodName: entry.name,
                                                    portionGrams: gpu(for: .portion),
-                                                   customLabel: custom)
+                                                   customLabel: custom, brand: entryBrand)
         store.update(Entry(id: entry.id, date: entry.date, meal: entry.meal,
                            name: entry.name, detail: detail,
                            m: newMacros, source: entry.source))
         dismiss()
     }
 }
+
 

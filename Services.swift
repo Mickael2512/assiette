@@ -120,6 +120,10 @@ struct OFFResult: Identifiable {
     /// Popularité en ligne (nombre de scans uniques), quand elle est
     /// connue : petit bonus de classement, jamais affichée.
     var popularity: Int = 0
+    /// Catégories produit canoniques Open Food Facts (« en:energy-drinks »…) :
+    /// servent à classer les boissons même quand ni le nom ni la marque
+    /// ne contiennent de mot de boisson. Jamais affichées.
+    var categories: [String] = []
 }
 
 /// Cache mémoire des résultats en ligne, local à l'appareil : une même
@@ -336,7 +340,7 @@ enum FoodDB {
             var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
             var items: [(String, String)] = [("q", q), ("page_size", "50"),
                 ("langs", FoodCountry.offLanguage),
-                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")]
+                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")]
             if popular { items.append(("sort_by", "-unique_scans_n")) }
             c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
             var r = URLRequest(url: c.url!); r.timeoutInterval = 12
@@ -401,7 +405,8 @@ enum FoodDB {
                     ? servingQty.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil } : nil
                 return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
                                  brand: brands, per100: m, portionGrams: portion,
-                                 popularity: popularity)
+                                 popularity: popularity,
+                                 categories: p["categories_tags"] as? [String] ?? [])
             }
         }
         async let relevant = fetch(popular: false)
@@ -621,3 +626,4 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
