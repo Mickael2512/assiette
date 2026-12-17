@@ -16,6 +16,12 @@ struct AddFoodView: View {
     @State private var cands: [Cand] = []
     @State private var hits: [OFFResult] = []
     @State private var picked: OFFResult?
+    /// Ligne dont la fiche quantité est dépliée, à son emplacement
+    /// dans la liste (accordéon) : « hit:<id> », « fav:<id> » ou
+    /// « custom:<id> ». Nil = fiche en section séparée (repli).
+    /// Toucher une autre ligne replie celle-ci et déplie la nouvelle ;
+    /// retoucher la même ligne la replie.
+    @State private var pickedRowID: String?
     /// Quantité et unité de la portion choisie (défaut : 100 g).
     @State private var qty: Double = 100
     @State private var unit: PortionUnit = .gramme
@@ -161,6 +167,7 @@ struct AddFoodView: View {
         // le bouton « Terminé (n) » le referme.
         addedCount += 1
         picked = nil
+        pickedRowID = nil
     }
     func run(_ job: @escaping () async throws -> Void) {
         busy = true; err = ""
@@ -223,7 +230,7 @@ struct AddFoodView: View {
                 if explicit && generation == searchGeneration { busy = false }
                 return
             }
-            hits = merged; cands = []; picked = nil
+            hits = merged; cands = []; picked = nil; pickedRowID = nil
             if explicit { busy = false }
             if let offError {
                 let cause = Self.isNetworkError(offError)
@@ -264,7 +271,7 @@ struct AddFoodView: View {
     func lookup(_ code: String) {
         run {
             do {
-                if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; cands = []; resetQuantity() }
+                if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; pickedRowID = "hit:\(r.id)"; cands = []; resetQuantity() }
                 else { err = "Produit introuvable." }
             } catch {
                 err = Self.isNetworkError(error)
@@ -391,12 +398,21 @@ struct AddFoodView: View {
     /// Toucher un favori ouvre le sélecteur de quantité comme un résultat OFF
     /// quand sa portion s'exprime en grammes, sinon l'ajoute directement.
     func pickFavorite(_ f: FavFood) {
+        if pickedRowID == "fav:\(f.id)", picked != nil {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                picked = nil; pickedRowID = nil
+            }
+            return
+        }
         let brand = f.brand ?? ""
         let cats = mergedFoodCategories(f.categories ?? [], name: f.name, brand: brand)
         if let g = gramsIn(f.detail), g > 0 {
-            picked = OFFResult(name: f.name, brand: brand,
-                               per100: f.m.scaled(100 / g), source: f.source,
-                               portionGrams: f.portionGrams, categories: cats, info: f.info)
+            withAnimation(.easeInOut(duration: 0.25)) {
+                picked = OFFResult(name: f.name, brand: brand,
+                                   per100: f.m.scaled(100 / g), source: f.source,
+                                   portionGrams: f.portionGrams, categories: cats, info: f.info)
+                pickedRowID = "fav:\(f.id)"
+            }
             resetQuantity()
         } else {
             add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source,
@@ -506,6 +522,17 @@ struct AddFoodView: View {
         "complement",
     ]
 
+    /// Formes dérivées d'une marque (le biscuit, le cookie, le
+    /// croissant au Nutella…) : reléguées quand on cherche la marque
+    /// seule, jamais quand la forme est tapée dans la requête.
+    private static let derivativeFormWords: Set<String> = [
+        "biscuit", "biscuits", "cookie", "cookies", "croissant",
+        "croissants", "crepe", "crepes", "gaufre", "gaufres", "glace",
+        "glaces", "barre", "barres", "cereale", "cereales", "boisson",
+        "gateau", "gateaux", "bonbon", "bonbons", "muffin", "muffins",
+        "donut", "donuts", "beignet", "beignets", "cake",
+    ]
+
     nonisolated static func rankedCiqual(_ q: String,
                                          ctx: SearchContext) -> [OFFResult] {
         let nq = normalizeFoodName(q).trimmingCharacters(in: .whitespaces)
@@ -578,11 +605,49 @@ struct AddFoodView: View {
                 score += 6
             }
             score -= personalBonus(name: r.name, brand: r.brand, ctx: ctx)
+            let brandWords = Set(searchTokens(r.brand))
+            // Requête = la marque seule (« nutella », « red bull ») :
+            // c'est le produit principal de la marque qui est cherché,
+            // pas ses dérivés. Avant, tous les produits de la marque
+            // avaient presque le même score et les biscuits/cookies
+            // passaient devant la pâte à tartiner (capture build 111).
+            let brandQuery = !brandWords.isEmpty
+                && (queryWords.isSubset(of: brandWords)
+                    || brandWords.isSubset(of: queryWords)
+                    || queryWords.sorted().joined()
+                        == brandWords.sorted().joined())
             if r.popularity > 0 {
-                score -= min(4, log10(Double(r.popularity) + 1) * 0.8)
+                // Scans réels : petit bonus en général, différenciation
+                // forte entre produits d'une même marque cherchée (le
+                // produit principal est de loin le plus scanné).
+                score -= brandQuery
+                    ? min(13, log10(Double(r.popularity) + 1) * 2.2)
+                    : min(4, log10(Double(r.popularity) + 1) * 0.8)
+            }
+            if brandQuery {
+                // Formes dérivées (biscuit, cookie, croissant, crêpe…)
+                // reléguées quand la requête ne les demande pas ;
+                // « nutella biscuits » tapé explicitement n'est pas
+                // pénalisé.
+                let nameWords = Set(searchTokens(r.name))
+                if !nameWords.intersection(Self.derivativeFormWords).isEmpty,
+                   queryWords.intersection(Self.derivativeFormWords).isEmpty {
+                    score += 12
+                }
+                // Produit principal à tartiner : le descripteur dans le
+                // nom vaut plus que la seule catégorie.
+                if !queryWords.contains("tartiner") {
+                    if nameWords.contains("tartiner")
+                        || nameWords.contains("spread")
+                        || nameWords.contains("spreads") {
+                        score -= 8
+                    } else if categoryText.contains("tartiner")
+                        || categoryText.contains("spread") {
+                        score -= 4
+                    }
+                }
             }
             if combinedRank < foodNameRank(name: r.name, query: q) { score -= 6 }
-            let brandWords = Set(searchTokens(r.brand))
             if !brandWords.isEmpty, !brandWords.intersection(queryWords).isEmpty {
                 score -= 12
             }
@@ -635,10 +700,11 @@ struct AddFoodView: View {
                 actionTiles
                 if mode == 1 { photoModeButtons } else { searchSection }
                 statusRows
-                // Ajustement de quantité juste sous la recherche : toucher
-                // le nom d'un produit l'ouvre ici, bien visible, avant
-                // l'ajout. Le bouton + de chaque ligne reste l'ajout
-                // rapide à la quantité par défaut.
+                // Fiche quantité en accordéon à l'emplacement de la
+                // ligne touchée (voir hitRows) ; cette section ne sert
+                // plus que de repli quand la fiche n'a pas de ligne
+                // dans la liste. Le bouton + de chaque ligne reste
+                // l'ajout rapide à la quantité par défaut.
                 quantitySection
                 // Perso et favoris correspondants, visibles aussi
                 // pendant la recherche, avant les résultats des bases.
@@ -677,7 +743,7 @@ struct AddFoodView: View {
                 guard q.count >= 3 || (isCJK && q.count >= 1) else {
                     searchTask?.cancel()
                     searchGeneration += 1
-                    hits = []; err = ""; return
+                    hits = []; err = ""; pickedRowID = nil; return
                 }
                 scheduleSearch(q, debounce: true, explicit: false)
             }
@@ -786,56 +852,101 @@ struct AddFoodView: View {
     /// Sélecteur de quantité pour l'aliment choisi : unité (g, ml, cuillères,
     /// tasse, unité) + stepper adapté à l'unité. Les macros sont calculées
     /// depuis les grammes ; changer d'unité convertit la quantité (même poids).
+    /// Affiché en accordéon sous la ligne touchée (résultats, favoris,
+    /// aliments perso) ; cette section séparée ne sert que de repli
+    /// quand la fiche n'a pas de ligne dans la liste.
     @ViewBuilder private var quantitySection: some View {
-        if let p = picked {
+        if let p = picked, pickedRowID == nil {
             Section("Quantité") {
-                let parts = splitName(p.name)
-                Text(parts.short).font(.inter(.body))
-                if let qualifier = parts.qualifier {
-                    Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
-                }
-                if !p.brand.isEmpty {
-                    Text(p.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
-                }
-                FoodInfoView(per100: p.per100, info: p.info,
-                             isDrink: isDrink(p.name, brand: p.brand, categories: p.categories))
-                HStack {
-                    Text("Unité")
-                    Spacer()
-                    Menu {
-                        Picker("Unité", selection: Binding(get: { unit }, set: { newUnit in
-                            defaultQuantity(for: newUnit)
-                            unit = newUnit
-                        })) {
-                            ForEach(availableUnits(for: p.name, portionGrams: p.portionGrams, brand: p.brand, categories: p.categories)) { u in
-                                Text(unitDisplayLabel(u, foodName: p.name, brand: p.brand, categories: p.categories)).tag(u)
-                            }
-                        }
-                    } label: {
-                        Label(unitDisplayLabel(unit, foodName: p.name, qty: qty, brand: p.brand, categories: p.categories), systemImage: "chevron.up.chevron.down")
+                quantityControls(p, showHeader: true)
+            }
+        }
+    }
+
+    /// Fiche dépliée sous une ligne : infos aliment, unité, quantité,
+    /// macros et bouton d'ajout, à l'emplacement de la ligne.
+    @ViewBuilder func expandedQuantity(rowID: String) -> some View {
+        if pickedRowID == rowID, let p = picked {
+            Divider()
+            quantityControls(p, showHeader: false)
+        }
+    }
+
+    /// Chevron d'accordéon d'une ligne (décoratif : c'est la ligne
+    /// entière, nom compris, qui déplie/replie au toucher).
+    func accordionChevron(rowID: String) -> some View {
+        Image(systemName: "chevron.down")
+            .font(.inter(.caption, .semibold))
+            .foregroundStyle(Palette.muted)
+            .rotationEffect(.degrees(pickedRowID == rowID ? 180 : 0))
+            .accessibilityHidden(true)
+    }
+
+    /// Bascule accordéon d'un résultat : même ligne retouchée =
+    /// repli, autre ligne = repli de l'ancienne, dépli de la nouvelle.
+    func togglePick(rowID: String, result: OFFResult) {
+        if pickedRowID == rowID, picked != nil {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                picked = nil; pickedRowID = nil
+            }
+        } else {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                picked = result; pickedRowID = rowID
+            }
+            resetQuantity()
+        }
+    }
+
+    @ViewBuilder func quantityControls(_ p: OFFResult, showHeader: Bool) -> some View {
+        if showHeader {
+            let parts = splitName(p.name)
+            Text(parts.short).font(.inter(.body))
+            if let qualifier = parts.qualifier {
+                Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
+            }
+            if !p.brand.isEmpty {
+                Text(p.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
+            }
+        } else {
+            Text("Quantité").font(.inter(.caption, .semibold)).foregroundStyle(Palette.muted)
+        }
+        FoodInfoView(per100: p.per100, info: p.info,
+                     isDrink: isDrink(p.name, brand: p.brand, categories: p.categories))
+        HStack {
+            Text("Unité")
+            Spacer()
+            Menu {
+                Picker("Unité", selection: Binding(get: { unit }, set: { newUnit in
+                    defaultQuantity(for: newUnit)
+                    unit = newUnit
+                })) {
+                    ForEach(availableUnits(for: p.name, portionGrams: p.portionGrams, brand: p.brand, categories: p.categories)) { u in
+                        Text(unitDisplayLabel(u, foodName: p.name, brand: p.brand, categories: p.categories)).tag(u)
                     }
                 }
-                // Quantité modifiable au tap sur le nombre, ou au stepper.
-                HStack(spacing: 8) {
-                    TextField("Quantité", value: $qty, format: .number)
-                        .keyboardType(.decimalPad)
-                        .font(.inter(.title3, .semibold))
-                        .frame(width: 90)
-                        .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
-                    Text(unitDisplayLabel(unit, foodName: p.name, qty: qty, brand: p.brand, categories: p.categories)).foregroundStyle(Palette.muted)
-                    Spacer()
-                    Stepper("", value: $qty, in: unit.range, step: unit.step)
-                        .labelsHidden()
-                }
-                Text("\(Int(portionGrams.rounded())) g · \(portionMacros.line)")
-                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
-                Button("Ajouter \(splitName(p.name).short)") {
-                    add(Cand(name: p.name, detail: pickedDetail(),
-                             m: portionMacros, source: p.source,
-                             brand: p.brand, categories: p.categories,
-                             portionGrams: p.portionGrams, info: p.info))
-                }
+            } label: {
+                Label(unitDisplayLabel(unit, foodName: p.name, qty: qty, brand: p.brand, categories: p.categories), systemImage: "chevron.up.chevron.down")
             }
+        }
+        // Quantité modifiable au tap sur le nombre, ou au stepper.
+        HStack(spacing: 8) {
+            TextField("Quantité", value: $qty, format: .number)
+                .keyboardType(.decimalPad)
+                .font(.inter(.title3, .semibold))
+                .frame(width: 90)
+                .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
+            Text(unitDisplayLabel(unit, foodName: p.name, qty: qty, brand: p.brand, categories: p.categories)).foregroundStyle(Palette.muted)
+            Spacer()
+            Stepper("", value: $qty, in: unit.range, step: unit.step)
+                .labelsHidden()
+        }
+        Text("\(Int(portionGrams.rounded())) g · \(portionMacros.line)")
+            .font(.inter(.caption)).foregroundStyle(Palette.muted)
+        Button("Ajouter \(splitName(p.name).short)") {
+            add(Cand(name: p.name, detail: pickedDetail(),
+                     m: portionMacros, source: p.source,
+                     brand: p.brand, categories: p.categories,
+                     portionGrams: p.portionGrams, info: p.info))
         }
     }
 
@@ -914,6 +1025,7 @@ struct AddFoodView: View {
         if mode == 0 && !favoriteMatches.isEmpty {
             Section("Favoris") {
                 ForEach(favoriteMatches) { f in
+                    VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Button { pickFavorite(f) } label: {
                             VStack(alignment: .leading) {
@@ -922,12 +1034,18 @@ struct AddFoodView: View {
                             }
                         }
                         Spacer()
+                        accordionChevron(rowID: "fav:\(f.id)")
                         Text("\(Int(f.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
-                        Button { store.removeFavorite(f.id) } label: {
+                        Button {
+                            if pickedRowID == "fav:\(f.id)" { picked = nil; pickedRowID = nil }
+                            store.removeFavorite(f.id)
+                        } label: {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
                         .accessibilityLabel(String(format: String(localized: "Retirer %@ des favoris"), f.name))
                         plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams, info: f.info)) }
+                    }
+                    expandedQuantity(rowID: "fav:\(f.id)")
                     }
                 }
             }
@@ -939,13 +1057,14 @@ struct AddFoodView: View {
         if mode == 0 && (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !customMatches.isEmpty) {
             Section("Mes aliments") {
                 ForEach(customMatches) { cf in
+                    VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Button {
-                            picked = OFFResult(name: cf.name, brand: cf.brand ?? "",
+                            togglePick(rowID: "custom:\(cf.id)",
+                                       result: OFFResult(name: cf.name, brand: cf.brand ?? "",
                                                per100: cf.per100, source: "Mes aliments",
                                                portionGrams: cf.portionGrams,
-                                               categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? ""))
-                            resetQuantity()
+                                               categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? "")))
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(cf.name).font(.inter(.body)).foregroundStyle(.primary)
@@ -960,6 +1079,7 @@ struct AddFoodView: View {
                             }
                         }
                         Spacer()
+                        accordionChevron(rowID: "custom:\(cf.id)")
                         starButton(name: cf.name, source: "Mes aliments",
                                    fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments",
                                                 brand: cf.brand,
@@ -972,9 +1092,16 @@ struct AddFoodView: View {
                                                categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? "")))
                         }
                     }
+                    expandedQuantity(rowID: "custom:\(cf.id)")
+                    }
                 }
                 .onDelete { offsets in
-                    for i in offsets { store.removeCustomFood(customMatches[i].id) }
+                    for i in offsets {
+                        if pickedRowID == "custom:\(customMatches[i].id)" {
+                            picked = nil; pickedRowID = nil
+                        }
+                        store.removeCustomFood(customMatches[i].id)
+                    }
                 }
                 if customMatches.isEmpty {
                     Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1012,11 +1139,16 @@ struct AddFoodView: View {
         }
     }
 
-    /// Résultats de recherche (CIQUAL / Open Food Facts).
+    /// Résultats de recherche (CIQUAL / Open Food Facts). Toucher un
+    /// produit déplie sa fiche quantité à son emplacement dans la
+    /// liste (accordéon) ; toucher un autre produit replie celle-ci,
+    /// retoucher le même la replie. Avant, la fiche s'ouvrait en
+    /// section séparée tout en haut, loin de la ligne touchée.
     @ViewBuilder private var hitRows: some View {
         ForEach(hits) { h in
+            VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button { picked = h; resetQuantity() } label: {
+                Button { togglePick(rowID: "hit:\(h.id)", result: h) } label: {
                     let parts = splitName(h.name)
                     VStack(alignment: .leading) {
                         Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
@@ -1030,9 +1162,12 @@ struct AddFoodView: View {
                     }
                 }
                 Spacer()
+                accordionChevron(rowID: "hit:\(h.id)")
                 starButton(name: h.name, source: h.source,
                            fav: favorite(for: h))
                 plusButton { quickAdd(h) }
+            }
+            expandedQuantity(rowID: "hit:\(h.id)")
             }
         }
     }
@@ -1154,6 +1289,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

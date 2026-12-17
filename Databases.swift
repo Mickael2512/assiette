@@ -40,7 +40,25 @@ extension FoodDB {
     /// pomme pêche »), abréviations développées (SSA = sans sucres ajoutés).
     static func clearName(_ raw: String, generic: String?, categories: [String]) -> String {
         var name = raw.trimmingCharacters(in: .whitespaces)
-        if let g = generic?.trimmingCharacters(in: .whitespaces), g.count > name.count + 4 { name = g }
+        if let g = generic?.trimmingCharacters(in: .whitespaces), g.count > name.count + 4 {
+            // Ne jamais perdre le nom du produit au profit de la seule
+            // dénomination générique : « Nutella » devenait « Pâte à
+            // tartiner aux noisettes et au cacao », sans le mot cherché,
+            // et le produit principal tombait derrière les biscuits et
+            // cookies de la même marque (capture build 111). Le nom
+            // reste en tête, la dénomination suit en précision :
+            // « Nutella, Pâte à tartiner aux noisettes et au cacao ».
+            // Formes normalisées entourées d'espaces : la comparaison
+            // se fait en mots entiers, pas en sous-chaîne.
+            let nName = normalizeFoodName(name)
+            let nGeneric = normalizeFoodName(g)
+            if nGeneric.contains(nName) {
+                name = g
+            } else if !nName.contains(nGeneric),
+                      name.contains(where: { $0.isLetter }) {
+                name = name + ", " + g
+            }
+        }
         name = name.replacingOccurrences(of: " SSA", with: " sans sucres ajoutés")
                    .replacingOccurrences(of: "SSa", with: "sans sucres ajoutés")
         let map = ["Compotes": "Compote", "Yaourts": "Yaourt", "Fromages blancs": "Fromage blanc",
@@ -329,6 +347,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 
