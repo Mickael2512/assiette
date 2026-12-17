@@ -39,7 +39,7 @@ struct AddFoodView: View {
 
     /// Aliments déjà saisis, triés par fréquence puis par récence (5 maximum).
     var recents: [Cand] {
-        struct R { var name: String; var count: Int; var last: Date; var detail: String; var m: Macros; var source: String; var brand: String; var categories: [String]; var portionGrams: Double? }
+        struct R { var name: String; var count: Int; var last: Date; var detail: String; var m: Macros; var source: String; var brand: String; var categories: [String]; var portionGrams: Double?; var info: FoodInfo? }
         var dict: [String: R] = [:]
         for e in store.entries {
             // Même nom, marques différentes = aliments différents.
@@ -50,21 +50,21 @@ struct AddFoodView: View {
                 if e.date >= r.last {
                     r.last = e.date; r.detail = e.detail; r.m = e.m; r.source = e.source
                     r.brand = e.brand ?? ""; r.categories = e.categories ?? []
-                    r.portionGrams = e.portionGrams
+                    r.portionGrams = e.portionGrams; r.info = e.info
                 }
                 dict[key] = r
             } else {
                 dict[key] = R(name: e.name, count: 1, last: e.date, detail: e.detail,
                               m: e.m, source: e.source, brand: e.brand ?? "",
                               categories: e.categories ?? [],
-                              portionGrams: e.portionGrams)
+                              portionGrams: e.portionGrams, info: e.info)
             }
         }
         return dict.values.sorted { ($0.count, $0.last) > ($1.count, $1.last) }.prefix(5)
             .map { Cand(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source,
                         brand: $0.brand,
                         categories: mergedFoodCategories($0.categories, name: $0.name, brand: $0.brand),
-                        portionGrams: $0.portionGrams) }
+                        portionGrams: $0.portionGrams, info: $0.info) }
     }
 
     // MARK: - Personnalisation locale (sans compte, sans envoi)
@@ -137,7 +137,7 @@ struct AddFoodView: View {
     }
     func confirmAdd(_ c: Cand) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source, brand: c.brand.isEmpty ? nil : c.brand, categories: c.categories.isEmpty ? nil : c.categories, portionGrams: c.portionGrams))
+        store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source, brand: c.brand.isEmpty ? nil : c.brand, categories: c.categories.isEmpty ? nil : c.categories, portionGrams: c.portionGrams, info: c.info))
         // Ajout multiple : l'écran reste ouvert pour enchaîner les aliments,
         // le bouton « Terminé (n) » le referme.
         addedCount += 1
@@ -281,7 +281,7 @@ struct AddFoodView: View {
                  detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
                  m: h.per100.scaled(d.grams / 100), source: h.source,
                  brand: h.brand, categories: h.categories,
-                 portionGrams: h.portionGrams))
+                 portionGrams: h.portionGrams, info: h.info))
     }
 
     /// Nom court + précision : « Banane, chair sans peau, crue » donne
@@ -324,12 +324,12 @@ struct AddFoodView: View {
         if let g = gramsIn(f.detail), g > 0 {
             picked = OFFResult(name: f.name, brand: brand,
                                per100: f.m.scaled(100 / g), source: f.source,
-                               portionGrams: f.portionGrams, categories: cats)
+                               portionGrams: f.portionGrams, categories: cats, info: f.info)
             resetQuantity()
         } else {
             add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source,
                      brand: brand, categories: cats,
-                     portionGrams: f.portionGrams))
+                     portionGrams: f.portionGrams, info: f.info))
         }
     }
 
@@ -699,6 +699,8 @@ struct AddFoodView: View {
                 if !p.brand.isEmpty {
                     Text(p.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
                 }
+                FoodInfoView(per100: p.per100, info: p.info,
+                             isDrink: isDrink(p.name, brand: p.brand, categories: p.categories))
                 HStack {
                     Text("Unité")
                     Spacer()
@@ -733,7 +735,7 @@ struct AddFoodView: View {
                     add(Cand(name: p.name, detail: pickedDetail(),
                              m: portionMacros, source: p.source,
                              brand: p.brand, categories: p.categories,
-                             portionGrams: p.portionGrams))
+                             portionGrams: p.portionGrams, info: p.info))
                 }
             }
         }
@@ -827,7 +829,7 @@ struct AddFoodView: View {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
                         .accessibilityLabel(String(format: String(localized: "Retirer %@ des favoris"), f.name))
-                        plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams)) }
+                        plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams, info: f.info)) }
                     }
                 }
             }
@@ -952,7 +954,7 @@ struct AddFoodView: View {
                        m: h.per100.scaled(d.grams / 100), source: h.source,
                        brand: h.brand.isEmpty ? nil : h.brand,
                        categories: h.categories,
-                       portionGrams: h.portionGrams)
+                       portionGrams: h.portionGrams, info: h.info)
     }
 
     /// Candidats IA avec sélecteur de portion.
@@ -970,7 +972,7 @@ struct AddFoodView: View {
                         add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
                                  m: c.m.scaled(factor), source: c.source,
                                  brand: c.brand, categories: c.categories,
-                                 portionGrams: c.portionGrams))
+                                 portionGrams: c.portionGrams, info: c.info))
                     }.buttonStyle(.borderedProminent)
                 }
                 HStack(spacing: 6) {
@@ -1054,6 +1056,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

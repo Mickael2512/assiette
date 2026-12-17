@@ -136,7 +136,7 @@ struct TodayView: View {
     }
     func copyYesterday() {
         for e in yesterdayEntries {
-            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams))
+            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams, info: e.info))
         }
     }
 
@@ -302,7 +302,7 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                     .swipeActions(edge: .leading) {
                         Button {
-                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams))
+                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams, info: e.info))
                         } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
                         .tint(Palette.primary)
                     }
@@ -770,6 +770,7 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 

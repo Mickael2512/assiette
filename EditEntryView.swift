@@ -313,6 +313,14 @@ struct EditEntryView: View {
                         Spacer()
                     }
                 }
+                if let g = initialGrams, g > 0 {
+                    Section("Infos aliment") {
+                        FoodInfoView(per100: entry.m.scaled(100 / g),
+                                     info: entry.info,
+                                     isDrink: isDrink(entry.name, brand: entryBrand,
+                                                      categories: entryCategories))
+                    }
+                }
                 Section("Valeurs") {
                     macroLine("Calories", "\(Int(newMacros.kcal.rounded())) kcal")
                     macroLine("Protéines", "\(fr1(newMacros.p)) g")
@@ -393,9 +401,10 @@ struct EditEntryView: View {
                            name: entry.name, detail: detail,
                            m: newMacros, source: entry.source,
                            brand: entry.brand, categories: entryCategories,
-                           portionGrams: entry.portionGrams))
+                           portionGrams: entry.portionGrams, info: entry.info))
         dismiss()
     }
 }
+
 
 

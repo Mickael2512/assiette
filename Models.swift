@@ -540,16 +540,21 @@ struct Entry: Codable, Identifiable {
     var brand: String?
     var categories: [String]?
     var portionGrams: Double?
+    /// Scores/allergènes/additifs/labels connus de la fiche produit,
+    /// affichés au détail. Optionnel : anciennes entrées inchangées.
+    var info: FoodInfo?
 
     init(id: UUID = UUID(), date: Date, meal: Meal, name: String, detail: String, m: Macros, source: String,
-         brand: String? = nil, categories: [String]? = nil, portionGrams: Double? = nil) {
+         brand: String? = nil, categories: [String]? = nil, portionGrams: Double? = nil,
+         info: FoodInfo? = nil) {
         self.id = id; self.date = date; self.meal = meal
         self.name = name; self.detail = detail; self.m = m; self.source = source
         self.brand = brand; self.categories = categories
         self.portionGrams = portionGrams
+        self.info = (info?.isEmpty == true) ? nil : info
     }
 
-    enum CodingKeys: String, CodingKey { case id, date, meal, name, detail, m, source, brand, categories, portionGrams }
+    enum CodingKeys: String, CodingKey { case id, date, meal, name, detail, m, source, brand, categories, portionGrams, info }
 
     /// Un ancien journal pouvait stocker le repas en texte libre : on le
     /// migre vers le créneau structuré (mots-clés, sinon heure de l'entrée).
@@ -572,6 +577,7 @@ struct Entry: Codable, Identifiable {
         brand = try c.decodeIfPresent(String.self, forKey: .brand)
         categories = try c.decodeIfPresent([String].self, forKey: .categories)
         portionGrams = try c.decodeIfPresent(Double.self, forKey: .portionGrams)
+        info = try c.decodeIfPresent(FoodInfo.self, forKey: .info)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -586,6 +592,7 @@ struct Entry: Codable, Identifiable {
         try c.encodeIfPresent(brand, forKey: .brand)
         try c.encodeIfPresent(categories, forKey: .categories)
         try c.encodeIfPresent(portionGrams, forKey: .portionGrams)
+        try c.encodeIfPresent(info, forKey: .info)
     }
 }
 
@@ -631,6 +638,7 @@ struct Cand: Identifiable {
     var brand: String = ""
     var categories: [String] = []
     var portionGrams: Double? = nil
+    var info: FoodInfo? = nil
 }
 
 /// Aliment créé par l'utilisateur (valeurs pour 100 g).
@@ -659,6 +667,7 @@ struct FavFood: Codable, Identifiable, Hashable {
     var brand: String?
     var categories: [String]?
     var portionGrams: Double?
+    var info: FoodInfo?
 }
 
 /// Un aliment d'un repas type : nom, quantité, macros et source, copiés
@@ -671,6 +680,7 @@ struct SavedMealItem: Codable {
     var brand: String?
     var categories: [String]?
     var portionGrams: Double?
+    var info: FoodInfo?
 }
 
 /// Un repas type, enregistré depuis un créneau du journal : il se réajoute
@@ -1176,14 +1186,14 @@ private struct LossyArray<Element: Decodable>: Decodable {
     /// Enregistre le contenu d'un créneau comme repas type réutilisable.
     func saveMeal(name: String, from entries: [Entry]) {
         guard !entries.isEmpty else { return }
-        let items = entries.map { SavedMealItem(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source, brand: $0.brand, categories: $0.categories, portionGrams: $0.portionGrams) }
+        let items = entries.map { SavedMealItem(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source, brand: $0.brand, categories: $0.categories, portionGrams: $0.portionGrams, info: $0.info) }
         savedMeals.append(SavedMeal(name: name, items: items))
         save()
     }
     /// Ajoute tous les aliments d'un repas type dans un créneau (une entrée par aliment).
     func addSavedMeal(_ meal: SavedMeal, date: Date, to: Meal) {
         for item in meal.items {
-            add(Entry(date: date, meal: to, name: item.name, detail: item.detail, m: item.m, source: item.source, brand: item.brand, categories: item.categories, portionGrams: item.portionGrams))
+            add(Entry(date: date, meal: to, name: item.name, detail: item.detail, m: item.m, source: item.source, brand: item.brand, categories: item.categories, portionGrams: item.portionGrams, info: item.info))
         }
     }
     func removeSavedMeal(_ id: UUID) { savedMeals.removeAll { $0.id == id }; save() }
@@ -1270,5 +1280,6 @@ extension View {
         }
     }
 }
+
 
 

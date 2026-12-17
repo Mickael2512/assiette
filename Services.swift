@@ -126,6 +126,9 @@ struct OFFResult: Identifiable {
     /// quotidien et les aliments perso. Pilotent les unités logiques
     /// de toutes les familles d'aliments. Jamais affichées.
     var categories: [String] = []
+    /// Scores/allergènes/additifs/labels de la fiche, quand la source
+    /// les donne. Affichés au détail, jamais inventés.
+    var info: FoodInfo? = nil
 }
 
 /// Cache mémoire des résultats en ligne, local à l'appareil : une même
@@ -159,6 +162,48 @@ actor FoodResultCache {
 }
 
 enum FoodDB {
+    /// Infos produit d'une fiche : scores, allergènes, traces,
+    /// additifs, labels, analyse ingrédients. Recherche et scan
+    /// n'utilisent pas les mêmes noms de champs (recherche :
+    /// allergens/additives/labels/environmental_score_grade ; fiche :
+    /// allergens_tags/additives_tags/labels_tags/ecoscore_grade).
+    /// Grade inconnu (« unknown », « not-applicable ») = nil.
+    static func productInfo(_ p: [String: Any]) -> FoodInfo? {
+        func grade(_ keys: [String], allowed: Set<String>) -> String? {
+            for k in keys {
+                if let g = (p[k] as? String)?.lowercased(), allowed.contains(g) {
+                    return g
+                }
+            }
+            return nil
+        }
+        func tags(_ keys: [String]) -> [String]? {
+            for k in keys {
+                if let arr = p[k] as? [String], !arr.isEmpty { return arr }
+                if let one = p[k] as? String, !one.isEmpty {
+                    return one.split(separator: ",").map {
+                        $0.trimmingCharacters(in: .whitespaces)
+                    }.filter { !$0.isEmpty }
+                }
+            }
+            return nil
+        }
+        let novaRaw = (p["nova_group"] as? NSNumber)?.intValue
+            ?? Int(p["nova_group"] as? String ?? "")
+        let info = FoodInfo(
+            nutriscore: grade(["nutriscore_grade", "nutrition_grades"],
+                              allowed: ["a", "b", "c", "d", "e"]),
+            nova: novaRaw.flatMap { (1...4).contains($0) ? $0 : nil },
+            ecoscore: grade(["ecoscore_grade", "environmental_score_grade"],
+                            allowed: ["a", "b", "c", "d", "e", "f"]),
+            allergens: tags(["allergens_tags", "allergens"]),
+            traces: tags(["traces_tags", "traces"]),
+            additives: tags(["additives_tags", "additives"]),
+            labels: tags(["labels_tags", "labels"]),
+            analysis: tags(["ingredients_analysis_tags"]))
+        return info.isEmpty ? nil : info
+    }
+
     /// Toutes les catégories d'une fiche produit : tags canoniques,
     /// tags localisés, libellés localisés et groupes alimentaires,
     /// complétés par la catégorie déduite du nom/marque si la fiche
@@ -293,6 +338,7 @@ enum FoodDB {
             if m.g > 0 { score += 1 }
             if !r.brand.isEmpty { score += 1 }
             if r.portionGrams != nil { score += 1 }
+            if r.info != nil { score += 2 }
             score += min(3, Double(r.categories.count) * 0.25)
             if r.popularity > 0 { score += min(4, log10(Double(r.popularity) + 1)) }
             return score
@@ -345,6 +391,8 @@ enum FoodDB {
                 if winner.portionGrams == nil { winner.portionGrams = other.portionGrams }
                 if winner.brand.isEmpty { winner.brand = other.brand }
                 winner.popularity = max(winner.popularity, other.popularity)
+                winner.info = (winner.info ?? FoodInfo()).merged(with: other.info)
+                if winner.info?.isEmpty == true { winner.info = nil }
                 kept[i] = winner
             } else {
                 kept.append(r)
@@ -377,7 +425,7 @@ enum FoodDB {
             var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
             var items: [(String, String)] = [("q", q), ("page_size", "50"),
                 ("langs", FoodCountry.offLanguage),
-                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")]
+                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nova_group,environmental_score_grade,allergens,traces,additives,labels,ingredients_analysis_tags")]
             if popular { items.append(("sort_by", "-unique_scans_n")) }
             c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
             var r = URLRequest(url: c.url!); r.timeoutInterval = 12
@@ -447,7 +495,7 @@ enum FoodDB {
                 return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
                                  brand: brands, per100: m, portionGrams: portion,
                                  popularity: popularity,
-                                 categories: cats)
+                                 categories: cats, info: productInfo(p))
             }
         }
         async let relevant = fetch(popular: false)
@@ -667,4 +715,5 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
