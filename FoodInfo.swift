@@ -224,20 +224,24 @@ struct FoodInfoView: View {
         if !isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 if hasScores {
-                    HStack(spacing: 14) {
+                    HStack(alignment: .center, spacing: 18) {
                         if let g = info?.nutriscore {
-                            scoreBadge(title: "Nutri-Score", grade: g,
-                                       scale: ["a", "b", "c", "d", "e"])
+                            nutriScoreLogo(g)
                         }
-                        if let n = info?.nova {
-                            novaBadge(n)
-                        }
-                        if let g = info?.ecoscore {
-                            scoreBadge(title: String(localized: "Éco-score"), grade: g,
-                                       scale: ["a", "b", "c", "d", "e", "f"])
+                        if info?.nova != nil || info?.ecoscore != nil {
+                            VStack(alignment: .leading, spacing: 10) {
+                                if let n = info?.nova {
+                                    novaBadge(n)
+                                }
+                                if let g = info?.ecoscore {
+                                    scoreBadge(title: String(localized: "Éco-score"), grade: g,
+                                               scale: ["a", "b", "c", "d", "e", "f"])
+                                }
+                            }
                         }
                         Spacer()
                     }
+                    .padding(.vertical, 4)
                 }
                 if !levels.isEmpty {
                     VStack(alignment: .leading, spacing: 5) {
@@ -288,8 +292,26 @@ struct FoodInfoView: View {
         }
     }
 
-    /// Échelle A–E (ou A–F) en pastilles, lettre du produit en avant.
-    /// Affichage texte propre à assiette, pas le logo officiel.
+    /// Logo Nutri-Score officiel, module horizontal cerné (fond clair
+    /// de l'app), proportions d'origine conservées. Largeur 128 pt,
+    /// soit environ 45 mm sur iPhone : au-dessus du minimum charte.
+    /// Repli échelle maison uniquement si le grade est inconnu.
+    @ViewBuilder
+    func nutriScoreLogo(_ grade: String) -> some View {
+        if let image = NutriScoreLogo.image(grade: grade) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 128)
+                .accessibilityLabel("Nutri-Score \(grade.uppercased())")
+        } else {
+            scoreBadge(title: "Nutri-Score", grade: grade,
+                       scale: ["a", "b", "c", "d", "e"])
+        }
+    }
+
+    /// Échelle A–F en pastilles, lettre du produit en avant
+    /// (Éco-score, et repli Nutri-Score si grade inconnu).
     @ViewBuilder
     func scoreBadge(title: String, grade: String, scale: [String]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -425,3 +447,4 @@ struct FlowLayout: Layout {
         }
     }
 }
+
