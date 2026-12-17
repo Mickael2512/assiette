@@ -82,7 +82,7 @@ enum AI {
             "response_format": ["type": "json_object"],
             "temperature": 0.2,
         ]
-        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad(String(localized: String(localized: "L'IA n'a pas répondu, réessayez."))) }
+        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad(String(localized: "L'IA n'a pas répondu, réessayez.")) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
             req.setValue("f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f", forHTTPHeaderField: "x-app-token")
@@ -90,17 +90,17 @@ enum AI {
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let d: Data
         do { (d, _) = try await URLSession.shared.data(for: req) }
-        catch is URLError { throw AIError.bad(String(localized: String(localized: "Pas de connexion, vérifiez le réseau et réessayez."))) }
-        catch { throw AIError.bad(String(localized: String(localized: "L'IA n'a pas répondu, réessayez."))) }
-        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad(String(localized: String(localized: "Réponse invalide."))) }
+        catch is URLError { throw AIError.bad(String(localized: "Pas de connexion, vérifiez le réseau et réessayez.")) }
+        catch { throw AIError.bad(String(localized: "L'IA n'a pas répondu, réessayez.")) }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad(String(localized: "Réponse invalide.")) }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            throw AIError.bad(code == "1305" ? String(localized: String(localized: "L'IA est momentanément saturée, réessayez dans un instant.")) : String(localized: "L'IA n'a pas répondu, réessayez."))
+            throw AIError.bad(code == "1305" ? String(localized: "L'IA est momentanément saturée, réessayez dans un instant.") : String(localized: "L'IA n'a pas répondu, réessayez."))
         }
         let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
-        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad(String(localized: String(localized: "Réponse illisible, réessayez."))) }
+        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad(String(localized: "Réponse illisible, réessayez.")) }
         do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
-        catch { throw AIError.bad(String(localized: String(localized: "Réponse inattendue de l'IA, réessayez."))) }
+        catch { throw AIError.bad(String(localized: "Réponse inattendue de l'IA, réessayez.")) }
     }
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
@@ -543,3 +543,4 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
