@@ -164,7 +164,11 @@ enum Ciqual {
                     potassium: optNum(c[18]), zinc: optNum(c[19]), vitaminC: optNum(c[20]),
                     vitaminD: optNum(c[21]), vitaminE: optNum(c[22]), vitaminK: optNum(c[23])),
                     source: "CIQUAL",
-                    categories: mergedFoodCategories([], name: c[0]))
+                    // Catégorie déduite paresseusement, à la demande
+                    // et mise en cache (foodCategoryKind) : la déduire
+                    // pour les 3 341 lignes au chargement gelait le
+                    // lancement (build 110).
+                    categories: [])
             }
         }
         // Fichier importé manuellement (ancien format) : colonnes repérées par
@@ -191,11 +195,33 @@ enum Ciqual {
                              per100: Macros(kcal: num(c[k]), p: num(c[p]), l: num(c[l]), g: num(c[g])),
                              source: "CIQUAL",
                              portionGrams: (portion ?? 0) > 0 ? portion : nil,
-                             categories: mergedFoodCategories(rawCats, name: c[n], brand: brand))
+                             categories: rawCats)
         }
     }
 
+    private static let loadLock = NSLock()
+    private static var loaded = false
+
+    /// Chargement unique, synchronisé : le préchargement en
+    /// arrière-plan au lancement et la première recherche peuvent
+    /// arriver en même temps, un seul parse a lieu.
+    static func ensureLoaded() {
+        loadLock.lock(); defer { loadLock.unlock() }
+        if !loaded { loadLocked() }
+    }
+
+    /// Précharge la base hors du thread principal : le lancement ne
+    /// doit pas attendre le parse des 3 341 lignes.
+    static func preloadInBackground() {
+        DispatchQueue.global(qos: .utility).async { ensureLoaded() }
+    }
+
     static func load() {
+        loadLock.lock(); defer { loadLock.unlock() }
+        loadLocked()
+    }
+
+    private static func loadLocked() {
         rows = []
         manualLoaded = false
         // 1. Base embarquée : table CIQUAL 2025 (ANSES), 3 341 aliments, hors ligne,
@@ -225,6 +251,7 @@ enum Ciqual {
             let manual = parse(t)
             if !manual.isEmpty { rows = manual; manualLoaded = true }
         }
+        loaded = true
     }
     static func search(_ q: String) -> [OFFResult] {
         Array(rows.filter { $0.name.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }.prefix(15))
@@ -302,6 +329,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 

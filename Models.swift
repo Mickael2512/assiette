@@ -904,7 +904,10 @@ private struct LossyArray<Element: Decodable>: Decodable {
 
     init() {
         Keychain.migrateFromUserDefaultsIfNeeded()
-        Ciqual.load()
+        // Base embarquée préchargée en arrière-plan : le parse ne
+        // bloque plus le lancement (la première recherche attend
+        // ensureLoaded si besoin, hors thread principal).
+        Ciqual.preloadInBackground()
         let selfTestsOK = Self.migrationSelfTests()
         UserDefaults.standard.set(selfTestsOK, forKey: "migrationSelfTestOK")
         var snap = Self.loadSnap(from: Self.url)
@@ -1280,6 +1283,7 @@ extension View {
         }
     }
 }
+
 
 
 
