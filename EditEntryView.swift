@@ -95,7 +95,7 @@ struct EntryQuantity {
                                  unitLabel: g[2].trimmingCharacters(in: .whitespaces),
                                  gramsPerUnit: grams / q, initialQuantity: q)
         }
-        if let g = groups("^\(num)\\s+(c\\. à café|c\\. à soupe|tasses?|verres?|canettes?|portions?|unités?|fruits?|tranches?|pots?|gousses?|biscuits?|ml)$") {
+        if let g = groups("^\(num)\\s+(c\\. à café|c\\. à soupe|tasses?|verres?|canettes?|portions?|unités?|fruits?|tranches?|pots?|gousses?|biscuits?|pièces?|parts?|bols?|doses?|barres?|tablettes?|carrés?|ml)$") {
             return EntryQuantity(mode: .unit, prefix: prefix, unitLabel: g[2],
                                  gramsPerUnit: nil, initialQuantity: value(g[1]))
         }
@@ -189,8 +189,17 @@ struct EditEntryView: View {
     /// elle reclasse les boissons de marque en édition comme à l'ajout
     /// (« RedBull Orange » ne redevient pas un fruit).
     var entryBrand: String {
-        parsed.prefix.replacingOccurrences(of: " · ", with: "")
+        if let brand = entry.brand, !brand.isEmpty { return brand }
+        return parsed.prefix.replacingOccurrences(of: " · ", with: "")
             .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Catégories de l'entrée, complétées par déduction pour les
+    /// anciennes entrées sans métadonnées : mêmes unités logiques
+    /// qu'à l'ajout, dans toutes les familles.
+    var entryCategories: [String] {
+        mergedFoodCategories(entry.categories ?? [], name: entry.name,
+                             brand: entryBrand)
     }
 
     /// Grammes par unité, en gardant la valeur exacte du détail quand
@@ -198,19 +207,22 @@ struct EditEntryView: View {
     func gpu(for u: PortionUnit) -> Double? {
         if u == initialUnit, let g = parsed.gramsPerUnit { return g }
         if u == .portion {
-            // Portion d'origine sans grammes connus : conversion impossible
-            // sans inventer un poids, seule la portion est proposée.
-            return nil
+            // Portion produit connue : conversion exacte. Sans poids
+            // connu, conversion impossible sans inventer : seule la
+            // portion est proposée.
+            return entry.portionGrams
         }
         if u == .unite, initialUnit == .unite, let g = parsed.gramsPerUnit { return g }
-        return gramsPerUnit(u, foodName: entry.name, brand: entryBrand)
+        return gramsPerUnit(u, foodName: entry.name, brand: entryBrand,
+                            categories: entryCategories)
     }
 
     /// Poids total d'origine en grammes, quand il est connu.
     var initialGrams: Double? {
         switch parsed.mode {
         case .grams: return parsed.initialQuantity
-        case .portions: return nil
+        case .portions:
+            return entry.portionGrams.map { parsed.initialQuantity * $0 }
         case .unit:
             if let g = parsed.gramsPerUnit { return parsed.initialQuantity * g }
             if let g = gpu(for: initialUnit) { return parsed.initialQuantity * g }
@@ -229,10 +241,13 @@ struct EditEntryView: View {
     /// même si elle n'est plus dans la liste logique. Grammes toujours
     /// là, sauf portion sans poids connu (conversion impossible).
     var units: [PortionUnit] {
-        if parsed.mode == .portions { return [.portion] }
+        if parsed.mode == .portions, entry.portionGrams == nil {
+            return [.portion]
+        }
         var list = availableUnits(for: entry.name,
-                                  portionGrams: initialUnit == .portion ? gpu(for: .portion) : nil,
-                                  brand: entryBrand)
+                                  portionGrams: entry.portionGrams,
+                                  brand: entryBrand,
+                                  categories: entryCategories)
         if !list.contains(initialUnit) { list.insert(initialUnit, at: 0) }
         return list
     }
@@ -245,7 +260,7 @@ struct EditEntryView: View {
     var newMacros: Macros { entry.m.scaled(factor) }
 
     var quantityLabel: String {
-        "\(formatQty(qty)) \(unitDisplayLabel(unit, foodName: entry.name, qty: qty))"
+        "\(formatQty(qty)) \(unitDisplayLabel(unit, foodName: entry.name, qty: qty, brand: entryBrand, categories: entryCategories))"
     }
 
     var body: some View {
@@ -265,11 +280,11 @@ struct EditEntryView: View {
                         Menu {
                             Picker("Unité", selection: Binding(get: { unit }, set: { switchUnit(to: $0) })) {
                                 ForEach(units) { u in
-                                    Text(unitDisplayLabel(u, foodName: entry.name)).tag(u)
+                                    Text(unitDisplayLabel(u, foodName: entry.name, brand: entryBrand, categories: entryCategories)).tag(u)
                                 }
                             }
                         } label: {
-                            Label(unitDisplayLabel(unit, foodName: entry.name, qty: qty),
+                            Label(unitDisplayLabel(unit, foodName: entry.name, qty: qty, brand: entryBrand, categories: entryCategories),
                                   systemImage: "chevron.up.chevron.down")
                                 .foregroundStyle(Palette.primary)
                         }
@@ -279,7 +294,7 @@ struct EditEntryView: View {
                             .keyboardType(.decimalPad)
                             .font(.inter(.title3, .semibold))
                             .frame(width: 90)
-                        Text(unitDisplayLabel(unit, foodName: entry.name, qty: qty))
+                        Text(unitDisplayLabel(unit, foodName: entry.name, qty: qty, brand: entryBrand, categories: entryCategories))
                             .foregroundStyle(Palette.muted)
                         Spacer()
                         Stepper("", value: $qty, in: unit.range, step: unit.step)
@@ -366,16 +381,19 @@ struct EditEntryView: View {
         // libellé logique différerait (« part » reste « part »).
         var custom: String? = nil
         if unit == initialUnit, parsed.mode == .unit,
-           parsed.unitLabel != unitDisplayLabel(unit, foodName: entry.name, qty: qty) {
+           parsed.unitLabel != unitDisplayLabel(unit, foodName: entry.name, qty: qty, brand: entryBrand, categories: entryCategories) {
             custom = parsed.label(qty: qty)
         }
         let detail = parsed.prefix + portionDetail(qty: qty, unit: unit,
                                                    foodName: entry.name,
                                                    portionGrams: gpu(for: .portion),
-                                                   customLabel: custom, brand: entryBrand)
+                                                   customLabel: custom, brand: entryBrand,
+                                                   categories: entryCategories)
         store.update(Entry(id: entry.id, date: entry.date, meal: entry.meal,
                            name: entry.name, detail: detail,
-                           m: newMacros, source: entry.source))
+                           m: newMacros, source: entry.source,
+                           brand: entry.brand, categories: entryCategories,
+                           portionGrams: entry.portionGrams))
         dismiss()
     }
 }

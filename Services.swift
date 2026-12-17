@@ -106,7 +106,7 @@ enum AI {
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
         let ctx = img == nil ? "La personne a mangé : « \(text) »." : "Identifie les aliments de la photo. \(text)"
         let f = try await json(FoodsDTO.self, prompt: ctx + " Estime une portion réaliste pour chaque élément (1 à 6). JSON uniquement : {\"items\":[{\"name\":\"\",\"portion\":\"150 g\",\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}]} (p protéines, l lipides, g glucides, en grammes).", image: img)
-        return f.items.map { Cand(name: $0.name, detail: $0.portion ?? "", m: Macros(kcal: $0.kcal ?? 0, p: $0.p ?? 0, l: $0.l ?? 0, g: $0.g ?? 0), source: "Estimation IA") }
+        return f.items.map { Cand(name: $0.name, detail: $0.portion ?? "", m: Macros(kcal: $0.kcal ?? 0, p: $0.p ?? 0, l: $0.l ?? 0, g: $0.g ?? 0), source: "Estimation IA", categories: mergedFoodCategories([], name: $0.name)) }
     }
 }
 
@@ -120,9 +120,11 @@ struct OFFResult: Identifiable {
     /// Popularité en ligne (nombre de scans uniques), quand elle est
     /// connue : petit bonus de classement, jamais affichée.
     var popularity: Int = 0
-    /// Catégories produit canoniques Open Food Facts (« en:energy-drinks »…) :
-    /// servent à classer les boissons même quand ni le nom ni la marque
-    /// ne contiennent de mot de boisson. Jamais affichées.
+    /// Catégories produit : canoniques + localisées Open Food Facts
+    /// (« en:fruit-yogurts », « Yaourts aux fruits »…), ou catégorie
+    /// interne déduite pour les bases génériques, les portions du
+    /// quotidien et les aliments perso. Pilotent les unités logiques
+    /// de toutes les familles d'aliments. Jamais affichées.
     var categories: [String] = []
 }
 
@@ -157,6 +159,28 @@ actor FoodResultCache {
 }
 
 enum FoodDB {
+    /// Toutes les catégories d'une fiche produit : tags canoniques,
+    /// tags localisés, libellés localisés et groupes alimentaires,
+    /// complétés par la catégorie déduite du nom/marque si la fiche
+    /// n'en donne aucune reconnaissable. Jamais affichées.
+    static func productCategories(_ p: [String: Any], name: String,
+                                  brand: String) -> [String] {
+        var raw: [String] = []
+        for key in ["categories_tags", "categories_tags_\(FoodCountry.offLanguage)",
+                    "food_groups_tags", "pnns_groups_2_tags"] {
+            if let arr = p[key] as? [String] { raw += arr }
+            else if let one = p[key] as? String, !one.isEmpty { raw.append(one) }
+        }
+        if let labels = p["categories"] as? String {
+            raw += labels.split(separator: ",").map {
+                $0.trimmingCharacters(in: .whitespaces)
+            }
+        } else if let arr = p["categories"] as? [String] {
+            raw += arr
+        }
+        return mergedFoodCategories(raw, name: name, brand: brand)
+    }
+
     /// Nettoie une marque Open Food Facts : retire le préfixe de langue
     /// (« xx: », « fr: »…) renvoyé par l'API de recherche, et la marque
     /// elle-même si elle ne fait que répéter le nom du produit.
@@ -269,6 +293,7 @@ enum FoodDB {
             if m.g > 0 { score += 1 }
             if !r.brand.isEmpty { score += 1 }
             if r.portionGrams != nil { score += 1 }
+            score += min(3, Double(r.categories.count) * 0.25)
             if r.popularity > 0 { score += min(4, log10(Double(r.popularity) + 1)) }
             return score
         }
@@ -308,7 +333,19 @@ enum FoodDB {
         var kept: [OFFResult] = []
         for r in results {
             if let i = kept.firstIndex(where: { isDuplicate($0, r) }) {
-                if completeness(r) > completeness(kept[i]) { kept[i] = r }
+                // La fiche la plus complète gagne, mais les métadonnées
+                // de l'autre sont conservées : catégories fusionnées,
+                // portion/marque/popularité complétées. Une fiche
+                // pauvre ne doit plus faire perdre les unités logiques.
+                var winner = completeness(r) > completeness(kept[i]) ? r : kept[i]
+                let other = completeness(r) > completeness(kept[i]) ? kept[i] : r
+                winner.categories = mergedFoodCategories(
+                    winner.categories + other.categories,
+                    name: winner.name, brand: winner.brand)
+                if winner.portionGrams == nil { winner.portionGrams = other.portionGrams }
+                if winner.brand.isEmpty { winner.brand = other.brand }
+                winner.popularity = max(winner.popularity, other.popularity)
+                kept[i] = winner
             } else {
                 kept.append(r)
             }
@@ -340,7 +377,7 @@ enum FoodDB {
             var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
             var items: [(String, String)] = [("q", q), ("page_size", "50"),
                 ("langs", FoodCountry.offLanguage),
-                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")]
+                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")]
             if popular { items.append(("sort_by", "-unique_scans_n")) }
             c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
             var r = URLRequest(url: c.url!); r.timeoutInterval = 12
@@ -403,13 +440,14 @@ enum FoodDB {
                 let servingUnit = p["serving_quantity_unit"] as? String ?? "g"
                 // Portion en ml/cl/l convertie (Ciao Energy 250 ml,
                 // Celsius 355 ml), pas seulement en grammes.
+                let cats = productCategories(p, name: n, brand: brands)
                 let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
                                                      foodName: n, brand: brands,
-                                                     categories: p["categories_tags"] as? [String] ?? [])
+                                                     categories: cats)
                 return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
                                  brand: brands, per100: m, portionGrams: portion,
                                  popularity: popularity,
-                                 categories: p["categories_tags"] as? [String] ?? [])
+                                 categories: cats)
             }
         }
         async let relevant = fetch(popular: false)

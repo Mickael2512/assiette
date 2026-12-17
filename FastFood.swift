@@ -170,7 +170,17 @@ enum FastFood {
         return matched
             .map { (foodRelevanceScore(name: $0.element.name, query: q), $0.offset, $0.element) }
             .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
-            .map { $0.2 }
+            .map { item in
+                // Catégorie interne déduite du nom et du rayon
+                // (Boulangerie, Dessert, Boisson, Restaurant,
+                // fast-food) : unités logiques comme partout,
+                // provenance jamais affichée.
+                var r = item.2
+                r.categories = mergedFoodCategories(
+                    r.categories, name: r.name, brand: r.brand,
+                    sourceHint: r.source)
+                return r
+            }
     }
 }
 

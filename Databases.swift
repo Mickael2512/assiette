@@ -61,7 +61,7 @@ extension FoodDB {
         if let cached = await FoodResultCache.shared.barcode(cacheKey) {
             return cached
         }
-        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")!)
+        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,pnns_groups_2_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit")!)
         r.timeoutInterval = 12
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
@@ -90,9 +90,10 @@ extension FoodDB {
         let brand = displayBrand((p["brands"] as? String ?? "").components(separatedBy: ","), query: name, productName: name)
         // Portion en ml/cl/l convertie (Ciao Energy 250 ml,
         // Celsius 355 ml), pas seulement en grammes.
+        let cats = productCategories(p, name: displayName, brand: brand)
         let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
                                              foodName: displayName, brand: brand,
-                                             categories: p["categories_tags"] as? [String] ?? [])
+                                             categories: cats)
         let result = OFFResult(name: displayName, brand: brand,
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
@@ -112,7 +113,7 @@ extension FoodDB {
                                         vitaminK: v("vitamin-k_100g").map { $0 * 1_000_000 }),
                          portionGrams: portion,
                          popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0,
-                         categories: p["categories_tags"] as? [String] ?? [])
+                         categories: cats)
         await FoodResultCache.shared.storeBarcode(cacheKey, result)
         return result
     }
@@ -162,7 +163,8 @@ enum Ciqual {
                     calcium: optNum(c[15]), iron: optNum(c[16]), magnesium: optNum(c[17]),
                     potassium: optNum(c[18]), zinc: optNum(c[19]), vitaminC: optNum(c[20]),
                     vitaminD: optNum(c[21]), vitaminE: optNum(c[22]), vitaminK: optNum(c[23])),
-                    source: "CIQUAL")
+                    source: "CIQUAL",
+                    categories: mergedFoodCategories([], name: c[0]))
             }
         }
         // Fichier importé manuellement (ancien format) : colonnes repérées par
@@ -173,10 +175,23 @@ enum Ciqual {
         guard let n = idx({ $0.contains("alim_nom_fr") }),
               let k = idx({ $0.contains("kcal") && $0.contains("1169") }) ?? idx({ $0.contains("kcal") }),
               let p = idx({ $0.hasPrefix("prot") }), let l = idx({ $0.hasPrefix("lipides") }), let g = idx({ $0.hasPrefix("glucides") }) else { return [] }
+        // Colonnes optionnelles d'un fichier importé : marque,
+        // catégorie(s) et portion en grammes, quand elles existent.
+        let brandIdx = idx({ $0.contains("marque") || $0.contains("brand") })
+        let catIdx = idx({ $0.contains("categ") || $0.contains("groupe") || $0.contains("group") })
+        let portionIdx = idx({ $0.contains("portion") })
         return lines.dropFirst().compactMap { ln -> OFFResult? in
             let c = split(ln, sep)
             guard c.count > max(n, k, p, l, g) else { return nil }
-            return OFFResult(name: c[n], brand: "", per100: Macros(kcal: num(c[k]), p: num(c[p]), l: num(c[l]), g: num(c[g])), source: "CIQUAL")
+            let brand = brandIdx.flatMap { $0 < c.count ? c[$0] : nil } ?? ""
+            let rawCats = catIdx.flatMap { $0 < c.count ? c[$0] : nil }
+                .map { $0.split(separator: "|").map(String.init) } ?? []
+            let portion = portionIdx.flatMap { $0 < c.count ? Double(c[$0].replacingOccurrences(of: ",", with: ".")) : nil }
+            return OFFResult(name: c[n], brand: brand,
+                             per100: Macros(kcal: num(c[k]), p: num(c[p]), l: num(c[l]), g: num(c[g])),
+                             source: "CIQUAL",
+                             portionGrams: (portion ?? 0) > 0 ? portion : nil,
+                             categories: mergedFoodCategories(rawCats, name: c[n], brand: brand))
         }
     }
 

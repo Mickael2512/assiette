@@ -136,7 +136,7 @@ struct TodayView: View {
     }
     func copyYesterday() {
         for e in yesterdayEntries {
-            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source))
+            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams))
         }
     }
 
@@ -302,7 +302,7 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                     .swipeActions(edge: .leading) {
                         Button {
-                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source))
+                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams))
                         } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
                         .tint(Palette.primary)
                     }
@@ -397,7 +397,7 @@ struct TodayView: View {
                 }
                 ForEach(store.recipes) { r in
                     Button {
-                        store.add(Entry(date: day, meal: m, name: r.title, detail: "1 portion", m: r.m, source: "Recette"))
+                        store.add(Entry(date: day, meal: m, name: r.title, detail: "1 portion", m: r.m, source: "Recette", categories: ["assiette:preparedMeal"]))
                         pickingRecipe = nil
                     } label: {
                         HStack {

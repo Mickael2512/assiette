@@ -39,22 +39,32 @@ struct AddFoodView: View {
 
     /// Aliments déjà saisis, triés par fréquence puis par récence (5 maximum).
     var recents: [Cand] {
-        struct R { var name: String; var count: Int; var last: Date; var detail: String; var m: Macros; var source: String }
+        struct R { var name: String; var count: Int; var last: Date; var detail: String; var m: Macros; var source: String; var brand: String; var categories: [String]; var portionGrams: Double? }
         var dict: [String: R] = [:]
         for e in store.entries {
-            if var r = dict[e.name] {
+            // Même nom, marques différentes = aliments différents.
+            let key = normSearch(e.name) + "|" + normSearch(e.brand ?? "")
+            if var r = dict[key] {
                 r.count += 1
-                // Quantité/macros/source de la DERNIÈRE occurrence, pas de la première.
+                // Quantité/macros/métadonnées de la DERNIÈRE occurrence.
                 if e.date >= r.last {
                     r.last = e.date; r.detail = e.detail; r.m = e.m; r.source = e.source
+                    r.brand = e.brand ?? ""; r.categories = e.categories ?? []
+                    r.portionGrams = e.portionGrams
                 }
-                dict[e.name] = r
+                dict[key] = r
             } else {
-                dict[e.name] = R(name: e.name, count: 1, last: e.date, detail: e.detail, m: e.m, source: e.source)
+                dict[key] = R(name: e.name, count: 1, last: e.date, detail: e.detail,
+                              m: e.m, source: e.source, brand: e.brand ?? "",
+                              categories: e.categories ?? [],
+                              portionGrams: e.portionGrams)
             }
         }
         return dict.values.sorted { ($0.count, $0.last) > ($1.count, $1.last) }.prefix(5)
-            .map { Cand(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source) }
+            .map { Cand(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source,
+                        brand: $0.brand,
+                        categories: mergedFoodCategories($0.categories, name: $0.name, brand: $0.brand),
+                        portionGrams: $0.portionGrams) }
     }
 
     // MARK: - Personnalisation locale (sans compte, sans envoi)
@@ -80,7 +90,9 @@ struct AddFoodView: View {
             st.count += 1
             if e.date > st.last { st.last = e.date }
             if e.meal == meal { st.sameMealCount += 1 }
-            if let sep = e.detail.range(of: " · ") {
+            if let brand = e.brand, !brand.isEmpty {
+                st.brands.insert(normSearch(brand))
+            } else if let sep = e.detail.range(of: " · ") {
                 let brand = String(e.detail[..<sep.lowerBound])
                 if !brand.isEmpty, Double(brand) == nil {
                     st.brands.insert(normSearch(brand))
@@ -125,7 +137,7 @@ struct AddFoodView: View {
     }
     func confirmAdd(_ c: Cand) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source))
+        store.add(Entry(date: day, meal: meal, name: c.name, detail: c.detail, m: c.m, source: c.source, brand: c.brand.isEmpty ? nil : c.brand, categories: c.categories.isEmpty ? nil : c.categories, portionGrams: c.portionGrams))
         // Ajout multiple : l'écran reste ouvert pour enchaîner les aliments,
         // le bouton « Terminé (n) » le referme.
         addedCount += 1
@@ -204,13 +216,18 @@ struct AddFoodView: View {
         guard !q.isEmpty else { return store.favorites }
         let stats = usageStats()
         return store.favorites
-            .filter { foodNameRank(name: $0.name, query: q) <= 2
-                || foodNameTypoMatch(name: $0.name, query: q) }
+            .filter { f in
+                foodNameRank(name: f.name + " " + (f.brand ?? "") + " "
+                             + foodCategorySearchText(name: f.name, brand: f.brand ?? "",
+                                                      categories: f.categories ?? []),
+                             query: q) <= 2
+                || foodNameTypoMatch(name: f.name, query: q)
+            }
             .sorted {
                 foodRelevanceScore(name: $0.name, query: q)
-                    - personalBonus(name: $0.name, stats: stats)
+                    - personalBonus(name: $0.name, brand: $0.brand ?? "", stats: stats)
                 < foodRelevanceScore(name: $1.name, query: q)
-                    - personalBonus(name: $1.name, stats: stats)
+                    - personalBonus(name: $1.name, brand: $1.brand ?? "", stats: stats)
             }
     }
 
@@ -220,13 +237,18 @@ struct AddFoodView: View {
         guard !q.isEmpty else { return store.customFoods }
         let stats = usageStats()
         return store.customFoods
-            .filter { foodNameRank(name: $0.name, query: q) <= 2
-                || foodNameTypoMatch(name: $0.name, query: q) }
+            .filter { cf in
+                foodNameRank(name: cf.name + " " + (cf.brand ?? "") + " "
+                             + foodCategorySearchText(name: cf.name, brand: cf.brand ?? "",
+                                                      categories: cf.categories ?? []),
+                             query: q) <= 2
+                || foodNameTypoMatch(name: cf.name, query: q)
+            }
             .sorted {
                 foodRelevanceScore(name: $0.name, query: q)
-                    - personalBonus(name: $0.name, stats: stats)
+                    - personalBonus(name: $0.name, brand: $0.brand ?? "", stats: stats)
                 < foodRelevanceScore(name: $1.name, query: q)
-                    - personalBonus(name: $1.name, stats: stats)
+                    - personalBonus(name: $1.name, brand: $1.brand ?? "", stats: stats)
             }
     }
 
@@ -234,44 +256,32 @@ struct AddFoodView: View {
     /// 100 g quand l'aliment se compte (« CIQUAL · 1 unité (120 g) : … »).
     /// La marque, quand il y en a une, s'affiche sur sa propre ligne.
     func hitSubtitle(_ h: OFFResult) -> String {
-        if let g = h.portionGrams, g != 100 {
-            return "1 portion (\(Int(g)) g) : \(h.per100.scaled(g / 100).line)"
-        }
-        if let w = unitWeight(for: h.name, brand: h.brand, categories: h.categories) {
-            return "1 \(pieceLabel(for: h.name)) (\(Int(w)) g) : \(h.per100.scaled(w / 100).line)"
-        }
-        if let d = drinkDefault(for: h.name, brand: h.brand, categories: h.categories),
-           let g = gramsPerUnit(d.unit, foodName: h.name, brand: h.brand, categories: h.categories) {
-            let grams = d.qty * g
-            return "\(portionDetail(qty: d.qty, unit: d.unit, foodName: h.name, brand: h.brand, categories: h.categories)) : \(h.per100.scaled(grams / 100).line)"
-        }
-        return "100 g : \(h.per100.line)"
+        // Portion par défaut de la famille : 1 fruit, 1 pot, 1 bol,
+        // 1 tranche, 1 biscuit, 1 canette, 250 ml, 1 c. à soupe de
+        // sauce/huile, 150 g de pâtes, 40 g de céréales, sinon 100 g.
+        let d = foodDefaultPortion(name: h.name, brand: h.brand,
+                                   categories: h.categories,
+                                   portionGrams: h.portionGrams)
+        let detail = portionDetail(qty: d.qty, unit: d.unit, foodName: h.name,
+                                   portionGrams: h.portionGrams,
+                                   brand: h.brand, categories: h.categories)
+        return "\(detail) : \(h.per100.scaled(d.grams / 100).line)"
     }
 
-    /// Ajout rapide depuis un résultat (bouton +) : 1 pièce si l'aliment
-    /// se compte, sinon 100 g, sans passer par le sélecteur de quantité.
+    /// Ajout rapide depuis un résultat (bouton +) : quantité par
+    /// défaut de la famille, sans passer par le sélecteur.
     func quickAdd(_ h: OFFResult) {
-        // Portion produit connue d'abord, sinon pièce, sinon boisson
-        // (1 canette, 250 ml…), sinon 100 g.
-        let qty: Double
-        let unit: PortionUnit
-        let grams: Double
-        if let g = h.portionGrams {
-            qty = 1; unit = .portion; grams = g
-        } else if let w = unitWeight(for: h.name, brand: h.brand, categories: h.categories) {
-            qty = 1; unit = .unite; grams = w
-        } else if let d = drinkDefault(for: h.name, brand: h.brand, categories: h.categories),
-                  let g = gramsPerUnit(d.unit, foodName: h.name, brand: h.brand, categories: h.categories) {
-            qty = d.qty; unit = d.unit; grams = d.qty * g
-        } else {
-            qty = 100; unit = .gramme; grams = 100
-        }
-        let detail = portionDetail(qty: qty, unit: unit, foodName: h.name,
+        let d = foodDefaultPortion(name: h.name, brand: h.brand,
+                                   categories: h.categories,
+                                   portionGrams: h.portionGrams)
+        let detail = portionDetail(qty: d.qty, unit: d.unit, foodName: h.name,
                                    portionGrams: h.portionGrams,
                                    brand: h.brand, categories: h.categories)
         add(Cand(name: h.name,
                  detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
-                 m: h.per100.scaled(grams / 100), source: h.source))
+                 m: h.per100.scaled(d.grams / 100), source: h.source,
+                 brand: h.brand, categories: h.categories,
+                 portionGrams: h.portionGrams))
     }
 
     /// Nom court + précision : « Banane, chair sans peau, crue » donne
@@ -309,11 +319,17 @@ struct AddFoodView: View {
     /// Toucher un favori ouvre le sélecteur de quantité comme un résultat OFF
     /// quand sa portion s'exprime en grammes, sinon l'ajoute directement.
     func pickFavorite(_ f: FavFood) {
+        let brand = f.brand ?? ""
+        let cats = mergedFoodCategories(f.categories ?? [], name: f.name, brand: brand)
         if let g = gramsIn(f.detail), g > 0 {
-            picked = OFFResult(name: f.name, brand: "", per100: f.m.scaled(100 / g), source: f.source)
+            picked = OFFResult(name: f.name, brand: brand,
+                               per100: f.m.scaled(100 / g), source: f.source,
+                               portionGrams: f.portionGrams, categories: cats)
             resetQuantity()
         } else {
-            add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source))
+            add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source,
+                     brand: brand, categories: cats,
+                     portionGrams: f.portionGrams))
         }
     }
 
@@ -390,7 +406,7 @@ struct AddFoodView: View {
             idf[token] = log((Double(Ciqual.rows.count) + 1) / (Double(df) + 1))
         }
         var scored = Ciqual.rows.enumerated().compactMap { (i, r) -> (Double, Int, OFFResult)? in
-            guard foodNameRank(name: r.name, query: q) <= 2 else { return nil }
+            guard foodNameRank(name: r.name + " " + foodCategorySearchText(name: r.name, brand: r.brand, categories: r.categories), query: q) <= 2 else { return nil }
             var score = foodRelevanceScore(name: r.name, query: q)
                 - personalBonus(name: r.name, brand: r.brand, stats: stats)
             for token in queryTokens
@@ -431,9 +447,18 @@ struct AddFoodView: View {
         // au lieu de polluer la fin de liste ; marque dans la requête
         // remontée (« chouquette Leclerc »).
         let decorated = all.enumerated().compactMap { (offset, r) -> (Double, Int, OFFResult)? in
-            let combinedRank = foodNameRank(name: r.name + " " + r.brand, query: q)
+            // La catégorie compte dans la pertinence : « Nature »
+            // catégorisé yaourt répond à « yaourt », sans passer
+            // devant un nom exact (bonus faible, voir plus bas).
+            let categoryText = foodCategorySearchText(name: r.name, brand: r.brand,
+                                                      categories: r.categories)
+            let combinedRank = foodNameRank(name: r.name + " " + r.brand + " " + categoryText, query: q)
             guard combinedRank <= 3 else { return nil }
             var score = foodRelevanceScore(name: r.name, query: q)
+            if foodNameRank(name: r.name + " " + r.brand, query: q) > 2,
+               foodNameRank(name: categoryText, query: q) <= 2 {
+                score += 6
+            }
             score -= personalBonus(name: r.name, brand: r.brand, stats: stats)
             if r.popularity > 0 {
                 score -= min(4, log10(Double(r.popularity) + 1) * 0.8)
@@ -465,11 +490,10 @@ struct AddFoodView: View {
     /// Quantité par défaut quand on choisit un nouvel aliment : 1 pièce
     /// pour les aliments qui se comptent (banane, œuf, pomme…), sinon 100 g.
     func resetQuantity() {
-        if let p = picked, p.portionGrams != nil {
-            qty = 1; unit = .portion
-        } else if let p = picked, unitWeight(for: p.name, brand: p.brand, categories: p.categories) != nil {
-            qty = 1; unit = .unite
-        } else if let p = picked, let d = drinkDefault(for: p.name, brand: p.brand, categories: p.categories) {
+        if let p = picked {
+            let d = foodDefaultPortion(name: p.name, brand: p.brand,
+                                       categories: p.categories,
+                                       portionGrams: p.portionGrams)
             qty = d.qty; unit = d.unit
         } else {
             qty = 100; unit = .gramme
@@ -684,11 +708,11 @@ struct AddFoodView: View {
                             unit = newUnit
                         })) {
                             ForEach(availableUnits(for: p.name, portionGrams: p.portionGrams, brand: p.brand, categories: p.categories)) { u in
-                                Text(unitDisplayLabel(u, foodName: p.name)).tag(u)
+                                Text(unitDisplayLabel(u, foodName: p.name, brand: p.brand, categories: p.categories)).tag(u)
                             }
                         }
                     } label: {
-                        Label(unitDisplayLabel(unit, foodName: p.name, qty: qty), systemImage: "chevron.up.chevron.down")
+                        Label(unitDisplayLabel(unit, foodName: p.name, qty: qty, brand: p.brand, categories: p.categories), systemImage: "chevron.up.chevron.down")
                     }
                 }
                 // Quantité modifiable au tap sur le nombre, ou au stepper.
@@ -698,7 +722,7 @@ struct AddFoodView: View {
                         .font(.inter(.title3, .semibold))
                         .frame(width: 90)
                         .onSubmit { qty = min(max(qty, unit.range.lowerBound), unit.range.upperBound) }
-                    Text(unitDisplayLabel(unit, foodName: p.name, qty: qty)).foregroundStyle(Palette.muted)
+                    Text(unitDisplayLabel(unit, foodName: p.name, qty: qty, brand: p.brand, categories: p.categories)).foregroundStyle(Palette.muted)
                     Spacer()
                     Stepper("", value: $qty, in: unit.range, step: unit.step)
                         .labelsHidden()
@@ -707,7 +731,9 @@ struct AddFoodView: View {
                     .font(.inter(.caption)).foregroundStyle(Palette.muted)
                 Button("Ajouter \(splitName(p.name).short)") {
                     add(Cand(name: p.name, detail: pickedDetail(),
-                             m: portionMacros, source: p.source))
+                             m: portionMacros, source: p.source,
+                             brand: p.brand, categories: p.categories,
+                             portionGrams: p.portionGrams))
                 }
             }
         }
@@ -765,7 +791,8 @@ struct AddFoodView: View {
                         Spacer()
                         plusButton {
                             store.add(Entry(date: day, meal: self.meal, name: r.title,
-                                            detail: "1 portion", m: r.m, source: "Recette"))
+                                            detail: "1 portion", m: r.m, source: "Recette",
+                                            categories: ["assiette:preparedMeal"]))
                             addedCount += 1
                         }
                     }
@@ -800,7 +827,7 @@ struct AddFoodView: View {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
                         .accessibilityLabel(String(format: String(localized: "Retirer %@ des favoris"), f.name))
-                        plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source)) }
+                        plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams)) }
                     }
                 }
             }
@@ -814,19 +841,35 @@ struct AddFoodView: View {
                 ForEach(customMatches) { cf in
                     HStack {
                         Button {
-                            picked = OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments")
+                            picked = OFFResult(name: cf.name, brand: cf.brand ?? "",
+                                               per100: cf.per100, source: "Mes aliments",
+                                               portionGrams: cf.portionGrams,
+                                               categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? ""))
                             resetQuantity()
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(cf.name).font(.inter(.body)).foregroundStyle(.primary)
-                                Text("100 g : \(cf.per100.line)").font(.inter(.caption)).foregroundStyle(Palette.muted)
+                                if let brand = cf.brand, !brand.isEmpty {
+                                    Text(brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
+                                }
+                                Text(hitSubtitle(OFFResult(name: cf.name, brand: cf.brand ?? "",
+                                                           per100: cf.per100, source: "Mes aliments",
+                                                           portionGrams: cf.portionGrams,
+                                                           categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? ""))))
+                                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
                         }
                         Spacer()
                         starButton(name: cf.name, source: "Mes aliments",
-                                   fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments"))
+                                   fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments",
+                                                brand: cf.brand,
+                                                categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? ""),
+                                                portionGrams: cf.portionGrams))
                         plusButton {
-                            quickAdd(OFFResult(name: cf.name, brand: "", per100: cf.per100, source: "Mes aliments"))
+                            quickAdd(OFFResult(name: cf.name, brand: cf.brand ?? "", per100: cf.per100,
+                                               source: "Mes aliments",
+                                               portionGrams: cf.portionGrams,
+                                               categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? "")))
                         }
                     }
                 }
@@ -858,7 +901,10 @@ struct AddFoodView: View {
                         Spacer()
                         Text("\(Int(c.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
                         starButton(name: c.name, source: c.source,
-                                   fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source))
+                                   fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source,
+                                                brand: c.brand.isEmpty ? nil : c.brand,
+                                                categories: c.categories,
+                                                portionGrams: c.portionGrams))
                         plusButton { add(c) }
                     }
                 }
@@ -885,10 +931,28 @@ struct AddFoodView: View {
                 }
                 Spacer()
                 starButton(name: h.name, source: h.source,
-                           fav: FavFood(name: h.name, detail: h.brand.isEmpty ? "100 g" : "\(h.brand) · 100 g", m: h.per100, source: h.source))
+                           fav: favorite(for: h))
                 plusButton { quickAdd(h) }
             }
         }
+    }
+
+    /// Favori créé depuis un résultat : portion logique par défaut
+    /// de la famille (1 fruit, 1 pot, 1 canette…), marque, catégories
+    /// et portion produit conservées pour rouvrir avec les mêmes unités.
+    func favorite(for h: OFFResult) -> FavFood {
+        let d = foodDefaultPortion(name: h.name, brand: h.brand,
+                                   categories: h.categories,
+                                   portionGrams: h.portionGrams)
+        let detail = portionDetail(qty: d.qty, unit: d.unit, foodName: h.name,
+                                   portionGrams: h.portionGrams,
+                                   brand: h.brand, categories: h.categories)
+        return FavFood(name: h.name,
+                       detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
+                       m: h.per100.scaled(d.grams / 100), source: h.source,
+                       brand: h.brand.isEmpty ? nil : h.brand,
+                       categories: h.categories,
+                       portionGrams: h.portionGrams)
     }
 
     /// Candidats IA avec sélecteur de portion.
@@ -904,7 +968,9 @@ struct AddFoodView: View {
                     Spacer()
                     Button("Ajouter") {
                         add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
-                                 m: c.m.scaled(factor), source: c.source))
+                                 m: c.m.scaled(factor), source: c.source,
+                                 brand: c.brand, categories: c.categories,
+                                 portionGrams: c.portionGrams))
                     }.buttonStyle(.borderedProminent)
                 }
                 HStack(spacing: 6) {
@@ -924,6 +990,9 @@ struct CustomFoodForm: View {
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
     @State private var name = ""
+    @State private var brand = ""
+    @State private var categoryTag = ""
+    @State private var portion = ""
     @State private var kcal = ""
     @State private var p = ""
     @State private var l = ""
@@ -944,7 +1013,17 @@ struct CustomFoodForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Aliment") { TextField("Nom (ex. sauce maison)", text: $name) }
+                Section("Aliment") {
+                    TextField("Nom (ex. sauce maison)", text: $name)
+                    TextField("Marque (optionnel)", text: $brand)
+                    Picker("Type d'aliment", selection: $categoryTag) {
+                        ForEach(customFoodCategoryOptions, id: \.tag) { option in
+                            Text(option.label).tag(option.tag)
+                        }
+                    }
+                    TextField("Portion habituelle en grammes (optionnel)", text: $portion)
+                        .keyboardType(.decimalPad)
+                }
                 Section("Valeurs pour 100 g") {
                     TextField("Calories (kcal)", text: $kcal).keyboardType(.decimalPad)
                     TextField("Protéines (g)", text: $p).keyboardType(.decimalPad)
@@ -957,8 +1036,17 @@ struct CustomFoodForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer") {
-                        store.addCustomFood(CustomFood(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                                       per100: Macros(kcal: num(kcal), p: num(p), l: num(l), g: num(g))))
+                        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let cleanBrand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let portionGrams = num(portion)
+                        store.addCustomFood(CustomFood(
+                            name: cleanName,
+                            per100: Macros(kcal: num(kcal), p: num(p), l: num(l), g: num(g)),
+                            brand: cleanBrand.isEmpty ? nil : cleanBrand,
+                            categories: mergedFoodCategories(
+                                categoryTag.isEmpty ? [] : [categoryTag],
+                                name: cleanName, brand: cleanBrand),
+                            portionGrams: portionGrams > 0 ? portionGrams : nil))
                         dismiss()
                     }.disabled(!valid)
                 }

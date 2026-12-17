@@ -110,6 +110,444 @@ func foodNameMatches(_ name: String, _ keyword: String) -> Bool {
 }
 
 
+
+// MARK: - Catégories produit (toutes sources, jamais affichées)
+//
+// La catégorie est le signal principal des unités logiques, avant le
+// nom : un yaourt aux fruits reste un pot (pas un fruit), un fromage
+// « Orange » reste du fromage, une soupe se compte en bol, une huile
+// en cuillère, un biscuit en biscuit. Sources, par fiabilité :
+// catégories Open Food Facts canoniques + localisées (recherche et
+// scan), catégorie choisie pour un aliment perso, catégorie déduite
+// du nom pour les bases génériques embarquées, les portions du
+// quotidien, les favoris anciens et les estimations IA. Aucune
+// catégorie ni source n'est affichée à l'utilisateur.
+
+enum FoodCategoryKind: String {
+    case drink, fruit, vegetable, legume, pastaRice, grainFlour, bread
+    case pastry, biscuit, candy, chocolate, chips, breakfastCereal
+    case yogurt, compote, cheese, dairy, egg, meat, fish, charcuterie
+    case preparedMeal, pizza, sandwichBurger, soup, sauce, spread
+    case oilFat, jamHoneySugar, nutsSeeds, driedFruit, iceCream
+    case dessert, babyFood, supplement
+}
+
+/// Mots-clés de catégories produit (canoniques « en:fruit-yogurts »,
+/// localisées « Yaourts aux fruits », internes « assiette:yogurt »),
+/// du plus spécifique au plus général : la première famille qui
+/// correspond dans l'ensemble des catégories gagne, donc le yaourt
+/// aux fruits est un yaourt et le biscuit au chocolat un biscuit.
+private let foodCategoryKeywords: [(FoodCategoryKind, [String])] = [
+    (.babyFood, ["baby food", "baby meal", "baby cereal", "infant formula",
+                 "aliments pour bebe", "plats pour bebe", "cereales pour bebe"]),
+    (.supplement, ["dietary supplement", "protein powder", "protein bar",
+                   "whey", "creatine", "complement alimentaire",
+                   "poudre proteinee", "barre proteinee"]),
+    (.yogurt, ["yogurt", "yoghurt", "yaourt", "joghurt", "yogur", "skyr",
+               "fromage blanc", "fermented dairy", "produits laitiers fermentes"]),
+    (.compote, ["compote", "fruit puree", "puree de fruit", "applesauce"]),
+    (.iceCream, ["ice cream", "icecream", "gelato", "sorbet", "glace",
+                 "frozen dessert", "dessert glace"]),
+    (.breakfastCereal, ["breakfast cereal", "cereales du petit dejeuner",
+                        "cereales petit dejeuner", "muesli", "granola",
+                        "oatmeal", "porridge", "flocons d avoine"]),
+    (.biscuit, ["biscuit", "cookie", "cracker", "wafer", "gaufrette",
+                "cereal bar", "barre de cereales", "madeleine", "speculoos"]),
+    (.pastry, ["pastry", "viennoiserie", "croissant", "brioche", "cake",
+               "gateau", "tarte", "pie", "muffin", "donut", "doughnut",
+               "pancake", "crepe", "gaufre", "waffle", "eclair", "macaron"]),
+    (.spread, ["spread", "pate a tartiner", "nut butter", "peanut butter",
+               "beurre de cacahuete", "beurre d amande", "houmous", "hummus",
+               "guacamole", "tzatziki", "rillettes", "tapenade"]),
+    (.candy, ["candy", "candies", "bonbon", "sweet", "gummy", "lollipop",
+              "sucette", "dragée", "dragee", "marshmallow", "guimauve",
+              "chewing gum", "nougat", "praline"]),
+    (.chocolate, ["chocolate", "chocolat", "chocolate bar", "barre chocolatee",
+                  "chocolate tablet", "tablette de chocolat", "cocoa product"]),
+    (.chips, ["crisp", "chips", "potato chip", "salty snack", "snack sale",
+              "aperitif", "popcorn", "pretzel", "tortilla chip"]),
+    (.pizza, ["pizza", "quiche", "tarte salee", "flammekueche"]),
+    (.sandwichBurger, ["sandwich", "burger", "wrap", "hot dog", "tacos",
+                       "burrito", "kebab", "panini", "croque monsieur"]),
+    (.soup, ["soup", "soupe", "veloute", "bouillon", "broth", "potage",
+             "vegetable puree", "puree de legume"]),
+    (.sauce, ["sauce", "mayonnaise", "ketchup", "mustard", "moutarde",
+              "vinaigrette", "dressing", "condiment", "pesto", "salsa",
+              "aioli", "bearnaise", "hollandaise"]),
+    (.oilFat, ["oil", "huile", "butter", "beurre", "margarine", "fat",
+               "matiere grasse", "lard", "ghee", "creme fraiche", "cream"]),
+    (.jamHoneySugar, ["jam", "confiture", "marmalade", "honey", "miel",
+                      "sugar", "sucre", "sweetener", "edulcorant", "syrup",
+                      "sirop", "maple syrup"]),
+    (.cheese, ["cheese", "fromage", "queso", "kase", "formaggio", "cheddar",
+               "mozzarella", "camembert", "brie", "emmental", "gruyere",
+               "parmesan", "feta", "ricotta", "mascarpone"]),
+    (.charcuterie, ["charcuterie", "prepared meat", "ham", "jambon",
+                    "sausage", "saucisse", "saucisson", "salami", "bacon",
+                    "chorizo", "mortadelle", "pate", "terrine", "lardons"]),
+    (.egg, ["egg", "oeuf", "eier", "huevo", "uovo"]),
+    (.fish, ["fish", "poisson", "seafood", "fruits de mer", "shellfish",
+             "crustace", "thon", "tuna", "saumon", "salmon", "sardine",
+             "maquereau", "cabillaud", "crevette", "shrimp", "prawn"]),
+    (.meat, ["meat", "viande", "beef", "boeuf", "pork", "porc", "chicken",
+             "poulet", "poultry", "volaille", "turkey", "dinde", "lamb",
+             "agneau", "veal", "veau", "duck", "canard", "steak", "filet",
+             "escalope", "viande hachee", "ground meat"]),
+    (.legume, ["legume", "lentil", "lentille", "chickpea", "pois chiche",
+               "bean", "haricot sec", "flageolet", "fava", "soja", "tofu",
+               "legumineuse", "leguminous", "pulses",
+               "tempeh", "edamame"]),
+    (.pastaRice, ["pasta", "pates", "spaghetti", "penne", "noodle",
+                  "nouille", "rice", "riz", "couscous", "quinoa",
+                  "semoule", "semolina", "bulgur", "boulgour"]),
+    (.grainFlour, ["flour", "farine", "grain", "cereale", "oat", "avoine",
+                   "wheat", "ble", "barley", "orge", "cornmeal", "polenta",
+                   "starch", "fecule", "levure", "yeast", "cacao", "cocoa",
+                   "spice", "epice", "sel", "salt"]),
+    (.bread, ["bread", "pain", "baguette", "toast", "bun", "roll",
+              "pain de mie", "sliced bread", "tortilla", "pita", "naan"]),
+    (.nutsSeeds, ["nut", "noix", "almond", "amande", "hazelnut", "noisette",
+                  "peanut", "cacahuete", "cashew", "cajou", "pistachio",
+                  "pistache", "seed", "graine", "sesame", "tournesol",
+                  "chia", "lin", "pignon"]),
+    (.driedFruit, ["dried fruit", "fruit sec", "raisin sec", "pruneau",
+                   "datte", "figue seche", "abricot sec", "cranberry"]),
+    (.fruit, ["fruit", "apple", "pomme", "banana", "banane", "orange",
+              "pear", "poire", "peach", "peche", "berry", "baie", "citrus",
+              "agrumes", "melon", "watermelon", "pasteque", "mango",
+              "mangue", "kiwi", "grape", "raisin", "strawberry", "fraise"]),
+    (.vegetable, ["vegetable", "legume", "potato", "pomme de terre",
+                  "tomato", "tomate", "carrot", "carotte", "onion",
+                  "oignon", "salad", "salade verte", "mushroom",
+                  "champignon", "courgette", "zucchini", "pepper",
+                  "poivron", "cucumber", "concombre", "broccoli",
+                  "brocoli", "cauliflower", "chou fleur", "spinach",
+                  "epinard", "avocado", "avocat", "garlic", "ail"]),
+    (.preparedMeal, ["prepared meal", "ready meal", "plat prepare",
+                     "prepared dish", "meal", "plat cuisine", "lasagne",
+                     "lasagna", "curry", "gratin", "risotto", "paella",
+                     "chili", "ragout", "blanquette", "bourguignon",
+                     "meat substitute", "substitut de viande"]),
+    (.dessert, ["dessert", "pudding", "flan", "mousse", "tiramisu",
+                "creme brulee", "panna cotta", "riz au lait", "custard"]),
+    (.dairy, ["dairy", "produit laitier", "milk product", "laitage",
+              "creme dessert"]),
+]
+
+/// Déduction depuis le nom seul (bases génériques embarquées sans
+/// colonne catégorie, portions du quotidien, anciens favoris, IA).
+/// Même ordre de spécificité : « pain au chocolat » est une
+/// viennoiserie, « pomme de terre » un légume, « riz au lait » un
+/// dessert, « veau, noix » une viande.
+private let inferredCategoryKeywords: [(FoodCategoryKind, [String])] = [
+    (.babyFood, ["petit pot bebe", "aliment bebe", "lait infantile"]),
+    (.supplement, ["whey", "proteine en poudre", "poudre proteinee",
+                   "barre proteinee", "creatine", "gainer"]),
+    (.yogurt, ["yaourt", "yogurt", "yoghurt", "joghurt", "yogur", "skyr",
+               "fromage blanc", "petit suisse", "lait fermente"]),
+    (.compote, ["compote", "puree de pomme", "puree de fruit"]),
+    (.iceCream, ["glace", "sorbet", "gelato", "ice cream", "creme glacee"]),
+    (.breakfastCereal, ["cereales", "muesli", "granola", "flocons d avoine",
+                        "porridge", "oatmeal", "chocapic", "corn flakes"]),
+    (.biscuit, ["biscuit", "cookie", "speculoos", "petit beurre", "sable",
+                "galette", "boudoir", "cracker", "gaufrette", "barre de cereales"]),
+    (.pastry, ["chouquette", "pain au chocolat", "chocolatine", "croissant",
+               "brioche", "madeleine", "financier", "muffin", "brownie",
+               "beignet", "donut", "eclair", "tartelette", "macaron",
+               "canele", "palmier", "gaufre", "crepe", "pancake", "gateau",
+               "tarte", "cake", "pain d epices", "chausson aux pommes",
+               "viennoiserie", "patisserie"]),
+    (.spread, ["pate a tartiner", "nutella", "beurre de cacahuete",
+               "beurre d amande", "houmous", "hummus", "guacamole",
+               "tzatziki", "rillettes", "tapenade", "fromage a tartiner"]),
+    (.candy, ["bonbon", "dragee", "sucette", "guimauve", "chamallow",
+              "nougat", "praline", "chewing gum", "candy", "gummy"]),
+    (.chocolate, ["chocolat", "chocolate", "barre chocolatee"]),
+    (.chips, ["chips", "crisps", "popcorn", "pretzel", "bretzel",
+              "cacahuetes aperitif", "biscuits aperitif"]),
+    (.pizza, ["pizza", "quiche", "flammekueche"]),
+    (.sandwichBurger, ["sandwich", "burger", "wrap", "hot dog", "tacos",
+                       "burrito", "kebab", "panini", "croque monsieur",
+                       "croque-monsieur"]),
+    (.soup, ["soupe", "soup", "veloute", "bouillon", "potage", "bisque",
+             "puree de legume", "puree de pomme de terre"]),
+    (.sauce, ["sauce", "mayonnaise", "ketchup", "moutarde", "vinaigrette",
+              "pesto", "salsa", "aioli", "bearnaise", "hollandaise",
+              "vinaigre", "vinegar"]),
+    (.oilFat, ["huile", "oil", "beurre", "butter", "margarine", "ghee",
+               "creme fraiche", "creme epaisse", "creme liquide"]),
+    (.jamHoneySugar, ["confiture", "marmalade", "miel", "honey", "sucre",
+                      "sugar", "sirop d erable", "sirop d agave"]),
+    (.cheese, ["fromage", "cheese", "camembert", "brie", "emmental",
+               "gruyere", "comte", "parmesan", "mozzarella", "cheddar",
+               "feta", "ricotta", "mascarpone", "chevre", "roquefort",
+               "reblochon", "raclette", "morbier", "cantal", "beaufort"]),
+    (.charcuterie, ["jambon", "ham", "saucisson", "salami", "saucisse",
+                    "chorizo", "mortadelle", "bacon", "lardons", "pate en croute",
+                    "pate de campagne", "pate de foie", "terrine", "coppa",
+                    "bresaola", "merguez", "chipolata"]),
+    (.egg, ["oeuf", "egg", "omelette"]),
+    (.fish, ["poisson", "fish", "thon", "tuna", "saumon", "salmon",
+             "sardine", "maquereau", "cabillaud", "colin", "merlu", "lieu",
+             "truite", "crevette", "shrimp", "moule", "huitre", "calamar",
+             "poulpe", "crabe", "homard", "saint jacques", "fruits de mer"]),
+    (.meat, ["boeuf", "beef", "veau", "veal", "porc", "pork", "agneau",
+             "lamb", "poulet", "chicken", "dinde", "turkey", "canard",
+             "duck", "viande", "meat", "steak", "bifteck", "escalope",
+             "filet de poulet", "cuisse de poulet", "gigot", "roti",
+             "cote de porc", "entrecote", "faux filet", "rumsteck"]),
+    (.legume, ["lentilles", "lentil", "pois chiches", "chickpea",
+               "haricots secs", "haricots rouges", "haricots blancs",
+               "flageolets", "feves", "tofu", "tempeh", "edamame", "soja"]),
+    (.dessert, ["dessert", "flan", "mousse au chocolat", "tiramisu",
+                "creme brulee", "panna cotta", "riz au lait",
+                "semoule au lait", "creme dessert", "pudding"]),
+    (.pastaRice, ["pates", "spaghetti", "penne", "coquillettes", "fusilli",
+                  "macaroni", "nouilles", "pasta", "noodles", "riz", "rice",
+                  "couscous", "quinoa", "semoule", "boulgour", "polenta"]),
+    (.grainFlour, ["farine", "flour", "avoine", "oats", "ble", "orge",
+                   "fecule", "levure", "cacao", "cocoa", "sel", "salt",
+                   "epice", "spice", "poivre", "pepper"]),
+    (.bread, ["pain", "bread", "baguette", "toast", "pain de mie",
+              "tortilla", "pita", "naan", "bun"]),
+    (.nutsSeeds, ["noix", "amande", "almond", "noisette", "hazelnut",
+                  "cacahuete", "peanut", "cajou", "cashew", "pistache",
+                  "pistachio", "graines", "seeds", "sesame", "tournesol",
+                  "chia", "pignon"]),
+    (.driedFruit, ["raisins secs", "pruneau", "datte", "figue seche",
+                   "abricot sec", "cranberry", "fruit sec"]),
+    (.vegetable, ["pomme de terre", "potato", "tomate", "tomato",
+                  "carotte", "carrot", "oignon", "onion", "courgette",
+                  "zucchini", "poivron", "concombre", "cucumber",
+                  "betterave", "navet", "poireau", "endive", "champignon",
+                  "mushroom", "brocoli", "broccoli", "chou fleur",
+                  "epinard", "spinach", "haricot vert", "petit pois",
+                  "mais", "corn", "aubergine", "eggplant", "avocat",
+                  "avocado", "gousse d ail", "ail", "salade verte",
+                  "laitue", "legume", "vegetable"]),
+    (.fruit, ["pomme", "apple", "banane", "banana", "orange", "kiwi",
+              "clementine", "mandarine", "citron", "lemon",
+              "pamplemousse", "poire", "pear", "peche", "peach",
+              "nectarine", "prune", "abricot", "cerise", "cherry",
+              "fraise", "strawberry", "framboise", "raspberry", "mure",
+              "myrtille", "blueberry", "raisin", "grape", "figue", "kaki",
+              "mangue", "mango", "grenade", "litchi", "melon", "pasteque",
+              "ananas", "pineapple", "fruit"]),
+    (.preparedMeal, ["lasagne", "lasagna", "curry", "gratin", "risotto",
+                     "paella", "chili", "ragout", "blanquette",
+                     "bourguignon", "plat prepare", "salade composee",
+                     "salade cesar", "salade nicoise", "poke bowl",
+                     "buddha bowl", "ramen", "sushi", "maki"]),
+]
+
+private func singularCategoryWord(_ w: String) -> String {
+    if w.count > 4, w.hasSuffix("ies") { return String(w.dropLast(3)) + "y" }
+    if w.count > 3, w.hasSuffix("s") || w.hasSuffix("x") {
+        return String(w.dropLast())
+    }
+    return w
+}
+
+/// Catégorie normalisée en mots singuliers : « en:fruit-yogurts » et
+/// « Yaourts aux fruits » donnent tous deux « yaourt/yogurt + fruit ».
+private func normalizedCategory(_ category: String) -> String {
+    // CamelCase interne découpé : « assiette:breakfastCereal » doit
+    // donner « breakfast cereal », comme les tags canoniques.
+    var spaced = ""
+    for ch in category {
+        if ch.isUppercase, !spaced.isEmpty { spaced.append(" ") }
+        spaced.append(ch)
+    }
+    var c = spaced.lowercased()
+    if let colon = c.firstIndex(of: ":") {
+        c = String(c[c.index(after: colon)...])
+    }
+    let words = normalizeFoodName(c).split(separator: " ")
+        .map { singularCategoryWord(String($0)) }
+    return " " + words.joined(separator: " ") + " "
+}
+
+private func categoryKeywordMatches(_ normalized: String, _ keyword: String) -> Bool {
+    let k = normalizeFoodName(keyword).split(separator: " ")
+        .map { singularCategoryWord(String($0)) }.joined(separator: " ")
+    return !k.isEmpty && normalized.contains(" \(k) ")
+}
+
+/// Famille déduite des seules catégories produit (nil si aucune
+/// catégorie reconnaissable : on déduira alors depuis le nom).
+func foodCategoryKind(fromCategories categories: [String]) -> FoodCategoryKind? {
+    let normalized = categories.map(normalizedCategory)
+    guard !normalized.isEmpty else { return nil }
+    for (kind, keys) in foodCategoryKeywords
+    where normalized.contains(where: { cat in
+        keys.contains { categoryKeywordMatches(cat, $0) }
+    }) {
+        return kind
+    }
+    return nil
+}
+
+/// Famille déduite du nom (et de l'indice de rayon pour les portions
+/// du quotidien : Boulangerie, Dessert, Boisson, Restaurant…).
+func inferredFoodCategoryKind(name: String, brand: String = "",
+                              sourceHint: String = "") -> FoodCategoryKind? {
+    if drinkKind(for: name, brand: brand) != nil { return .drink }
+    for (kind, keys) in inferredCategoryKeywords
+    where keys.contains(where: { foodNameMatches(name, $0) }) {
+        return kind
+    }
+    let hint = normalizeFoodName(sourceHint + " " + brand)
+    if hint.contains(" boulangerie ") { return .pastry }
+    if hint.contains(" dessert ") { return .dessert }
+    if hint.contains(" boisson ") { return .drink }
+    if [" restaurant ", " fast food ", " mcdonald ", " burger king ",
+        " kfc ", " quick ", " domino ", " o tacos "]
+        .contains(where: { hint.contains($0) }) {
+        return .preparedMeal
+    }
+    return nil
+}
+
+/// Famille effective d'un aliment : boisson d'abord (marque/catégorie/
+/// nom, voir drinkKind), puis catégorie produit, puis nom. C'est elle
+/// qui pilote unités, libellés et quantités par défaut partout.
+func foodCategoryKind(name: String, brand: String = "",
+                      categories: [String] = []) -> FoodCategoryKind? {
+    if drinkKind(for: name, brand: brand, categories: categories) != nil {
+        return .drink
+    }
+    if let kind = foodCategoryKind(fromCategories: categories) {
+        return kind
+    }
+    return inferredFoodCategoryKind(name: name, brand: brand)
+}
+
+/// Catégories complétées et dédupliquées : canoniques + localisées
+/// quand elles existent, sinon catégorie interne déduite du nom, de
+/// la marque ou du rayon. Plafonnées, jamais affichées.
+func mergedFoodCategories(_ categories: [String], name: String,
+                          brand: String = "",
+                          sourceHint: String = "") -> [String] {
+    var seen = Set<String>()
+    var out: [String] = []
+    for c in categories {
+        let t = c.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, seen.insert(t.lowercased()).inserted else { continue }
+        out.append(t)
+        if out.count >= 40 { break }
+    }
+    if foodCategoryKind(fromCategories: out) == nil {
+        if let d = drinkKind(for: name, brand: brand, categories: out) {
+            let tag: String
+            switch d {
+            case .canned: tag = "assiette:energy-drinks"
+            case .juice: tag = "assiette:fruit-juices"
+            case .milk: tag = "assiette:milks"
+            case .water: tag = "assiette:waters"
+            case .hot: tag = "assiette:hot-drinks"
+            case .wine: tag = "assiette:wines"
+            case .spirits: tag = "assiette:spirits"
+            case .syrup: tag = "assiette:syrups"
+            case .smoothie: tag = "assiette:smoothies"
+            case .generic: tag = "assiette:beverages"
+            }
+            if seen.insert(tag).inserted { out.append(tag) }
+        } else if let kind = inferredFoodCategoryKind(
+            name: name, brand: brand, sourceHint: sourceHint) {
+            let tag = "assiette:\(kind.rawValue)"
+            if seen.insert(tag).inserted { out.append(tag) }
+        }
+    }
+    return out
+}
+
+/// Texte de recherche de la famille, pour le classement : un produit
+/// nommé « Nature » mais catégorisé yaourt doit répondre à « yaourt ».
+func foodCategorySearchText(name: String, brand: String = "",
+                            categories: [String] = []) -> String {
+    switch foodCategoryKind(name: name, brand: brand, categories: categories) {
+    case .drink: return "boisson drink"
+    case .fruit: return "fruit fruits"
+    case .vegetable: return "legume legumes vegetable"
+    case .legume: return "legumineuse lentilles pois chiches haricots"
+    case .pastaRice: return "pates riz feculents"
+    case .grainFlour: return "farine cereales"
+    case .bread: return "pain boulangerie"
+    case .pastry: return "viennoiserie patisserie gateau"
+    case .biscuit: return "biscuit biscuits"
+    case .candy: return "bonbon bonbons confiserie"
+    case .chocolate: return "chocolat"
+    case .chips: return "chips aperitif snack sale"
+    case .breakfastCereal: return "cereales petit dejeuner muesli granola"
+    case .yogurt: return "yaourt yogourt skyr fromage blanc"
+    case .compote: return "compote"
+    case .cheese: return "fromage"
+    case .dairy: return "produit laitier"
+    case .egg: return "oeuf oeufs"
+    case .meat: return "viande"
+    case .fish: return "poisson fruits de mer"
+    case .charcuterie: return "charcuterie jambon saucisson"
+    case .preparedMeal: return "plat prepare plat cuisine"
+    case .pizza: return "pizza quiche"
+    case .sandwichBurger: return "sandwich burger"
+    case .soup: return "soupe veloute"
+    case .sauce: return "sauce condiment"
+    case .spread: return "pate a tartiner tartinable"
+    case .oilFat: return "huile matiere grasse beurre"
+    case .jamHoneySugar: return "confiture miel sucre"
+    case .nutsSeeds: return "noix graines fruits a coque"
+    case .driedFruit: return "fruits secs"
+    case .iceCream: return "glace sorbet"
+    case .dessert: return "dessert"
+    case .babyFood: return "bebe petit pot"
+    case .supplement: return "proteine complement"
+    case nil: return ""
+    }
+}
+
+/// Familles proposées à la création d'un aliment personnalisé :
+/// l'utilisateur choisit le type, les unités logiques suivent.
+struct CustomFoodCategoryOption: Identifiable {
+    var tag: String
+    var label: String
+    var id: String { tag }
+}
+
+let customFoodCategoryOptions: [CustomFoodCategoryOption] = [
+    CustomFoodCategoryOption(tag: "", label: "Automatique (d'après le nom)"),
+    CustomFoodCategoryOption(tag: "assiette:fruit", label: "Fruit"),
+    CustomFoodCategoryOption(tag: "assiette:vegetable", label: "Légume"),
+    CustomFoodCategoryOption(tag: "assiette:meat", label: "Viande / volaille"),
+    CustomFoodCategoryOption(tag: "assiette:fish", label: "Poisson / fruits de mer"),
+    CustomFoodCategoryOption(tag: "assiette:charcuterie", label: "Charcuterie"),
+    CustomFoodCategoryOption(tag: "assiette:egg", label: "Œuf"),
+    CustomFoodCategoryOption(tag: "assiette:yogurt", label: "Yaourt / fromage blanc"),
+    CustomFoodCategoryOption(tag: "assiette:cheese", label: "Fromage"),
+    CustomFoodCategoryOption(tag: "assiette:bread", label: "Pain"),
+    CustomFoodCategoryOption(tag: "assiette:pastry", label: "Viennoiserie / pâtisserie"),
+    CustomFoodCategoryOption(tag: "assiette:biscuit", label: "Biscuit"),
+    CustomFoodCategoryOption(tag: "assiette:candy", label: "Bonbon / confiserie"),
+    CustomFoodCategoryOption(tag: "assiette:chocolate", label: "Chocolat"),
+    CustomFoodCategoryOption(tag: "assiette:breakfastCereal", label: "Céréales du petit déjeuner"),
+    CustomFoodCategoryOption(tag: "assiette:pastaRice", label: "Pâtes / riz / féculents"),
+    CustomFoodCategoryOption(tag: "assiette:legume", label: "Légumineuses"),
+    CustomFoodCategoryOption(tag: "assiette:soup", label: "Soupe"),
+    CustomFoodCategoryOption(tag: "assiette:sauce", label: "Sauce / condiment"),
+    CustomFoodCategoryOption(tag: "assiette:spread", label: "Pâte à tartiner / tartinable"),
+    CustomFoodCategoryOption(tag: "assiette:oilFat", label: "Huile / matière grasse"),
+    CustomFoodCategoryOption(tag: "assiette:jamHoneySugar", label: "Confiture / miel / sucre"),
+    CustomFoodCategoryOption(tag: "assiette:compote", label: "Compote"),
+    CustomFoodCategoryOption(tag: "assiette:nutsSeeds", label: "Noix / graines"),
+    CustomFoodCategoryOption(tag: "assiette:chips", label: "Chips / apéritif"),
+    CustomFoodCategoryOption(tag: "assiette:preparedMeal", label: "Plat préparé"),
+    CustomFoodCategoryOption(tag: "assiette:pizza", label: "Pizza / quiche"),
+    CustomFoodCategoryOption(tag: "assiette:sandwichBurger", label: "Sandwich / burger"),
+    CustomFoodCategoryOption(tag: "assiette:iceCream", label: "Glace / sorbet"),
+    CustomFoodCategoryOption(tag: "assiette:dessert", label: "Dessert"),
+    CustomFoodCategoryOption(tag: "assiette:beverages", label: "Boisson"),
+    CustomFoodCategoryOption(tag: "assiette:supplement", label: "Complément / protéine"),
+]
+
 // MARK: - Classement « aliment simple d'abord »
 
 /// Score de simplicité d'un nom d'aliment pour une requête (plus bas =
@@ -463,13 +901,27 @@ func density(for foodName: String, brand: String = "", categories: [String] = []
     case .milk: return 1.03
     default: break
     }
+    switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
+    case .oilFat: return 0.92
+    case .jamHoneySugar:
+        return foodNameMatches(foodName, "miel") || foodNameMatches(foodName, "honey")
+            ? 1.42 : 1.35
+    case .sauce: return 1.05
+    case .spread: return 0.95
+    case .yogurt, .compote, .soup, .dairy: return 1.03
+    case .grainFlour:
+        if foodNameMatches(foodName, "cacao") || foodNameMatches(foodName, "cocoa") {
+            return 0.5
+        }
+        return 0.55
+    case .nutsSeeds, .breakfastCereal: return 0.45
+    default: break
+    }
     if foodNameMatches(foodName, "huile") || foodNameMatches(foodName, "oil") { return 0.92 }
     if foodNameMatches(foodName, "miel") || foodNameMatches(foodName, "honey") { return 1.42 }
     if foodNameMatches(foodName, "sirop") || foodNameMatches(foodName, "syrup") { return 1.3 }
     if foodNameMatches(foodName, "jus") || foodNameMatches(foodName, "juice") { return 1.04 }
-    // Confiture : 1,35 g/ml, cohérent avec les 20 g par c. à soupe du tableau.
     if foodNameMatches(foodName, "confiture") { return 1.35 }
-    // Cacao en poudre : 0,5 g/ml, cohérent avec les 7 g par c. à soupe du tableau.
     if foodNameMatches(foodName, "cacao") { return 0.5 }
     if foodNameMatches(foodName, "lait") || foodNameMatches(foodName, "milk") { return 1.03 }
     return 1.0
@@ -503,10 +955,31 @@ private let spoonTable: [SpoonEntry] = [
     SpoonEntry(keys: ["jus", "juice"], tasse: 240),
 ]
 
-private func spoonEntry(for foodName: String) -> SpoonEntry? {
-    spoonTable.first { e in
+private func spoonEntry(for foodName: String, brand: String = "",
+                        categories: [String] = []) -> SpoonEntry? {
+    if let e = spoonTable.first(where: { e in
         e.keys.contains { foodNameMatches(foodName, $0) }
             && !e.exclude.contains { foodNameMatches(foodName, $0) }
+    }) { return e }
+    // Valeurs usuelles par famille quand le nom ne dit rien
+    // (« Nature » catégorisé yaourt, « Original » catégorisé sauce…).
+    switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
+    case .oilFat: return SpoonEntry(keys: [], cac: 4.5, cas: 13.5)
+    case .sauce, .spread: return SpoonEntry(keys: [], cac: 5, cas: 15)
+    case .jamHoneySugar: return SpoonEntry(keys: [], cac: 7, cas: 20)
+    case .yogurt, .compote, .dairy, .dessert:
+        return SpoonEntry(keys: [], cas: 15, tasse: 240)
+    case .soup: return SpoonEntry(keys: [], cas: 15, tasse: 240)
+    case .breakfastCereal: return SpoonEntry(keys: [], cas: 5, tasse: 40)
+    case .pastaRice: return SpoonEntry(keys: [], cas: 15, tasse: 150)
+    case .legume: return SpoonEntry(keys: [], cas: 15, tasse: 180)
+    case .grainFlour: return SpoonEntry(keys: [], cac: 3, cas: 8, tasse: 120)
+    case .nutsSeeds, .driedFruit:
+        return SpoonEntry(keys: [], cac: 3, cas: 10, tasse: 120)
+    case .cheese: return SpoonEntry(keys: [], cas: 5)
+    case .supplement: return SpoonEntry(keys: [], cac: 5, cas: 10)
+    case .babyFood: return SpoonEntry(keys: [], cas: 15)
+    default: return nil
     }
 }
 
@@ -633,7 +1106,38 @@ func isFruit(_ foodName: String) -> Bool {
 }
 
 /// Libellé de l'unité pièce pour cet aliment : « fruit » ou « unité ».
-func pieceLabel(for foodName: String, qty: Double = 1) -> String {
+func pieceLabel(for foodName: String, qty: Double = 1,
+                brand: String = "", categories: [String] = []) -> String {
+    // La famille d'abord : un yaourt aux fruits est un pot, un
+    // fromage « Orange » n'est pas un fruit, une pizza une part.
+    switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
+    case .yogurt, .compote, .babyFood:
+        return qty > 1 ? "pots" : "pot"
+    case .soup:
+        return qty > 1 ? "bols" : "bol"
+    case .pizza:
+        return qty > 1 ? "parts" : "part"
+    case .bread, .charcuterie:
+        return qty > 1 ? "tranches" : "tranche"
+    case .biscuit:
+        return qty > 1 ? "biscuits" : "biscuit"
+    case .fruit:
+        return qty > 1 ? "fruits" : "fruit"
+    case .pastry, .candy, .sandwichBurger:
+        return qty > 1 ? "pièces" : "pièce"
+    case .chocolate:
+        if foodNameMatches(foodName, "tablette") {
+            return qty > 1 ? "tablettes" : "tablette"
+        }
+        if foodNameMatches(foodName, "barre") {
+            return qty > 1 ? "barres" : "barre"
+        }
+        return qty > 1 ? "carrés" : "carré"
+    case .supplement:
+        return qty > 1 ? "doses" : "dose"
+    default:
+        break
+    }
     if ["part de tarte", "tarte", "part de gateau", "gateau", "quiche", "pizza", "cake"]
         .contains(where: { foodNameMatches(foodName, $0) }) {
         return qty > 1 ? "parts" : "part"
@@ -671,19 +1175,74 @@ func pieceLabel(for foodName: String, qty: Double = 1) -> String {
 /// Poids d'une pièce en grammes pour cet aliment (nil si inconnu :
 /// l'unité « unité » n'est alors pas proposée).
 func unitWeight(for foodName: String, brand: String = "", categories: [String] = []) -> Double? {
-    // Pas de pièce pour les jus, confitures, compotes, sirops…
-    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "chocolat chaud", "hot chocolate",
-                "huile", "sauce", "veau", "boeuf", "coquille", "petoncle", "pecten", "ecorce", "farine"] {
-        if foodNameMatches(foodName, bad) { return nil }
-    }
     // Une boisson ne se compte pas en pièce (« cidre de pomme » n'est
     // pas une pomme, « jus d'orange » pas une orange) : ml / verre /
     // canette / portion à la place.
     if isDrink(foodName, brand: brand, categories: categories) { return nil }
+    let kind = foodCategoryKind(name: foodName, brand: brand, categories: categories)
+    // Familles qui ne se comptent jamais en pièce, même si le nom
+    // contient un mot comptable (« veau, noix », « fromage orange »,
+    // « sauce tomate », « huile d'avocat ») : grammes, cuillère,
+    // tasse ou portion selon la famille.
+    switch kind {
+    case .meat, .fish, .cheese, .preparedMeal, .sauce, .spread, .oilFat,
+         .jamHoneySugar, .grainFlour, .pastaRice, .legume,
+         .breakfastCereal, .nutsSeeds, .driedFruit, .chips, .dairy:
+        // Exceptions nommées : tranche de fromage, gousse d'ail…
+        if kind == .cheese, foodNameMatches(foodName, "tranche") { return 20 }
+        return nil
+    default:
+        break
+    }
+    for bad in ["jus", "juice", "confiture", "marmelade", "sirop", "syrup", "nectar", "puree", "chocolat chaud", "hot chocolate",
+                "huile", "sauce", "veau", "boeuf", "coquille", "petoncle", "pecten", "ecorce", "farine"] {
+        if foodNameMatches(foodName, bad) { return nil }
+    }
+    if kind == .vegetable {
+        // Légumes découpés/râpés/surgelés/en conserve : pas de pièce,
+        // même si le nom contient un légume comptable (« carottes
+        // râpées » n'est pas 1 carotte).
+        for bad in ["surgele", "surgelee", "conserve", "coupe", "coupee",
+                    "emince", "emincee", "rape", "rapee", "frozen",
+                    "canned", "chopped", "sliced", "grated"] {
+            if foodNameMatches(foodName, bad) { return nil }
+        }
+    }
     for e in unitWeights {
         if e.keys.contains(where: { foodNameMatches(foodName, $0) }) { return e.grams }
     }
-    return nil
+    // Poids d'une pièce par famille quand le nom précis est inconnu
+    // (produit de marque catégorisé mais au nom fantaisie).
+    switch kind {
+    case .fruit: return 120
+    case .vegetable:
+        // Légumes découpés/surgelés/en conserve : pas de pièce.
+        for bad in ["surgele", "conserve", "coupe", "emince", "rape",
+                    "frozen", "canned", "chopped", "sliced"] {
+            if foodNameMatches(foodName, bad) { return nil }
+        }
+        return 100
+    case .yogurt: return 125
+    case .compote: return 100
+    case .babyFood: return 200
+    case .egg: return 60
+    case .bread: return 30
+    case .charcuterie: return 15
+    case .pastry: return 60
+    case .biscuit: return 10
+    case .candy: return 5
+    case .chocolate:
+        if foodNameMatches(foodName, "tablette") { return 100 }
+        if foodNameMatches(foodName, "barre") { return 45 }
+        return 5
+    case .pizza: return 125
+    case .sandwichBurger: return 200
+    case .soup: return 250
+    case .iceCream: return 100
+    case .dessert: return 100
+    case .supplement: return 30
+    default: return nil
+    }
 }
 
 // MARK: - Conversions
@@ -698,13 +1257,13 @@ func gramsPerUnit(_ unit: PortionUnit, foodName: String, brand: String = "", cat
     case .millilitre:
         return density(for: foodName, brand: brand, categories: categories)
     case .cuillereCafe:
-        if let v = spoonEntry(for: foodName)?.cac { return v }
+        if let v = spoonEntry(for: foodName, brand: brand, categories: categories)?.cac { return v }
         return 5 * density(for: foodName, brand: brand, categories: categories)
     case .cuillereSoupe:
-        if let v = spoonEntry(for: foodName)?.cas { return v }
+        if let v = spoonEntry(for: foodName, brand: brand, categories: categories)?.cas { return v }
         return 15 * density(for: foodName, brand: brand, categories: categories)
     case .tasse:
-        if let v = spoonEntry(for: foodName)?.tasse { return v }
+        if let v = spoonEntry(for: foodName, brand: brand, categories: categories)?.tasse { return v }
         return 240 * density(for: foodName, brand: brand, categories: categories)
     case .verre:
         return 200 * density(for: foodName, brand: brand, categories: categories)
@@ -872,7 +1431,7 @@ private let drinkCategoryKeywords: [(DrinkKind, [String])] = [
     (.milk, ["milk", "plant-based-beverage", "flavoured-milk",
              "chocolate-milk"]),
     (.water, ["water"]),
-    (.hot, ["coffee", "tea", "herbal-tea", "hot-chocolate", "cocoa-drink"]),
+    (.hot, ["coffee", "tea", "herbal-tea", "hot-chocolate", "cocoa-drink", "hot-drink"]),
     (.wine, ["wine", "champagne", "sparkling-wine", "sake"]),
     (.spirits, ["spirit", "liqueur", "aperitif", "whisky", "vodka",
                 "rum", "gin", "tequila"]),
@@ -965,8 +1524,13 @@ func drinkKind(for foodName: String, brand: String = "",
             || $0.contains("coffee-bean") || $0.contains("ground-coffee")
     }
     if !preparation {
+        // Frontières de mot : « en:chocolate-bars » contient « cola »
+        // en sous-chaîne et ne doit pas devenir une boisson en canette.
+        let normalized = categories.map(normalizedCategory)
         for (kind, keys) in drinkCategoryKeywords
-        where cats.contains(where: { cat in keys.contains { cat.contains($0) } }) {
+        where normalized.contains(where: { cat in
+            keys.contains { categoryKeywordMatches(cat, $0) }
+        }) {
             return kind
         }
     }
@@ -1050,9 +1614,25 @@ func offServingPortionGrams(quantity: Double?, unit: String,
     return grams
 }
 
-/// Vrai si l'aliment se sert à la cuillère (poudre, pâte, sauce, liquide gras).
-func isSpoonable(_ foodName: String) -> Bool {
-    ["huile", "oil", "beurre", "butter", "sucre", "sugar", "farine",
+/// Vrai si l'aliment se sert à la cuillère (poudre, pâte, sauce,
+/// liquide gras, yaourt, compote, soupe, féculent…), d'après sa
+/// famille autant que son nom.
+func isSpoonable(_ foodName: String, brand: String = "",
+                 categories: [String] = []) -> Bool {
+    switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
+    case .sauce, .spread, .oilFat, .jamHoneySugar, .grainFlour, .yogurt,
+         .compote, .soup, .breakfastCereal, .pastaRice, .legume,
+         .nutsSeeds, .driedFruit, .dairy, .dessert, .babyFood,
+         .supplement:
+        return true
+    case .cheese:
+        return foodNameMatches(foodName, "rape")
+            || foodNameMatches(foodName, "grated")
+            || foodNameMatches(foodName, "frais")
+    default:
+        break
+    }
+    return ["huile", "oil", "beurre", "butter", "sucre", "sugar", "farine",
      "flour", "miel", "honey", "confiture", "jam", "marmalade",
      "cacao", "cocoa", "creme", "cream", "fromage blanc", "yaourt",
      "yogurt", "yoghurt", "sauce", "mayonnaise", "ketchup", "moutarde",
@@ -1062,12 +1642,21 @@ func isSpoonable(_ foodName: String) -> Bool {
      "riz", "rice", "semoule", "semolina", "quinoa", "lentilles",
      "lentils", "pois chiches", "chickpeas", "haricots", "beans"]
         .contains { foodNameMatches(foodName, $0) }
-        || spoonEntry(for: foodName) != nil
+        || spoonEntry(for: foodName, brand: brand, categories: categories) != nil
 }
 
-/// Vrai si la tasse est une mesure logique (féculents secs, petits fruits).
-func isCupFood(_ foodName: String) -> Bool {
-    ["riz", "rice", "pates", "pasta", "spaghetti", "penne", "coquillettes",
+/// Vrai si la tasse est une mesure logique (féculents, légumineuses,
+/// céréales, noix, petits fruits, soupe, yaourt en vrac).
+func isCupFood(_ foodName: String, brand: String = "",
+               categories: [String] = []) -> Bool {
+    switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
+    case .pastaRice, .legume, .breakfastCereal, .nutsSeeds, .driedFruit,
+         .soup, .yogurt, .grainFlour:
+        return true
+    default:
+        break
+    }
+    return ["riz", "rice", "pates", "pasta", "spaghetti", "penne", "coquillettes",
      "fusilli", "macaroni", "nouilles", "noodles", "cereales", "cereal",
      "flocons", "oats", "quinoa", "semoule", "semolina", "lentilles",
      "lentils", "pois chiches", "chickpeas", "haricots", "beans",
@@ -1078,9 +1667,10 @@ func isCupFood(_ foodName: String) -> Bool {
 }
 
 /// Unités logiques proposées pour cet aliment, façon Yazio : l'unité
-/// naturelle d'abord (fruit, tranche, pot, verre, cuillère, tasse,
-/// portion quand son poids est connu), grammes toujours disponibles.
-/// On ne propose ni ml pour un fruit, ni cuillère pour un œuf.
+/// naturelle d'abord (fruit, tranche, pot, bol, verre, cuillère,
+/// tasse, portion quand son poids est connu), grammes toujours
+/// disponibles. On ne propose ni ml pour un fruit, ni cuillère pour
+/// un œuf, ni pièce pour une viande ou un fromage.
 func availableUnits(for foodName: String, portionGrams: Double? = nil,
                     brand: String = "", categories: [String] = []) -> [PortionUnit] {
     var units: [PortionUnit] = []
@@ -1109,13 +1699,40 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
         add(.millilitre); add(.verre)
         if kind == .water, portionGrams == nil { add(.canette) }
     case nil:
-        if isSpoonable(foodName) || isCupFood(foodName) {
-            if isCupFood(foodName) { add(.tasse) }
+        let family = foodCategoryKind(name: foodName, brand: brand,
+                                      categories: categories)
+        switch family {
+        case .soup:
+            add(.millilitre); add(.tasse)
             add(.cuillereSoupe); add(.cuillereCafe)
-            if ["huile", "oil", "lait", "milk", "creme", "cream", "vinaigre",
-                "vinegar", "sauce", "soupe", "soup", "bouillon", "broth"]
-                .contains(where: { foodNameMatches(foodName, $0) }) {
-                add(.millilitre)
+        case .yogurt, .compote, .dairy, .dessert, .babyFood:
+            add(.cuillereSoupe); add(.cuillereCafe); add(.millilitre)
+        case .sauce, .spread, .oilFat:
+            add(.cuillereSoupe); add(.cuillereCafe); add(.millilitre)
+        case .jamHoneySugar, .grainFlour, .supplement:
+            add(.cuillereCafe); add(.cuillereSoupe)
+        case .pastaRice, .legume, .breakfastCereal, .nutsSeeds, .driedFruit:
+            add(.tasse); add(.cuillereSoupe); add(.cuillereCafe)
+        case .cheese:
+            if isSpoonable(foodName, brand: brand, categories: categories) {
+                add(.cuillereSoupe); add(.cuillereCafe)
+            }
+        case .fruit, .vegetable:
+            if isCupFood(foodName, brand: brand, categories: categories) {
+                add(.tasse); add(.cuillereSoupe)
+            }
+        default:
+            if isSpoonable(foodName, brand: brand, categories: categories)
+                || isCupFood(foodName, brand: brand, categories: categories) {
+                if isCupFood(foodName, brand: brand, categories: categories) {
+                    add(.tasse)
+                }
+                add(.cuillereSoupe); add(.cuillereCafe)
+                if ["huile", "oil", "lait", "milk", "creme", "cream", "vinaigre",
+                    "vinegar", "sauce", "soupe", "soup", "bouillon", "broth"]
+                    .contains(where: { foodNameMatches(foodName, $0) }) {
+                    add(.millilitre)
+                }
             }
         }
     }
@@ -1126,11 +1743,59 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
     return units
 }
 
+/// Quantité par défaut d'un aliment, toutes familles : portion
+/// produit connue, pièce comptable (fruit, pot, tranche, biscuit,
+/// bol…), boisson (canette, 250 ml, tasse…), cuillère pour les
+/// sauces/huiles/tartinables, grammes usuels pour les féculents,
+/// noix et céréales, sinon 100 g. Utilisée par l'ajout rapide, le
+/// sous-titre des résultats et le sélecteur de quantité.
+func foodDefaultPortion(name: String, brand: String = "",
+                        categories: [String] = [],
+                        portionGrams: Double? = nil)
+    -> (qty: Double, unit: PortionUnit, grams: Double) {
+    if let g = portionGrams, g > 0 {
+        return (1, .portion, g)
+    }
+    if let w = unitWeight(for: name, brand: brand, categories: categories) {
+        return (1, .unite, w)
+    }
+    if let d = drinkDefault(for: name, brand: brand, categories: categories),
+       let g = gramsPerUnit(d.unit, foodName: name, brand: brand,
+                            categories: categories) {
+        return (d.qty, d.unit, d.qty * g)
+    }
+    switch foodCategoryKind(name: name, brand: brand, categories: categories) {
+    case .sauce, .spread, .oilFat:
+        let g = gramsPerUnit(.cuillereSoupe, foodName: name, brand: brand,
+                             categories: categories) ?? 15
+        return (1, .cuillereSoupe, g)
+    case .jamHoneySugar, .grainFlour, .supplement:
+        let g = gramsPerUnit(.cuillereCafe, foodName: name, brand: brand,
+                             categories: categories) ?? 5
+        return (1, .cuillereCafe, g)
+    case .pastaRice, .legume:
+        return (150, .gramme, 150)
+    case .breakfastCereal:
+        return (40, .gramme, 40)
+    case .nutsSeeds, .driedFruit, .chips:
+        return (30, .gramme, 30)
+    case .meat, .fish:
+        return (125, .gramme, 125)
+    case .cheese, .charcuterie:
+        return (30, .gramme, 30)
+    default:
+        return (100, .gramme, 100)
+    }
+}
+
 /// Libellé d'une unité pour cet aliment et cette quantité
 /// (« fruit/fruits », « tranche », « verres », « portions », « g »…).
-func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1) -> String {
+func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1,
+                      brand: String = "", categories: [String] = []) -> String {
     switch unit {
-    case .unite: return pieceLabel(for: foodName, qty: qty)
+    case .unite:
+        return pieceLabel(for: foodName, qty: qty, brand: brand,
+                          categories: categories)
     case .tasse: return qty > 1 ? "tasses" : "tasse"
     case .verre: return qty > 1 ? "verres" : "verre"
     case .canette: return qty > 1 ? "canettes" : "canette"
@@ -1159,7 +1824,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
                    brand: String = "", categories: [String] = []) -> String {
     let q = formatQty(qty)
     if unit == .gramme { return "\(q) g" }
-    let label = customLabel ?? unitDisplayLabel(unit, foodName: foodName, qty: qty)
+    let label = customLabel ?? unitDisplayLabel(unit, foodName: foodName, qty: qty, brand: brand, categories: categories)
     let g = unit == .portion ? portionGrams : gramsPerUnit(unit, foodName: foodName, brand: brand, categories: categories)
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"

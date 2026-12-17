@@ -225,7 +225,10 @@ struct RecipeDetail: View {
                                 Button(n == 1 ? "1 portion" : "\(portionLabel(n)) portions") {
                                     store.add(Entry(date: Date(), meal: m, name: r.title,
                                                     detail: n == 1 ? "1 portion" : "\(portionLabel(n)) portions",
-                                                    m: r.m.scaled(n), source: "Recette"))
+                                                    m: r.m.scaled(n), source: "Recette",
+                                                    categories: [r.category == "Desserts"
+                                                                 ? "assiette:dessert"
+                                                                 : "assiette:preparedMeal"]))
                                 }
                             }
                         }
@@ -469,30 +472,30 @@ enum RecipeIngredientMacros {
             (["kg"], { _ in 1000 }), (["kilo"], { _ in 1000 }), (["kilos"], { _ in 1000 }),
             (["g"], { _ in 1 }), (["gr"], { _ in 1 }), (["gramme"], { _ in 1 }), (["grammes"], { _ in 1 }),
             (["mg"], { _ in 0.001 }),
-            (["l"], { density(for: $0) * 1000 }), (["litre"], { density(for: $0) * 1000 }),
-            (["cl"], { density(for: $0) * 10 }), (["ml"], { density(for: $0) }),
-            (["dl"], { density(for: $0) * 100 }),
-            (["c", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
-            (["cuillere", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
-            (["cuilleres", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
-            (["c", "a", "s"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
-            (["cas"], { gramsPerUnit(.cuillereSoupe, foodName: $0) ?? 15 }),
-            (["c", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
-            (["cuillere", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
-            (["cuilleres", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
-            (["c", "a", "c"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
-            (["cac"], { gramsPerUnit(.cuillereCafe, foodName: $0) ?? 5 }),
-            (["tasse"], { gramsPerUnit(.tasse, foodName: $0) ?? 240 }),
-            (["tasses"], { gramsPerUnit(.tasse, foodName: $0) ?? 240 }),
-            (["verre"], { density(for: $0) * 200 }),
-            (["bol"], { density(for: $0) * 300 }),
+            (["l"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) * 1000 }), (["litre"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) * 1000 }),
+            (["cl"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) * 10 }), (["ml"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) }),
+            (["dl"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) * 100 }),
+            (["c", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 15 }),
+            (["cuillere", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 15 }),
+            (["cuilleres", "a", "soupe"], { gramsPerUnit(.cuillereSoupe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 15 }),
+            (["c", "a", "s"], { gramsPerUnit(.cuillereSoupe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 15 }),
+            (["cas"], { gramsPerUnit(.cuillereSoupe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 15 }),
+            (["c", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 5 }),
+            (["cuillere", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 5 }),
+            (["cuilleres", "a", "cafe"], { gramsPerUnit(.cuillereCafe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 5 }),
+            (["c", "a", "c"], { gramsPerUnit(.cuillereCafe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 5 }),
+            (["cac"], { gramsPerUnit(.cuillereCafe, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 5 }),
+            (["tasse"], { gramsPerUnit(.tasse, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 240 }),
+            (["tasses"], { gramsPerUnit(.tasse, foodName: $0, categories: mergedFoodCategories([], name: $0)) ?? 240 }),
+            (["verre"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) * 200 }),
+            (["bol"], { density(for: $0, categories: mergedFoodCategories([], name: $0)) * 300 }),
             (["pincee"], { _ in 1 }), (["pincees"], { _ in 1 }),
             (["poignee"], { _ in 30 }), (["poignees"], { _ in 30 }),
             (["boite"], { foodNameMatches($0, "thon") ? 140 : 400 }),
             (["boites"], { foodNameMatches($0, "thon") ? 140 : 400 }),
             (["sachet"], { foodNameMatches($0, "levure") ? 11 : 10 }),
             (["pot"], { _ in 125 }), (["brique"], { foodNameMatches($0, "lait") ? 1000 : 200 }),
-            (["tranche"], { unitWeight(for: $0) ?? 30 }), (["tranches"], { unitWeight(for: $0) ?? 30 }),
+            (["tranche"], { unitWeight(for: $0, categories: mergedFoodCategories([], name: $0)) ?? 30 }), (["tranches"], { unitWeight(for: $0, categories: mergedFoodCategories([], name: $0)) ?? 30 }),
             (["gousse"], { _ in 5 }), (["gousses"], { _ in 5 }),
             (["escalope"], { _ in 120 }), (["escalopes"], { _ in 120 }),
             (["steak"], { _ in 125 }), (["steaks"], { _ in 125 }),
@@ -514,18 +517,24 @@ enum RecipeIngredientMacros {
         // Assaisonnements sans apport mesurable.
         let zero: Set<String> = ["sel", "poivre", "epice", "herbe", "eau"]
         if tokens(food).allSatisfy({ zero.contains($0) }) { return Macros() }
+        // La fiche de base correspondante apporte ses catégories :
+        // « 2 yaourts », « 1 soupe », « 3 biscuits » se convertissent
+        // avec le poids de pièce de leur famille.
+        let matched = match(food)
+        let cats = matched?.categories
+            ?? mergedFoodCategories([], name: food)
         let grams: Double
         if let unitGrams {
             grams = (qty ?? 1) * unitGrams(food)
         } else if let qty {
-            grams = qty * (unitWeight(for: food) ?? 100)
+            grams = qty * (unitWeight(for: food, categories: cats) ?? 100)
         } else if smallAmount {
             grams = 5
         } else {
-            grams = unitWeight(for: food) ?? 100
+            grams = unitWeight(for: food, categories: cats) ?? 100
         }
         guard grams > 0 else { return nil }
-        let per100 = match(food)?.per100 ?? genericPer100(food)
+        let per100 = matched?.per100 ?? genericPer100(food)
         return per100.scaled(grams / 100)
     }
 }
