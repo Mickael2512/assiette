@@ -50,15 +50,15 @@ enum AILanguage {
 }
 
 /// Plafond IA pendant l'essai TestFlight (plan figé le 16/12/2026) :
-/// 3 photos + 2 analyses texte par appareil et par jour, pour protéger
+/// 10 photos + 10 analyses texte par appareil et par jour, pour protéger
 /// le quota gratuit du relais. Ne s'applique qu'hors production
 /// (environnement sandbox/xcode, ou inconnu sous LiveContainer) ;
 /// l'IA Apple sur l'appareil ne consomme pas le relais et n'est pas
 /// comptée. Le relais applique en plus un plafond par adresse IP et
 /// un coupe-circuit global quotidien.
 enum AIQuota {
-    static let photoLimit = 3
-    static let textLimit = 2
+    static let photoLimit = 10
+    static let textLimit = 10
     private static let lock = NSLock()
 
     static func consume(photo: Bool) async throws {
@@ -79,7 +79,7 @@ enum AIQuota {
         let key = photo ? "aiQuotaPhoto" : "aiQuotaText"
         let limit = photo ? photoLimit : textLimit
         guard d.integer(forKey: key) < limit else {
-            throw AIError.bad(String(localized: "Limite IA du jour atteinte pendant l'essai (3 photos et 2 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible."))
+            throw AIError.bad(String(localized: "Limite IA du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible."))
         }
         d.set(d.integer(forKey: key) + 1, forKey: key)
     }
@@ -133,7 +133,7 @@ enum AI {
         guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad(String(localized: "Réponse invalide.")) }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            throw AIError.bad(code == "quota_exceeded" ? String(localized: "Limite IA du jour atteinte pendant l'essai (3 photos et 2 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.") : code == "1305" ? String(localized: "L'IA est momentanément saturée, réessayez dans un instant.") : String(localized: "L'IA n'a pas répondu, réessayez."))
+            throw AIError.bad(code == "quota_exceeded" ? String(localized: "Limite IA du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.") : code == "1305" ? String(localized: "L'IA est momentanément saturée, réessayez dans un instant.") : String(localized: "L'IA n'a pas répondu, réessayez."))
         }
         let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
         guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad(String(localized: "Réponse illisible, réessayez.")) }
@@ -753,3 +753,4 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
