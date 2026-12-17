@@ -207,3 +207,6 @@ soumis aux fonctions d'IA via notre serveur relais.
 ## Droits
 
 © 2026 Mickaël Civet / affranchi — tous droits réservés, voir `LICENSE`. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi.
+
+
+<!-- relance build traductions suite 5 : 2026-12-17 -->
