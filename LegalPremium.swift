@@ -737,7 +737,7 @@ final class PremiumStore {
                     message = String(localized: "Achat non vérifié par Apple, Premium n'a pas été activé.")
                 }
                 await refreshStatus()
-                message = isPremium ? "Merci ! Premium est actif." : ""
+                if isPremium { message = "Merci ! Premium est actif." }
             case .userCancelled: break
             case .pending: message = "Achat en attente de validation."
             @unknown default: break
@@ -747,7 +747,10 @@ final class PremiumStore {
 
     func restore() async {
         busy = true; defer { busy = false }
-        try? await AppStore.sync()
+        do { try await AppStore.sync() } catch {
+            message = "Restauration impossible pour le moment, vérifiez votre connexion puis réessayez."
+            return
+        }
         await refreshStatus()
         message = isPremium ? "Achats restaurés, Premium est actif." : "Aucun achat Premium actif trouvé sur ce compte Apple."
     }
@@ -804,7 +807,7 @@ struct PaywallView: View {
                 // App Store Connect ; feuille de saisie système, iOS 16+.
                 Button { showCodeRedemption = true } label: {
                     Text("Utiliser un code").frame(maxWidth: .infinity)
-                }.buttonStyle(.bordered)
+                }.buttonStyle(.bordered).disabled(store.busy)
                 if !store.message.isEmpty { Text(store.message).font(.inter(.footnote)) }
                 Text("Abonnement à renouvellement automatique, au prix et pour la durée affichés ci-dessus (en France : 1,99 € pour 1 mois ou 19,99 € pour 1 an). Le paiement est débité de votre compte Apple à la confirmation. Renouvellement automatique sauf désactivation au moins 24 heures avant la fin de la période, dans Réglages iOS → [votre nom] → Abonnements.")
                     .font(.inter(.footnote)).foregroundStyle(Palette.muted)
