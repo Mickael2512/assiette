@@ -57,7 +57,10 @@ struct AddFoodView: View {
         var dict: [String: R] = [:]
         for e in store.entries {
             // Même nom, marques différentes = aliments différents.
-            let key = normSearch(e.name) + "|" + normSearch(e.brand ?? "")
+            // Nom nettoyé : l'ancien pavé et le nom propre du même
+            // produit ne font qu'un seul récent.
+            let key = normSearch(displayName(e.name, brand: e.brand ?? ""))
+                + "|" + normSearch(e.brand ?? "")
             if var r = dict[key] {
                 r.count += 1
                 // Quantité/macros/métadonnées de la DERNIÈRE occurrence.
@@ -68,7 +71,8 @@ struct AddFoodView: View {
                 }
                 dict[key] = r
             } else {
-                dict[key] = R(name: e.name, count: 1, last: e.date, detail: e.detail,
+                dict[key] = R(name: displayName(e.name, brand: e.brand ?? ""),
+                              count: 1, last: e.date, detail: e.detail,
                               m: e.m, source: e.source, brand: e.brand ?? "",
                               categories: e.categories ?? [],
                               portionGrams: e.portionGrams, info: e.info)
@@ -153,6 +157,15 @@ struct AddFoodView: View {
         return min(12, bonus)
     }
 
+    /// Nom affiché d'un aliment déjà stocké (favori, récent, repas
+    /// type) : le nettoyage des noms de produits s'applique aussi
+    /// aux anciens noms pavés (« Auchan BioLAIT DEMI ECREME… »),
+    /// sans réécrire les données stockées ni l'historique.
+    func displayName(_ name: String, brand: String = "") -> String {
+        let cleaned = FoodDB.cleanedProductName(name, brand: brand)
+        return cleaned.isEmpty ? name : cleaned
+    }
+
     /// Valeurs toutes à zéro hors boissons sans calories : fiche
     /// incomplète ou portion sans poids, pas un vrai 0.
     func hasUnknownValues(_ c: Cand) -> Bool {
@@ -163,7 +176,27 @@ struct AddFoodView: View {
                  " edulcorant "].contains { n.contains($0) }
     }
 
-    func add(_ c: Cand) {
+    /// Ajout avec garde-fou valeurs inconnues. `known` = macros
+    /// calculées par l'écran appelant (fiche quantité après
+    /// conversion d'unité, ajout rapide) : si le candidat arrive
+    /// à zéro alors que des valeurs connues > 0 existent, ce sont
+    /// elles qui comptent, jamais d'alerte en faux positif
+    /// (captures 18/12 : lait en verre 97 kcal, Coca 105 kcal,
+    /// alerte affichée à l'ouverture/fermeture de l'accordéon).
+    func add(_ c: Cand, known: Macros? = nil) {
+        var c = c
+        if c.m.kcal == 0, c.m.p == 0, c.m.l == 0, c.m.g == 0 {
+            if let known, known.kcal > 0 || known.p > 0
+                || known.l > 0 || known.g > 0 {
+                c.m = known
+            } else if let p = picked,
+                      displayName(c.name, brand: c.brand)
+                        == displayName(p.name, brand: p.brand),
+                      portionMacros.kcal > 0 || portionMacros.p > 0
+                        || portionMacros.l > 0 || portionMacros.g > 0 {
+                c.m = portionMacros
+            }
+        }
         if hasUnknownValues(c) {
             pendingZeroAdd = c
             showZeroAlert = true
@@ -376,11 +409,13 @@ struct AddFoodView: View {
         let detail = portionDetail(qty: d.qty, unit: d.unit, foodName: h.name,
                                    portionGrams: h.portionGrams,
                                    brand: h.brand, categories: h.categories)
+        let macros = h.per100.scaled(d.grams / 100)
         add(Cand(name: h.name,
                  detail: h.brand.isEmpty ? detail : "\(h.brand) · \(detail)",
-                 m: h.per100.scaled(d.grams / 100), source: h.source,
+                 m: macros, source: h.source,
                  brand: h.brand, categories: h.categories,
-                 portionGrams: h.portionGrams, info: h.info))
+                 portionGrams: h.portionGrams, info: h.info),
+            known: macros)
     }
 
     /// Nom court + précision : « Banane, chair sans peau, crue » donne
@@ -428,16 +463,19 @@ struct AddFoodView: View {
         let cats = mergedFoodCategories(f.categories ?? [], name: f.name, brand: brand)
         if let g = gramsIn(f.detail), g > 0 {
             withAnimation(.easeInOut(duration: 0.25)) {
-                picked = OFFResult(name: f.name, brand: brand,
+                picked = OFFResult(name: displayName(f.name, brand: brand),
+                                   brand: brand,
                                    per100: f.m.scaled(100 / g), source: f.source,
                                    portionGrams: f.portionGrams, categories: cats, info: f.info)
                 pickedRowID = "fav:\(f.id)"
             }
             resetQuantity()
         } else {
-            add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source,
+            add(Cand(name: displayName(f.name, brand: brand),
+                     detail: f.detail, m: f.m, source: f.source,
                      brand: brand, categories: cats,
-                     portionGrams: f.portionGrams, info: f.info))
+                     portionGrams: f.portionGrams, info: f.info),
+                known: f.m)
         }
     }
 
@@ -699,6 +737,15 @@ struct AddFoodView: View {
     /// Grammes de la portion choisie (quantité × grammes par unité).
     var portionGrams: Double {
         guard let p = picked else { return 0 }
+        return portionGrams(for: p)
+    }
+
+    /// Grammes pour une fiche donnée, indépendamment de `picked` :
+    /// à la fermeture de l'accordéon, `picked` passe à nil et le
+    /// même tap peut activer « Ajouter » ; les macros doivent
+    /// venir de la fiche affichée, pas d'un état déjà refermé
+    /// (sinon 0 kcal et alerte valeurs inconnues en faux positif).
+    func portionGrams(for p: OFFResult) -> Double {
         if unit == .portion, let g = p.portionGrams, g > 0 {
             return qty * g
         }
@@ -720,7 +767,20 @@ struct AddFoodView: View {
     /// Macros de la portion choisie, calculées depuis les grammes.
     var portionMacros: Macros {
         guard let p = picked else { return Macros() }
-        return p.per100.scaled(portionGrams / 100)
+        return portionMacros(for: p)
+    }
+
+    func portionMacros(for p: OFFResult) -> Macros {
+        p.per100.scaled(portionGrams(for: p) / 100)
+    }
+
+    /// Détail de la portion pour une fiche donnée (marque devant),
+    /// indépendant de `picked` pour la même raison que les macros.
+    func detail(for p: OFFResult) -> String {
+        let d = portionDetail(qty: qty, unit: unit, foodName: p.name,
+                              portionGrams: p.portionGrams,
+                              brand: p.brand, categories: p.categories)
+        return p.brand.isEmpty ? d : "\(p.brand) · \(d)"
     }
 
     /// Quantité par défaut quand on choisit un nouvel aliment : 1 pièce
@@ -930,7 +990,7 @@ struct AddFoodView: View {
     @ViewBuilder func expandedQuantity(rowID: String) -> some View {
         if pickedRowID == rowID, let p = picked {
             Divider()
-            quantityControls(p, showHeader: false)
+            quantityControls(p, showHeader: false, rowID: rowID)
         }
     }
 
@@ -959,7 +1019,8 @@ struct AddFoodView: View {
         }
     }
 
-    @ViewBuilder func quantityControls(_ p: OFFResult, showHeader: Bool) -> some View {
+    @ViewBuilder func quantityControls(_ p: OFFResult, showHeader: Bool,
+                                       rowID: String? = nil) -> some View {
         if showHeader {
             let parts = splitName(p.name)
             Text(parts.short).font(.inter(.body))
@@ -1002,13 +1063,21 @@ struct AddFoodView: View {
             Stepper("", value: $qty, in: unit.range, step: unit.step)
                 .labelsHidden()
         }
-        Text("\(Int(portionGrams.rounded())) g · \(portionMacros.line)")
+        Text("\(Int(portionGrams(for: p).rounded())) g · \(portionMacros(for: p).line)")
             .font(.inter(.caption)).foregroundStyle(Palette.muted)
         Button("Ajouter \(splitName(p.name).short)") {
-            add(Cand(name: p.name, detail: pickedDetail(),
-                     m: portionMacros, source: p.source,
+            // Fermeture de l'accordéon : le tap qui replie la fiche
+            // ne doit pas ajouter (ni déclencher l'alerte valeurs
+            // inconnues avec des macros retombées à zéro parce que
+            // `picked` vient de passer à nil, captures Coca/lait
+            // 18/12). L'ajout volontaire, fiche ouverte, passe.
+            if let rowID, pickedRowID != rowID { return }
+            let macros = portionMacros(for: p)
+            add(Cand(name: p.name, detail: detail(for: p),
+                     m: macros, source: p.source,
                      brand: p.brand, categories: p.categories,
-                     portionGrams: p.portionGrams, info: p.info))
+                     portionGrams: p.portionGrams, info: p.info),
+                known: macros)
         }
     }
 
@@ -1091,7 +1160,7 @@ struct AddFoodView: View {
                     HStack {
                         Button { pickFavorite(f) } label: {
                             VStack(alignment: .leading) {
-                                Text(f.name).font(.inter(.body, .medium)).foregroundStyle(.primary)
+                                Text(displayName(f.name, brand: f.brand ?? "")).font(.inter(.body, .medium)).foregroundStyle(.primary)
                                 Text(f.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
                         }
@@ -1105,7 +1174,7 @@ struct AddFoodView: View {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
                         .accessibilityLabel(String(format: String(localized: "Retirer %@ des favoris"), f.name))
-                        plusButton { add(Cand(name: f.name, detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams, info: f.info)) }
+                        plusButton { add(Cand(name: displayName(f.name, brand: f.brand ?? ""), detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams, info: f.info), known: f.m) }
                     }
                     expandedQuantity(rowID: "fav:\(f.id)")
                     }
@@ -1267,7 +1336,8 @@ struct AddFoodView: View {
                         add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
                                  m: c.m.scaled(factor), source: c.source,
                                  brand: c.brand, categories: c.categories,
-                                 portionGrams: c.portionGrams, info: c.info))
+                                 portionGrams: c.portionGrams, info: c.info),
+                            known: c.m.scaled(factor))
                     }.buttonStyle(.borderedProminent)
                 }
                 HStack(spacing: 6) {
@@ -1351,6 +1421,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
