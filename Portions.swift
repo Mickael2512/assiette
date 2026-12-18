@@ -751,6 +751,13 @@ private let simpleFoodPenalties = ["plantain", "chevre", "brebis", "jument", "sa
         "marine", "marinee", "sale", "salee", "au lait", "a la creme", "en boite",
         "egoutte", "egouttee", "edulcorant", "edulcorants", "sans sucres",
         "sans sucre", "zero", "light", "allege", "allegee",
+        // Batterie 18/12 : parfum/variante non demandés (« pain au
+        // chocolat » pour « pain », « confiture de lait » pour
+        // « confiture », « citron givré » pour « citron », café
+        // sec pour « café », « eau de coco/vie » pour « eau »).
+        "de lait", "sorbet", "givre", "givree", "moulu",
+        "moulue", "cuisse", "amande", "amandes",
+        "au yaourt", "a l eau",
         // Équivalents étrangers : la même logique « simple d'abord »
         // doit valoir pour USDA, BLS, CREA et les génériques espagnols.
         "cooked", "fried", "roasted", "grilled", "baked", "boiled", "canned",
@@ -798,9 +805,11 @@ func simpleFoodScore(name: String, query: String) -> Double {
 
 /// Mots de liaison ignorés dans une requête (« huile d'olive »,
 /// « compote de pomme » doivent retrouver les fiches même si l'ordre
-/// ou les liaisons diffèrent).
+/// ou les liaisons diffèrent). « the » n'y est pas : normalisé,
+/// c'est « thé » en français, et la recherche « thé » ne ramenait
+/// rien du tout (batterie 18/12).
 private let searchStopwords: Set<String> = ["de", "du", "des", "la", "le", "les",
-    "au", "aux", "a", "d", "l", "en", "et", "ou", "the", "of", "with", "and", "or",
+    "au", "aux", "a", "d", "l", "en", "et", "ou", "of", "with", "and", "or",
     "in", "on", "und", "mit", "von", "der", "die", "das", "den", "con", "di",
     "e", "y", "il", "lo", "gli", "al", "alla", "del", "della"]
 
@@ -1019,6 +1028,32 @@ func foodRelevanceScore(name: String, query: String) -> Double {
     if queryTokens == ["jambon"], n.hasPrefix(" jambon cuit ") { score -= 8 }
     if queryTokens == ["poulet"], n.contains(" viande crue ") { score -= 2 }
     if queryTokens == ["salade"], n.contains(" salade de fruits ") { score += 6 }
+    // Batterie 18/12, aliments courants remontés : thon en boîte
+    // avant les espèces crues, salade verte, compote de pomme,
+    // café prêt à boire avant le café sec ; fromage blanc et
+    // chocolat blanc relégués quand ils ne sont pas demandés.
+    if queryTokens == ["thon"],
+       n.contains(" appertise") || n.contains(" au naturel ") { score -= 6 }
+    if queryTokens == ["salade"], n.contains(" salade verte ") { score -= 4 }
+    if queryTokens == ["compote"], n.contains(" pomme") { score -= 4 }
+    if queryTokens == ["cafe"], n.contains(" pret a boire ") { score -= 6 }
+    if queryTokens == ["fromage"], n.contains(" fromage blanc ") { score += 6 }
+    if queryTokens == ["chocolat"], n.contains(" chocolat blanc ") { score += 4 }
+    // Parfum chocolat non demandé sur un aliment générique
+    // (« pain » → pain au chocolat relégué), sans pénaliser les
+    // produits de marque au chocolat cherchés par leur marque
+    // (« Prince goût chocolat », « Coco Pops »).
+    if ["pain", "biscuit", "cereales", "glace", "croissant"]
+        .contains(queryTokens.first ?? ""), queryTokens.count == 1,
+       n.contains(" chocolat") { score += 4 }
+    if queryTokens == ["eau"],
+       n.contains(" coco ") || n.contains(" de vie ") { score += 6 }
+    if queryTokens == ["miel"], n.contains(" pops ") { score += 8 }
+    if queryTokens == ["the"], n.contains(" infuse") { score -= 6 }
+    if queryTokens == ["cafe"],
+       n.contains(" grains ") || n.contains(" capsules ") { score += 6 }
+    if queryTokens == ["thon"], n.contains(" au naturel ") { score -= 4 }
+    if queryTokens == ["cafe"], n.contains(" decafeine") { score += 4 }
     // « pomme » seule = le fruit ; l'homonyme passe après les
     // variétés de pommes (capture 18/12).
     if queryTokens == ["pomme"], n.contains(" pomme de terre ") { score += 8 }

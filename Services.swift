@@ -498,6 +498,19 @@ enum FoodDB {
                !brandA.intersection(brandB).isEmpty {
                 return macrosClose(a.per100, b.per100)
             }
+            // Nom = marque d'un côté, même nom sous la marque mère
+            // de l'autre (« Nutella » marque Nutella / marque
+            // Ferrero, batterie 18/12 : deux fiches identiques en
+            // tête) : cœur vide contre cœur inclus dans les
+            // marques = même produit, valeurs proches exigées.
+            if coreA.isEmpty, !coreB.isEmpty,
+               Set(coreB).isSubset(of: brandA.union(brandB)) {
+                return macrosClose(a.per100, b.per100)
+            }
+            if coreB.isEmpty, !coreA.isEmpty,
+               Set(coreA).isSubset(of: brandA.union(brandB)) {
+                return macrosClose(a.per100, b.per100)
+            }
             guard !coreA.isEmpty, !coreB.isEmpty else { return false }
             if coreA == coreB {
                 // Même nom : fusion seulement si marques identiques/vides

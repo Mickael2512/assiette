@@ -659,8 +659,23 @@ struct AddFoodView: View {
             // doit pas faire perdre la correspondance (« solidaire »,
             // nom complet de l'emballage…).
             let combinedRank = foodNameRank(name: r.name + " " + r.brand + " " + categoryText + " " + r.searchAliases, query: q)
-            guard combinedRank <= 3 else { continue }
+            // Faute de frappe (« choclat », « poullet ») : le repli
+            // typo de rankedCiqual et les produits fuzzy de l'index
+            // étaient tués ici par le filtre de rang (batterie
+            // 18/12 : zéro résultat). Admis avec la même pénalité.
+            let typoOnly = combinedRank > 3
+                && (foodNameTypoMatch(name: r.name, query: q)
+                    || foodNameTypoMatch(name: r.brand, query: q))
+            guard combinedRank <= 3 || typoOnly else { continue }
             var score = foodRelevanceScore(name: r.name, query: q)
+                + (typoOnly ? 15 : 0)
+            // Faute de frappe : le mot corrigé en tête du nom
+            // (« Poulet, viande crue » pour « poullet ») avant les
+            // abats qui contiennent le mot en second.
+            if typoOnly, let head = searchTokens(r.name).first,
+               foodNameTypoMatch(name: head, query: q) {
+                score -= 12
+            }
             if foodNameRank(name: r.name + " " + r.brand, query: q) > 2,
                foodNameRank(name: categoryText, query: q) <= 2 {
                 score += 6
@@ -680,12 +695,18 @@ struct AddFoodView: View {
             // nom du produit (« coca » → Coca-Cola, « monster » →
             // Monster Energy).
             let nameHead = searchTokens(r.name).first
+            // Le mot cherché doit aussi ouvrir la marque : « miel »
+            // ne cherche pas la marque « Lune de Miel », qui
+            // propulsait le miel d'acacia devant le miel générique
+            // exact (batterie 18/12).
+            let brandHead = searchTokens(r.brand).first
             let brandQuery = !brandWords.isEmpty
                 && (brandWords.isSubset(of: queryWords)
                     || queryWords.sorted().joined()
                         == brandWords.sorted().joined()
                     || (queryWords.isSubset(of: brandWords)
-                        && nameHead.map { queryWords.contains($0) } == true))
+                        && nameHead.map { queryWords.contains($0) } == true
+                        && brandHead.map { queryWords.contains($0) } == true))
             if r.popularity > 0 {
                 // Scans réels : petit bonus en général, différenciation
                 // forte entre produits d'une même marque cherchée (le
@@ -730,8 +751,15 @@ struct AddFoodView: View {
             // variantes, marques ensuite (capture 18/12 : « Yaourt »
             // ne montrait que des marques). Marque cherchée
             // (« nutella », « danone ») exemptée via brandQuery.
-            if queryWords.count == 1, !brandWords.isEmpty, !brandQuery {
-                score += 8
+            // Marque non vide même si ses mots sont des liaisons
+            // (« L'Or » → aucun token) : la pénalité s'applique.
+            if queryWords.count == 1, !r.brand.isEmpty, !brandQuery {
+                // Nom de marque exactement égal au mot cherché
+                // (« Banane » Chiquita/Dole) : le bonus nom exact
+                // écrasait le générique, pénalité renforcée pour
+                // que « Banane, crue » reste première (batterie
+                // 18/12), la marque suit juste derrière.
+                score += Set(searchTokens(r.name)) == queryWords ? 18 : 8
             }
             // Requête précise multi-mots (« yaourt grec », « blanc
             // de poulet ») : le générique exact en tête de nom reste
