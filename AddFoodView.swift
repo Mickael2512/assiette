@@ -810,9 +810,9 @@ struct AddFoodView: View {
                 }
                 Button("Annuler", role: .cancel) { pendingZeroAdd = nil }
             } message: {
-                Text("Cette fiche ne donne aucune valeur nutritionnelle : l'ajout compterait 0 kcal. Vérifie la quantité ou choisis une autre fiche.")
+                Text("Cette fiche ne donne aucune valeur nutritionnelle : l'ajout compterait 0 kcal. Vérifiez la quantité ou choisissez une autre fiche.")
             }
-            .alert("Tu es en période de jeûne", isPresented: $showFastingAlert) {
+            .alert("Vous êtes en période de jeûne", isPresented: $showFastingAlert) {
                 Button("Ajouter quand même") { if let c = pendingAdd { confirmAdd(c) } }
                 Button("Annuler", role: .cancel) { pendingAdd = nil }
             } message: {
@@ -1315,7 +1315,7 @@ struct CustomFoodForm: View {
                     TextField("Marque (optionnel)", text: $brand)
                     Picker("Type d'aliment", selection: $categoryTag) {
                         ForEach(customFoodCategoryOptions, id: \.tag) { option in
-                            Text(option.label).tag(option.tag)
+                            Text(LocalizedStringKey(option.label)).tag(option.tag)
                         }
                     }
                     TextField("Portion habituelle en grammes (optionnel)", text: $portion)
