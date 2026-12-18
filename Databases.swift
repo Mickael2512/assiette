@@ -60,6 +60,9 @@ extension FoodDB {
         ["nouvelle", "recette"], ["recette", "amelioree"],
         ["format", "familial"], ["maxi", "format"],
         ["solidaires"], ["solidaire"], ["nouveau"], ["nouvelle"],
+        // Matériau d'emballage dans le nom (« Coca-Cola Plastic »,
+        // capture 18/12) : ne décrit pas l'aliment.
+        ["plastic"], ["plastique"], ["aluminium"], ["aluminum"],
     ]
     /// Accents restaurés pour les mots courants écrits sans accent
     /// dans les fiches en majuscules (« DEMI ECREME »).
@@ -163,7 +166,8 @@ extension FoodDB {
         // « x12 », « lot de 4 ». Le pourcentage et la fraction
         // (« 0 % », « 1/2 écrémé ») décrivent le produit : gardés.
         let units: Set<String> = ["g", "kg", "mg", "ml", "cl", "l",
-            "gr", "gramme", "grammes", "litre", "litres"]
+            "gr", "gramme", "grammes", "litre", "litres",
+            "liter", "liters"]
         var kept: [String] = []
         var i = 0
         while i < tokens.count {
@@ -607,6 +611,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 

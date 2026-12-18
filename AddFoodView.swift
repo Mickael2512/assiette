@@ -644,6 +644,32 @@ struct AddFoodView: View {
         "donut", "donuts", "beignet", "beignets", "cake",
     ]
 
+    /// Descripteurs du produit phare d'une marque : ce qui peut
+    /// suivre le nom cherché sans en faire une variante (« Nutella,
+    /// Pâte à tartiner aux noisettes et au cacao », « Coca-Cola
+    /// Original », « Monster Energy », « Milka Chocolat au lait »,
+    /// « Activia Nature »). Tout autre mot en plus (« Peanut »,
+    /// « Cherry », « Zéro », « Fraise ») est une variante, reléguée
+    /// quand on cherche la marque ou la gamme seule.
+    private static let flagshipDescriptorWords: Set<String> = [
+        "pate", "tartiner", "tartinable", "spread", "spreads",
+        "noisette", "noisettes", "cacao", "chocolat", "chocolate",
+        "hazelnut", "cocoa", "original", "originale", "classique",
+        "classic", "regular", "gout", "sabor", "taste", "energy",
+        "energie", "drink", "cola", "nature", "natural", "plain",
+        "lait", "milk", "pur", "pure",
+    ]
+    /// Descripteurs assez spécifiques pour identifier le produit
+    /// phare même quand la marque affichée est la maison mère
+    /// (« Nutella » marque Ferrero, la marque Nutella étant retirée
+    /// de l'affichage quand elle égale le nom : le classique
+    /// perdait le bonus marque que « Nutella Peanut » gardait,
+    /// capture 18/12).
+    private static let flagshipStrongWords: Set<String> = [
+        "tartiner", "spread", "spreads", "energy", "energie",
+        "original", "originale", "classique", "classic", "cola",
+    ]
+
     nonisolated static func rankedCiqual(_ q: String,
                                          ctx: SearchContext) -> [OFFResult] {
         let nq = normalizeFoodName(q).trimmingCharacters(in: .whitespaces)
@@ -702,7 +728,38 @@ struct AddFoodView: View {
                                        off: [OFFResult],
                                        ctx: SearchContext) -> [OFFResult] {
         let all = FastFood.search(q) + ciqual + off
-        let queryWords = Set(searchTokens(q))
+        let queryTokens = searchTokens(q)
+        let queryWords = Set(queryTokens)
+        // La requête est-elle une marque ou une gamme dans ces
+        // résultats ? Marque affichée égale à la requête (« Nutella
+        // Peanut » marque Nutella), ou gamme répétée sous la même
+        // marque (« Activia Nature/Fraise » marque Danone, « Prince
+        // goût chocolat/vanille » marque LU). Sans ce contexte, un
+        // générique exact (« Pomme » Chiquita) ne devient pas un
+        // produit phare de marque et le fruit générique reste premier.
+        let queryIsBrand = all.contains {
+            Set(searchTokens($0.brand)) == queryWords && !queryWords.isEmpty
+        }
+        var lineCounts: [String: Int] = [:]
+        for r in all where !r.brand.isEmpty {
+            if let head = searchTokens(r.name).first {
+                lineCounts[head + "|" + normalizeFoodName(r.brand),
+                           default: 0] += 1
+            }
+        }
+        let queryIsLine = queryTokens.first.map { head in
+            lineCounts.contains { $0.key.hasPrefix(head + "|") && $0.value >= 2 }
+        } ?? false
+        // Garde générique : si la base générique a un aliment simple
+        // commençant par le mot cherché (« Yaourt nature », « Pomme,
+        // crue »), la requête est un aliment générique, pas une
+        // marque : l'extension marque/gamme ci-dessous ne doit pas
+        // propulser les marques devant le générique (capture
+        // yaourt 18/12). Nutella, Activia, Prince n'ont pas de
+        // générique homonyme, l'extension s'applique.
+        let queryIsGeneric = queryTokens.first.map { head in
+            ciqual.contains { searchTokens($0.name).first == head }
+        } ?? false
         var decorated: [(Double, Int, OFFResult)] = []
         for (offset, r) in all.enumerated() {
             if offset % 64 == 0, Task.isCancelled { return [] }
@@ -753,13 +810,33 @@ struct AddFoodView: View {
             // propulsait le miel d'acacia devant le miel générique
             // exact (batterie 18/12).
             let brandHead = searchTokens(r.brand).first
-            let brandQuery = !brandWords.isEmpty
+            let nameTokens = searchTokens(r.name)
+            // Produit phare : nom = requête seule, ou requête en tête
+            // suivie des seuls descripteurs du classique.
+            let remainder = nameTokens.starts(with: queryTokens)
+                ? Array(nameTokens.dropFirst(queryTokens.count)) : nil
+            let flagship = nameTokens == queryTokens
+                || (remainder.map {
+                        Set($0).isSubset(of: Self.flagshipDescriptorWords)
+                    } ?? false)
+            let brandQueryExisting = !brandWords.isEmpty
                 && (brandWords.isSubset(of: queryWords)
                     || queryWords.sorted().joined()
                         == brandWords.sorted().joined()
                     || (queryWords.isSubset(of: brandWords)
                         && nameHead.map { queryWords.contains($0) } == true
                         && brandHead.map { queryWords.contains($0) } == true))
+            // Marque/gamme cherchée reconnue aussi quand la marque
+            // affichée est la maison mère (Nutella/Ferrero) ou une
+            // autre marque du groupe (Activia/Danone, Prince/LU) :
+            // le nom commence par la requête et le contexte des
+            // résultats confirme que c'est une marque ou une gamme,
+            // ou le descripteur du classique est sans ambiguïté.
+            let brandQuery = brandQueryExisting
+                || (!queryIsGeneric && remainder != nil
+                    && (queryIsBrand || queryIsLine
+                        || (flagship && !Set(remainder ?? [])
+                            .isDisjoint(with: Self.flagshipStrongWords))))
             if r.popularity > 0 {
                 // Scans réels : petit bonus en général, différenciation
                 // forte entre produits d'une même marque cherchée (le
@@ -769,14 +846,30 @@ struct AddFoodView: View {
                     : min(4, log10(Double(r.popularity) + 1) * 0.8)
             }
             if brandQuery {
-                // Formes dérivées (biscuit, cookie, croissant, crêpe…)
-                // reléguées quand la requête ne les demande pas ;
-                // « nutella biscuits » tapé explicitement n'est pas
-                // pénalisé.
-                let nameWords = Set(searchTokens(r.name))
-                if !nameWords.intersection(Self.derivativeFormWords).isEmpty,
-                   queryWords.intersection(Self.derivativeFormWords).isEmpty {
-                    score += 12
+                // Variantes et formes dérivées reléguées quand la
+                // requête ne les demande pas : parfum (« Nutella
+                // Peanut », « Coca-Cola Cherry », « Activia
+                // Fraise »), zéro/light, biscuit/cookie/croissant…
+                // Le produit phare (nom = requête + descripteurs du
+                // classique) n'est jamais pénalisé ; une variante
+                // tapée (« nutella biscuits », « coca cherry »)
+                // sort des mots en trop et n'est pas pénalisée.
+                let nameWords = Set(nameTokens)
+                if !flagship {
+                    let packWords: Set<String> = ["x", "pack", "lot",
+                        "format", "familial", "maxi", "piece", "portion",
+                        "pot", "g", "kg", "ml", "cl", "l", "canette",
+                        "bouteille", "plastic", "plastique", "pet"]
+                    let extra = nameWords
+                        .subtracting(queryWords)
+                        .subtracting(brandWords)
+                        .subtracting(Self.flagshipDescriptorWords)
+                        .subtracting(packWords)
+                        .filter { !$0.allSatisfy({ $0.isNumber }) }
+                    if !extra.isEmpty {
+                        score += extra.isDisjoint(
+                            with: Self.derivativeFormWords) ? 10 : 12
+                    }
                 }
                 // Produit principal à tartiner : le descripteur dans le
                 // nom vaut plus que la seule catégorie.
@@ -821,6 +914,15 @@ struct AddFoodView: View {
             if queryWords.count >= 2, brandWords.isEmpty,
                foodNameRank(name: r.name, query: q) == 1 {
                 score -= 2
+            }
+            // Fiche aux valeurs invraisemblables (Coca-Cola Cherry
+            // 142 kcal/100 g, capture 18/12) : reléguée sous sa
+            // jumelle plausible, que la déduplication garde ensuite
+            // seule. Sans jumelle, elle reste trouvable, en bas.
+            if FoodDB.implausibleValues(name: r.name, brand: r.brand,
+                                        categories: r.categories,
+                                        per100: r.per100) {
+                score += 25
             }
             decorated.append((score, offset, r))
         }
@@ -1558,6 +1660,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

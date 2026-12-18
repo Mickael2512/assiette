@@ -489,6 +489,52 @@ enum FoodDB {
     }
 
 
+    /// Valeurs nutritionnelles invraisemblables pour 100 g : fiche
+    /// fausse de la base en ligne (valeurs de la canette entière
+    /// stockées comme pour 100 g, kJ en kcal, zéro mal nommé…).
+    /// Capture 18/12 : Coca-Cola Cherry à 142 kcal et 35 g de
+    /// glucides pour 100 g (469 kcal la canette de 330 g) à côté
+    /// de la même fiche correcte à 43 kcal. Sert à reléguer la
+    /// fiche fausse au classement et à la fusionner avec sa
+    /// jumelle plausible à la déduplication ; jamais à inventer
+    /// des valeurs, et le scan code-barres n'est pas touché.
+    static func implausibleValues(name: String, brand: String = "",
+                                  categories: [String] = [],
+                                  per100 m: Macros) -> Bool {
+        if m.kcal > 920 || m.p > 100 || m.l > 100 || m.g > 100
+            || m.p + m.l + m.g > 108 { return true }
+        if let sugars = m.sugars, m.g > 0, sugars > m.g + 3 { return true }
+        if let sat = m.saturatedFat, m.l > 0, sat > m.l + 2 { return true }
+        let words = Set(searchTokens(name + " " + brand + " "
+                                     + categories.joined(separator: " ")))
+        // Boissons sucrées prêtes à boire : un soda, un jus ou un
+        // energy drink ne dépasse pas ~60 kcal ni ~15 g de glucides
+        // pour 100 g. Sirops, poudres, concentrés, alcools et
+        // boissons lactées sont hors plafond (valeurs légitimes
+        // bien plus hautes).
+        let drinkWords: Set<String> = ["cola", "soda", "gazeuse",
+            "gazeuses", "carbonated", "limonade", "lemonade",
+            "energisante", "energisantes", "jus", "juice", "nectar",
+            "smoothie", "smoothies"]
+        let excluded: Set<String> = ["sirop", "syrup", "poudre",
+            "powder", "concentre", "concentrate", "alcool", "biere",
+            "beer", "vin", "wine", "lait", "milk", "milkshake",
+            "liqueur", "spiritueux"]
+        guard !words.isDisjoint(with: drinkWords),
+              words.isDisjoint(with: excluded) else { return false }
+        if m.kcal > 95 || m.g > 24 || (m.sugars ?? 0) > 24 { return true }
+        // « Zéro » / light aux valeurs du classique, et classique
+        // aux valeurs du zéro : fiche mal nommée (capture 18/12,
+        // « Coca cola » à 1 kcal la canette à côté du classique).
+        let zeroNamed = !words.isDisjoint(with: ["zero", "light", "diet"])
+            || (words.contains("sans") && words.contains("sucre"))
+            || (words.contains("sans") && words.contains("sucres"))
+        if zeroNamed, m.kcal > 15 { return true }
+        if !zeroNamed, !words.isDisjoint(with: ["cola", "soda"]),
+           m.kcal < 5 { return true }
+        return false
+    }
+
     /// Déduplication des résultats : même produit sous des variantes
     /// d'écriture (« Chouquettes », « Chouquettes x12 », « Chouquettes
     /// 200 g », marque répétée dans le nom, « E.Leclerc » / « Leclerc »)
@@ -520,7 +566,8 @@ enum FoodDB {
             "unite", "sachet", "boite", "nouveau", "nouvelle", "recette",
             "barquette", "pot", "bocal", "gr", "gramme",
             "g", "kg", "mg", "ml", "cl", "l",
-            "canette", "bouteille", "brick", "verre", "can", "bottle"]
+            "canette", "bouteille", "brick", "verre", "can", "bottle",
+            "plastic", "plastique", "pet", "aluminium", "aluminum"]
         func isPackToken(_ w: String) -> Bool {
             if packWords.contains(w) { return true }
             // « 500 », « 500g », « 33cl », « x12 », « 12x », code
@@ -588,6 +635,19 @@ enum FoodDB {
                 && close(a.l, b.l, 2, 0.30)
                 && close(a.g, b.g, 2, 0.30)
         }
+        // Même produit, valeurs différentes : fusion seulement si
+        // elles sont proches, ou si une seule des deux fiches est
+        // invraisemblable (Coca-Cola Cherry 142 kcal/100 g contre
+        // 43 : la fausse ne doit pas coexister avec la bonne).
+        func valuesOK(_ a: OFFResult, _ b: OFFResult) -> Bool {
+            macrosClose(a.per100, b.per100)
+                || implausibleValues(name: a.name, brand: a.brand,
+                                     categories: a.categories,
+                                     per100: a.per100)
+                    != implausibleValues(name: b.name, brand: b.brand,
+                                         categories: b.categories,
+                                         per100: b.per100)
+        }
         func isDuplicate(_ a: OFFResult, _ b: OFFResult) -> Bool {
             let brandA = Set(brandWords(a.brand)), brandB = Set(brandWords(b.brand))
             let coreA = coreWords(a), coreB = coreWords(b)
@@ -612,7 +672,13 @@ enum FoodDB {
             // un cœur non vide et restent.
             if coreA.isEmpty, coreB.isEmpty,
                !brandA.intersection(brandB).isEmpty {
-                return macrosClose(a.per100, b.per100)
+                // Nom = marque des deux côtés : c'est le produit
+                // phare, une seule fiche même si une des valeurs
+                // est fausse (« Coca-Cola Plastic » nettoyé en
+                // « Coca-Cola » à 38 kcal et 6,7 g de glucides
+                // contre 42 et 10,6, capture 18/12). Les variantes
+                // nommées ont un cœur non vide et restent.
+                return true
             }
             // Nom = marque d'un côté, même nom sous la marque mère
             // de l'autre (« Nutella » marque Nutella / marque
@@ -621,30 +687,30 @@ enum FoodDB {
             // marques = même produit, valeurs proches exigées.
             if coreA.isEmpty, !coreB.isEmpty,
                Set(coreB).isSubset(of: brandA.union(brandB)) {
-                return macrosClose(a.per100, b.per100)
+                return valuesOK(a, b)
             }
             if coreB.isEmpty, !coreA.isEmpty,
                Set(coreA).isSubset(of: brandA.union(brandB)) {
-                return macrosClose(a.per100, b.per100)
+                return valuesOK(a, b)
             }
             guard !coreA.isEmpty, !coreB.isEmpty else { return false }
             if coreA == coreB {
                 // Même nom : fusion seulement si marques identiques/vides
                 // et valeurs proches, sinon ce sont deux produits.
-                return macrosClose(a.per100, b.per100)
+                return valuesOK(a, b)
             }
             // Variantes proches (« chouquette chocolat » / « chouquettes
             // au chocolat ») : forte ressemblance + valeurs proches.
             let setA = Set(coreA), setB = Set(coreB)
             let jaccard = Double(setA.intersection(setB).count)
                 / Double(max(1, setA.union(setB).count))
-            if jaccard >= 0.8 { return macrosClose(a.per100, b.per100) }
+            if jaccard >= 0.8 { return valuesOK(a, b) }
             // Nom inclus dans l'autre (« pâte tartiner noisette »
             // dans « pâte tartiner noisette cacao ») : même produit
             // décrit plus ou moins complètement, valeurs proches.
             if min(setA.count, setB.count) >= 2,
                setA.isSubset(of: setB) || setB.isSubset(of: setA) {
-                return macrosClose(a.per100, b.per100)
+                return valuesOK(a, b)
             }
             // Pâtes à tartiner de la même marque décrites par leurs
             // seuls descripteurs (« pâte chocolatée tartiner » /
@@ -665,7 +731,7 @@ enum FoodDB {
             if isSpread(a, setA), isSpread(b, setB),
                setA.isSubset(of: spreadDescriptors),
                setB.isSubset(of: spreadDescriptors) {
-                return macrosClose(a.per100, b.per100)
+                return valuesOK(a, b)
             }
             return false
         }
@@ -676,8 +742,17 @@ enum FoodDB {
                 // de l'autre sont conservées : catégories fusionnées,
                 // portion/marque/popularité complétées. Une fiche
                 // pauvre ne doit plus faire perdre les unités logiques.
-                var winner = completeness(r) > completeness(kept[i]) ? r : kept[i]
-                let other = completeness(r) > completeness(kept[i]) ? kept[i] : r
+                let keptImplausible = implausibleValues(
+                    name: kept[i].name, brand: kept[i].brand,
+                    categories: kept[i].categories, per100: kept[i].per100)
+                let newImplausible = implausibleValues(
+                    name: r.name, brand: r.brand,
+                    categories: r.categories, per100: r.per100)
+                let newWins = keptImplausible != newImplausible
+                    ? keptImplausible
+                    : completeness(r) > completeness(kept[i])
+                var winner = newWins ? r : kept[i]
+                let other = newWins ? kept[i] : r
                 winner.categories = mergedFoodCategories(
                     winner.categories + other.categories,
                     name: winner.name, brand: winner.brand)
@@ -1010,6 +1085,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 
