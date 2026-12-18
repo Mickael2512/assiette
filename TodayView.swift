@@ -295,10 +295,20 @@ struct TodayView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name).font(.inter(.body, .medium))
-                Text(e.detail + "  " + e.m.line).font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
+                // Entrée aux valeurs toutes à zéro : inconnues, pas
+                // un vrai 0 kcal. Historique non réécrit, à corriger
+                // par l'utilisateur (tap sur la ligne) ou à supprimer.
+                if e.m.kcal == 0, e.m.p == 0, e.m.l == 0, e.m.g == 0 {
+                    Text(e.detail + "  valeurs inconnues")
+                        .font(.inter(.footnote)).foregroundStyle(Palette.amber)
+                } else {
+                    Text(e.detail + "  " + e.m.line).font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
+                }
             }
             Spacer()
-            Text("\(Int(e.m.kcal)) kcal").font(.inter(.subheadline).monospacedDigit().weight(.semibold))
+            Text(e.m.kcal == 0 && e.m.p == 0 && e.m.l == 0 && e.m.g == 0
+                 ? "—" : "\(Int(e.m.kcal)) kcal")
+                .font(.inter(.subheadline).monospacedDigit().weight(.semibold))
                 .layoutPriority(1)
         }
     }
@@ -783,6 +793,7 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 
