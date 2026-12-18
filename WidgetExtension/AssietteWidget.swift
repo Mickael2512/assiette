@@ -214,6 +214,59 @@ struct MealsWidgetView: View {
     }
 }
 
+
+// MARK: - Ajouter un repas (raccourci façon Yazio)
+
+/// Widget moyen : les 4 repas du jour, anneau + kcal par repas,
+/// bouton + en deep link vers l'ajout d'aliment du repas choisi
+/// (assiette://add?meal=breakfast|lunch|dinner|snack, géré par
+/// RootView puis TodayView). Charte crème/citron, lisible.
+struct MealShortcutsWidgetView: View {
+    var entry: AssietteEntry
+
+    var body: some View {
+        if let s = entry.snap {
+            HStack(spacing: 0) {
+                mealColumn("sunrise.fill", "breakfast", s.breakfastKcal ?? 0,
+                           s.kcalGoal * 0.25, WPalette.amber)
+                mealColumn("sun.max.fill", "lunch", s.lunchKcal ?? 0,
+                           s.kcalGoal * 0.35, WPalette.primary)
+                mealColumn("moon.fill", "dinner", s.dinnerKcal ?? 0,
+                           s.kcalGoal * 0.30, WPalette.lavender)
+                mealColumn("carrot.fill", "snack", s.snackKcal ?? 0,
+                           s.kcalGoal * 0.10, WPalette.coral)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            EmptyWidgetView()
+        }
+    }
+
+    func mealColumn(_ icon: String, _ meal: String, _ kcal: Double,
+                    _ suggested: Double, _ color: Color) -> some View {
+        Link(destination: URL(string: "assiette://add?meal=\(meal)")!) {
+            VStack(spacing: 5) {
+                ZStack {
+                    Circle().stroke(WPalette.ink.opacity(0.10), lineWidth: 5)
+                    Circle()
+                        .trim(from: 0, to: suggested > 0 ? min(1, kcal / suggested) : 0)
+                        .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: icon)
+                        .font(.footnote).foregroundStyle(color)
+                }
+                .frame(width: 44, height: 44)
+                Text("\(Int(kcal)) kcal")
+                    .font(.caption2).monospacedDigit().foregroundStyle(WPalette.ink)
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3).foregroundStyle(WPalette.primary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+    }
+}
+
 // MARK: - Jeûne intermittent
 
 struct FastingWidgetView: View {
@@ -311,6 +364,18 @@ struct AssietteMealsWidget: Widget {
     }
 }
 
+
+struct AssietteMealShortcutsWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "AssietteMealShortcuts", provider: AssietteProvider()) { entry in
+            MealShortcutsWidgetView(entry: entry).assietteWidgetStyle()
+        }
+        .configurationDisplayName("Ajouter un repas")
+        .description("Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
 struct AssietteFastingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "AssietteFasting", provider: AssietteProvider()) { entry in
@@ -339,7 +404,9 @@ struct AssietteWidgetBundle: WidgetBundle {
         AssietteWidget()
         AssietteMacrosWidget()
         AssietteMealsWidget()
+        AssietteMealShortcutsWidget()
         AssietteFastingWidget()
         AssietteWaterStepsWidget()
     }
 }
+

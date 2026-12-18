@@ -26,3 +26,6 @@
 "Eau" = "水";
 "Pas du jour" = "今日の歩数";
 "Ouvrez l'app pour afficher vos calories du jour." = "アプリを開いて今日のカロリーを表示しましょう。";
+
+"Ajouter un repas" = "食事を追加";
+"Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "食事ごとに+ボタンがあり、朝食・昼食・夕食・間食をすぐに記録できます。";

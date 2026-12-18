@@ -52,6 +52,8 @@ struct MacroBar: View {
 }
 
 struct TodayView: View {
+    /// Repas demandé par le widget raccourci, via RootView.
+    @Binding var pendingAddMeal: Meal?
     @Environment(Store.self) var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var day = Date()
@@ -93,6 +95,15 @@ struct TodayView: View {
     var visibleMeals: [Meal] {
         _ = mealPlanVersion
         return Meal.visible(fasting: store.fasting) { !store.list(day, $0).isEmpty }
+    }
+
+    /// Ouvre l'ajout d'aliment du repas demandé par le widget,
+    /// sur aujourd'hui (le widget affiche les repas du jour).
+    func consumePendingAddMeal() {
+        guard let meal = pendingAddMeal else { return }
+        pendingAddMeal = nil
+        day = Date()
+        adding = meal
     }
 
     /// Bandeau de dates horizontal, jour courant en pilule noire.
@@ -653,6 +664,8 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $adding) { AddFoodView(meal: $0, day: day) }
+            .onAppear { consumePendingAddMeal() }
+            .onChange(of: pendingAddMeal) { _, _ in consumePendingAddMeal() }
             .sheet(item: $pickingRecipe) { recipePicker($0) }
             .sheet(item: $pickingSavedMeal) { savedMealPicker($0) }
             .sheet(item: $editingEntry) { EditEntryView(entry: $0) }
@@ -770,6 +783,7 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 

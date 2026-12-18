@@ -52,10 +52,15 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingImport: PendingRecipe?
     @State private var pendingPaywall = false
+    @State private var selectedTab = 0
+    /// Repas demandé par le widget raccourci (assiette://add?meal=…),
+    /// consommé par TodayView qui ouvre l'ajout d'aliment du repas.
+    @State private var pendingAddMeal: Meal?
 
     var body: some View {
-        TabView {
-            TodayView().tabItem { Label("Aujourd’hui", systemImage: "chart.pie.fill") }
+        TabView(selection: $selectedTab) {
+            TodayView(pendingAddMeal: $pendingAddMeal).tag(0)
+                .tabItem { Label("Aujourd’hui", systemImage: "chart.pie.fill") }
             RecipesView().tabItem { Label("Recettes", systemImage: "book.closed.fill") }
             PlannerView().tabItem { Label("Semaine", systemImage: "calendar") }
             HistoryView().tabItem { Label("Historique", systemImage: "clock.fill") }
@@ -74,6 +79,15 @@ struct RootView: View {
                 // la courbe et le profil si elle est plus récente.
                 store.syncHealthWeights()
             }
+        }
+        .onOpenURL { url in
+            // Widget raccourci repas : assiette://add?meal=breakfast|lunch|dinner|snack
+            guard url.scheme == "assiette", url.host == "add",
+                  let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                      .queryItems?.first(where: { $0.name == "meal" })?.value,
+                  let meal = Meal(rawValue: raw) else { return }
+            selectedTab = 0
+            pendingAddMeal = meal
         }
         .sheet(item: $pendingImport) { p in ImportView(prefill: p.text, prefillImage: p.imageData) }
         .sheet(isPresented: $pendingPaywall) { NavigationStack { PaywallView() } }
@@ -114,3 +128,4 @@ struct RootView: View {
         pendingImport = PendingRecipe(text: parts.joined(separator: "\n\n"), imageData: imageData)
     }
 }
+

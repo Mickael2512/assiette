@@ -25,6 +25,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CFBundleDevelopmentRegion: fr
         CFBundleLocalizations: [fr, en, es, it, de, ru, zh-Hans, ja]
+        CFBundleURLTypes:
+          - CFBundleURLName: app.assiette.ios
+            CFBundleURLSchemes: [assiette]
         UILaunchScreen: {}
         NSCameraUsageDescription: Pour photographier vos plats, recettes et codes-barres.
         NSHealthShareUsageDescription: assiette lit votre poids et votre activité (pas, distance, calories brûlées, exercices) dans Apple Santé pour mettre à jour votre courbe, votre profil et l'affichage de l'accueil. Ces données ne sont jamais utilisées à des fins publicitaires, vendues ou transmises à des tiers.
@@ -83,6 +86,8 @@ targets:
       path: WidgetExtension/Info.plist
       properties:
         CFBundleDisplayName: assiette
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr, en, es, it, de, ru, zh-Hans, ja]
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UIUserInterfaceStyle: Light
@@ -95,3 +100,4 @@ targets:
       path: WidgetExtension.entitlements
       properties:
         com.apple.security.application-groups: [group.app.assiette.ios]
+
