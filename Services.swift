@@ -343,14 +343,18 @@ enum FoodDB {
         let packWords: Set<String> = ["x", "pack", "paquet", "lot", "format",
             "familial", "familiale", "maxi", "multipack", "piece", "portion",
             "unite", "sachet", "boite", "nouveau", "nouvelle", "recette",
+            "barquette", "pot", "bocal", "gr", "gramme",
             "g", "kg", "mg", "ml", "cl", "l"]
         func isPackToken(_ w: String) -> Bool {
             if packWords.contains(w) { return true }
-            // « 500 », « 500g », « 33cl », « x12 », « 12x ».
+            // « 500 », « 500g », « 33cl », « x12 », « 12x », code
+            // d'emballage « t3000 » (pot de 3 kg).
             let digits = w.filter { $0.isNumber }
             guard !digits.isEmpty else { return false }
             let rest = w.filter { !$0.isNumber }
-            return rest.isEmpty || ["g", "kg", "mg", "ml", "cl", "l", "x"].contains(rest)
+            return rest.isEmpty
+                || ["g", "kg", "mg", "ml", "cl", "l", "x"].contains(rest)
+                || (w.count <= 6 && rest.count == 1)
         }
         func brandWords(_ s: String) -> [String] {
             var b = words(s)
@@ -358,9 +362,17 @@ enum FoodDB {
             if b.first == "marque", b.count > 1 { b.removeFirst() }
             return b
         }
+        // Mots de liaison : « pâte à tartiner aux noisettes » et
+        // « pate a tartiner noisettes-cacao » sont le même produit,
+        // les liaisons ne doivent pas empêcher la fusion.
+        let coreStopwords: Set<String> = ["a", "au", "aux", "de", "des",
+            "du", "et", "en", "la", "le", "les", "the", "of", "with"]
         func coreWords(_ r: OFFResult) -> [String] {
             let brand = Set(brandWords(r.brand))
-            return words(r.name).filter { !isPackToken($0) && !brand.contains($0) }
+            return words(r.name).filter {
+                !isPackToken($0) && !brand.contains($0)
+                    && !coreStopwords.contains($0)
+            }
         }
         func completeness(_ r: OFFResult) -> Double {
             let m = r.per100
@@ -412,7 +424,36 @@ enum FoodDB {
             let setA = Set(coreA), setB = Set(coreB)
             let jaccard = Double(setA.intersection(setB).count)
                 / Double(max(1, setA.union(setB).count))
-            return jaccard >= 0.8 && macrosClose(a.per100, b.per100)
+            if jaccard >= 0.8 { return macrosClose(a.per100, b.per100) }
+            // Nom inclus dans l'autre (« pâte tartiner noisette »
+            // dans « pâte tartiner noisette cacao ») : même produit
+            // décrit plus ou moins complètement, valeurs proches.
+            if min(setA.count, setB.count) >= 2,
+               setA.isSubset(of: setB) || setB.isSubset(of: setA) {
+                return macrosClose(a.per100, b.per100)
+            }
+            // Pâtes à tartiner de la même marque décrites par leurs
+            // seuls descripteurs (« pâte chocolatée tartiner » /
+            // « pâte tartiner noisette cacao », capture Nutella
+            // 18/12 : six fiches identiques en tête) : une seule
+            // fiche si les valeurs sont quasi égales. Un parfum
+            // distinct (« peanut ») sort de la signature et reste.
+            let spreadDescriptors: Set<String> = ["pate", "tartiner",
+                "tartinable", "spread", "chocolat", "chocolatee",
+                "chocolate", "noisette", "cacao", "hazelnut", "cocoa"]
+            func isSpread(_ r: OFFResult, _ core: Set<String>) -> Bool {
+                core.contains("tartiner") || core.contains("spread")
+                    || r.categories.contains {
+                        let c = normalizeFoodName($0)
+                        return c.contains(" tartiner ") || c.contains("spread")
+                    }
+            }
+            if isSpread(a, setA), isSpread(b, setB),
+               setA.isSubset(of: spreadDescriptors),
+               setB.isSubset(of: spreadDescriptors) {
+                return macrosClose(a.per100, b.per100)
+            }
+            return false
         }
         var kept: [OFFResult] = []
         for r in results {
@@ -753,4 +794,5 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
