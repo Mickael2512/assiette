@@ -84,12 +84,12 @@ struct MacroDetailView: View {
         }
     }
 
-    /// « Objectif 2 210 kcal · il te reste 840 kcal » (ou « … kcal en trop »).
+    /// « Objectif 2 210 kcal · il vous reste 840 kcal » (ou « … kcal en trop »).
     var kcalDetail: String? {
         guard let g = kcalGoal else { return nil }
         let diff = Int((g - macros.kcal).rounded())
-        if diff >= 0 { return "Objectif \(Int(g.rounded())) kcal · il te reste \(diff) kcal" }
-        return "Objectif \(Int(g.rounded())) kcal · \(abs(diff)) kcal en trop"
+        if diff >= 0 { return String(format: String(localized: "Objectif %lld kcal · il vous reste %lld kcal"), Int(g.rounded()), diff) }
+        return String(format: String(localized: "Objectif %lld kcal · %lld kcal en trop"), Int(g.rounded()), abs(diff))
     }
 
     /// « 28 % des calories », plus « · objectif 144 g » si objectif fourni.
