@@ -144,6 +144,7 @@ enum AI {
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
         let ctx = img == nil ? "La personne a mangé : « \(text) »." : "Identifie les aliments de la photo. \(text)"
         let f = try await json(FoodsDTO.self, prompt: ctx + " Estime une portion réaliste pour chaque élément (1 à 6). JSON uniquement : {\"items\":[{\"name\":\"\",\"portion\":\"150 g\",\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}]} (p protéines, l lipides, g glucides, en grammes).", image: img)
+        guard !f.items.isEmpty else { throw AIError.bad(String(localized: "Aucun aliment reconnu, réessayez avec une photo plus nette ou un texte plus précis.")) }
         return f.items.map { Cand(name: $0.name, detail: $0.portion ?? "", m: Macros(kcal: $0.kcal ?? 0, p: $0.p ?? 0, l: $0.l ?? 0, g: $0.g ?? 0), source: "Estimation IA", categories: mergedFoodCategories([], name: $0.name)) }
     }
 }
