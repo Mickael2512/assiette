@@ -651,6 +651,22 @@ struct AddFoodView: View {
             if !brandWords.isEmpty, !brandWords.intersection(queryWords).isEmpty {
                 score -= 12
             }
+            // Requête générique d'un mot (« yaourt », « poulet »,
+            // « pomme ») : aliment générique simple d'abord, puis
+            // variantes, marques ensuite (capture 18/12 : « Yaourt »
+            // ne montrait que des marques). Marque cherchée
+            // (« nutella », « danone ») exemptée via brandQuery.
+            if queryWords.count == 1, !brandWords.isEmpty, !brandQuery {
+                score += 8
+            }
+            // Requête précise multi-mots (« yaourt grec », « blanc
+            // de poulet ») : le générique exact en tête de nom reste
+            // mélangé aux marques exactes, pas derrière tout le bloc
+            // de marques (façon Yazio).
+            if queryWords.count >= 2, brandWords.isEmpty,
+               foodNameRank(name: r.name, query: q) == 1 {
+                score -= 2
+            }
             decorated.append((score, offset, r))
         }
         let sorted = decorated.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }
@@ -1289,6 +1305,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
