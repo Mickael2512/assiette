@@ -167,6 +167,11 @@ struct OFFResult: Identifiable {
     /// Scores/allergènes/additifs/labels de la fiche, quand la source
     /// les donne. Affichés au détail, jamais inventés.
     var info: FoodInfo? = nil
+    /// Nom d'origine non nettoyé (+ dénomination générique) : le
+    /// nom affiché est raccourci (« Lait équitable demi-écrémé »),
+    /// mais la recherche continue de correspondre au nom complet
+    /// de la fiche. Jamais affiché, jamais enregistré au journal.
+    var searchAliases: String = ""
 }
 
 /// Cache mémoire des résultats en ligne, local à l'appareil : une même
@@ -300,6 +305,20 @@ enum FoodDB {
         let queryWords = Set(searchTokens(query))
         let matching = pool.filter {
             !Set(searchTokens($0)).intersection(queryWords).isEmpty
+        }
+        // « Auchan » et « Auchan Bio » pour un produit bio : la
+        // marque bio est celle de l'emballage, façon Yazio, pas la
+        // plus courte.
+        let bioVariant = pool.first { b in
+            let bt = searchTokens(b)
+            return bt.last == "bio" && pool.contains {
+                searchTokens($0) == Array(bt.dropLast())
+            }
+        }
+        if let bioVariant,
+           searchTokens(productName).contains("bio")
+            || searchTokens(query).contains("bio") {
+            return bioVariant
         }
         let chosen = (matching.isEmpty ? pool : matching)
             .min { $0.count < $1.count } ?? pool[0]
@@ -520,7 +539,7 @@ enum FoodDB {
             var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
             var items: [(String, String)] = [("q", q), ("page_size", "50"),
                 ("langs", FoodCountry.offLanguage),
-                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nova_group,environmental_score_grade,allergens,traces,additives,labels,ingredients_analysis_tags")]
+                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),generic_name,categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nova_group,environmental_score_grade,allergens,traces,additives,labels,ingredients_analysis_tags")]
             if popular { items.append(("sort_by", "-unique_scans_n")) }
             c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
             var r = URLRequest(url: c.url!); r.timeoutInterval = 12
@@ -530,7 +549,6 @@ enum FoodDB {
                   let ps = j["hits"] as? [[String: Any]] else { return [] }
             return ps.compactMap { p -> OFFResult? in
                 guard let raw = (p["product_name_\(FoodCountry.offLanguage)"] as? String) ?? (p["product_name"] as? String), !raw.isEmpty, let nu = p["nutriments"] as? [String: Any] else { return nil }
-                let n = FoodDB.clearName(raw, generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
                 func rawVal(_ k: String) -> Double? { (nu[k] as? NSNumber)?.doubleValue ?? Double(nu[k] as? String ?? "") }
                 // Repli « préparé » (voir barcode) : valeurs uniquement pour le
                 // produit préparé, sinon le produit était écarté de la recherche.
@@ -540,10 +558,12 @@ enum FoodDB {
                 guard let kcal = v("energy-kcal_100g") ?? v("energy-kj_100g").map({ $0 / 4.184 }) ?? v("energy_100g").map({ $0 / 4.184 }) else { return nil }
                 let brands: String
                 if let b = p["brands"] as? [String] {
-                    brands = displayBrand(b, query: q, productName: n)
+                    brands = displayBrand(b, query: q, productName: raw)
                 } else if let b = p["brands"] as? String {
-                    brands = displayBrand([b], query: q, productName: n)
+                    brands = displayBrand([b], query: q, productName: raw)
                 } else { brands = "" }
+                let genericName = p["generic_name_\(FoodCountry.offLanguage)"] as? String ?? p["generic_name"] as? String
+                let n = FoodDB.clearName(raw, generic: genericName, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [], brand: brands)
                 // Cohérence énergie/macros : Open Food Facts contient des fiches
                 // fausses (kJ saisis en kcal, valeurs par portion…). Si les trois
                 // macros sont connues et que l'énergie déclarée s'écarte très loin
@@ -590,7 +610,8 @@ enum FoodDB {
                 return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
                                  brand: brands, per100: m, portionGrams: portion,
                                  popularity: popularity,
-                                 categories: cats, info: productInfo(p))
+                                 categories: cats, info: productInfo(p),
+                                 searchAliases: raw + " " + (genericName ?? ""))
             }
         }
         async let relevant = fetch(popular: false)
@@ -810,6 +831,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 
