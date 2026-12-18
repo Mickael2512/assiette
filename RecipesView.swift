@@ -17,9 +17,14 @@ struct RecipeCard: View {
     let r: Recipe
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120).clipped()
+            // scaledToFill déborde du cadre de 120 pt : sans contentShape,
+            // ce débordement reste tappable et la carte du dessous captait
+            // les taps sur le bas du texte de la carte du dessus.
+            RecipeImage(data: r.imageData).frame(maxWidth: .infinity).frame(height: 120)
+                .clipped().contentShape(Rectangle())
             VStack(alignment: .leading, spacing: 4) {
-                Text(r.title).font(.inter(.subheadline, .bold)).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.leading)
+                Text(r.title).font(.inter(.subheadline, .bold)).foregroundStyle(Palette.ink)
+                    .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 HStack {
                     Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.inter(.caption).monospacedDigit()).foregroundStyle(Palette.muted)
                     Spacer()
@@ -27,8 +32,13 @@ struct RecipeCard: View {
                 }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
+        // Toute la cellule de la grille, et rien que la cellule :
+        // zone tactile = la carte arrondie affichée, fond et
+        // rembourrages compris, sans débordement sur les voisines.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
     }
 }
@@ -978,4 +988,5 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+
 
