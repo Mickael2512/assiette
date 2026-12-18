@@ -450,7 +450,7 @@ enum Ciqual {
                     // et mise en cache (foodCategoryKind) : la déduire
                     // pour les 3 341 lignes au chargement gelait le
                     // lancement (build 110).
-                    categories: [])
+                    categories: [], verified: true)
             }
         }
         // Fichier importé manuellement (ancien format) : colonnes repérées par
