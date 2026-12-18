@@ -344,7 +344,8 @@ enum FoodDB {
             "familial", "familiale", "maxi", "multipack", "piece", "portion",
             "unite", "sachet", "boite", "nouveau", "nouvelle", "recette",
             "barquette", "pot", "bocal", "gr", "gramme",
-            "g", "kg", "mg", "ml", "cl", "l"]
+            "g", "kg", "mg", "ml", "cl", "l",
+            "canette", "bouteille", "brick", "verre", "can", "bottle"]
         func isPackToken(_ w: String) -> Bool {
             if packWords.contains(w) { return true }
             // « 500 », « 500g », « 33cl », « x12 », « 12x », code
@@ -418,6 +419,16 @@ enum FoodDB {
             let brandsCompatible = (brandA.isEmpty && brandB.isEmpty)
                 || !brandA.intersection(brandB).isEmpty || coreIsBrand
             guard brandsCompatible else { return false }
+            // Nom = marque seule (« Coca-Cola », « Coca-Cola 33 cl »,
+            // « Coca-Cola canette ») : cœur vide des deux côtés,
+            // même marque et valeurs proches = même produit, trop
+            // d'exemplaires sinon (capture 18/12). Les variantes
+            // nommées (« Zero », « sans caféine », « Cherry ») ont
+            // un cœur non vide et restent.
+            if coreA.isEmpty, coreB.isEmpty,
+               !brandA.intersection(brandB).isEmpty {
+                return macrosClose(a.per100, b.per100)
+            }
             guard !coreA.isEmpty, !coreB.isEmpty else { return false }
             if coreA == coreB {
                 // Même nom : fusion seulement si marques identiques/vides
