@@ -13,9 +13,9 @@ struct ChoiceCard: View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.inter(.headline)).foregroundStyle(Palette.ink)
+                    Text(LocalizedStringKey(title)).font(.inter(.headline)).foregroundStyle(Palette.ink)
                     if let detail {
-                        Text(detail).font(.inter(.subheadline)).foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
+                        Text(LocalizedStringKey(detail)).font(.inter(.subheadline)).foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                     }
                 }
                 Spacer()
