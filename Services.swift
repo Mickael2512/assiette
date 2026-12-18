@@ -289,6 +289,13 @@ struct OFFResult: Identifiable {
     /// mais la recherche continue de correspondre au nom complet
     /// de la fiche. Jamais affiché, jamais enregistré au journal.
     var searchAliases: String = ""
+    /// Base officielle embarquée ou fiche contrôlée par nos soins :
+    /// coche « vérifié » affichée à côté du nom, sans jamais
+    /// afficher la source (règle produit). Les fiches en ligne
+    /// complètes et plausibles sont reconnues par
+    /// `FoodDB.isVerified`, ce drapeau ne marque que l'embarqué.
+    var verified = false
+    var isVerified: Bool { FoodDB.isVerified(self) }
 }
 
 /// Cache mémoire des résultats en ligne, local à l'appareil : une même
@@ -535,6 +542,36 @@ enum FoodDB {
         return false
     }
 
+    /// Coche « vérifié » façon Yazio, sans afficher la source :
+    /// bases officielles embarquées (drapeau `verified`), portions
+    /// du quotidien contrôlées par nos soins, et fiches en ligne
+    /// complètes et plausibles contrôlées ici même — marque et
+    /// catégories présentes, au moins trois nutriments détaillés
+    /// (sucres, fibres, saturées, sel, sodium), énergie cohérente
+    /// avec les macros, popularité réelle et portion ou scores
+    /// connus. Une fiche invraisemblable (Coca-Cola Cherry à
+    /// 469 kcal la canette, classique à 1 kcal) n'a jamais la
+    /// coche, même si elle est complète par ailleurs.
+    static func isVerified(_ r: OFFResult) -> Bool {
+        if implausibleValues(name: r.name, brand: r.brand,
+                             categories: r.categories,
+                             per100: r.per100) { return false }
+        if r.verified { return true }
+        if r.source == "Simple" || r.source == "Fast-food" { return true }
+        let m = r.per100
+        guard !r.brand.isEmpty, !r.categories.isEmpty,
+              r.popularity >= 10,
+              r.portionGrams != nil || r.info != nil else { return false }
+        let detailed = [m.sugars, m.fibers, m.saturatedFat, m.salt,
+                        m.sodium].compactMap { $0 }.count
+        guard detailed >= 3 else { return false }
+        let macroKcal = 4 * m.p + 9 * m.l + 4 * m.g
+            + 2 * (m.fibers ?? 0) + 7 * (m.alcohol ?? 0)
+        if m.kcal < 10 { return macroKcal <= 25 }
+        guard m.p + m.l + m.g > 0 else { return false }
+        return abs(m.kcal - macroKcal) <= max(25, m.kcal * 0.3)
+    }
+
     /// Déduplication des résultats : même produit sous des variantes
     /// d'écriture (« Chouquettes », « Chouquettes x12 », « Chouquettes
     /// 200 g », marque répétée dans le nom, « E.Leclerc » / « Leclerc »)
@@ -622,6 +659,7 @@ enum FoodDB {
             if !r.brand.isEmpty { score += 1 }
             if r.portionGrams != nil { score += 1 }
             if r.info != nil { score += 2 }
+            if isVerified(r) { score += 3 }
             score += min(3, Double(r.categories.count) * 0.25)
             if r.popularity > 0 { score += min(4, log10(Double(r.popularity) + 1)) }
             return score
@@ -759,6 +797,7 @@ enum FoodDB {
                 if winner.portionGrams == nil { winner.portionGrams = other.portionGrams }
                 if winner.brand.isEmpty { winner.brand = other.brand }
                 winner.popularity = max(winner.popularity, other.popularity)
+                winner.verified = winner.verified || other.verified
                 winner.info = (winner.info ?? FoodInfo()).merged(with: other.info)
                 if winner.info?.isEmpty == true { winner.info = nil }
                 kept[i] = winner
