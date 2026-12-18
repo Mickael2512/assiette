@@ -55,7 +55,15 @@ extension FoodDB {
             if nGeneric.contains(nName) {
                 name = g
             } else if !nName.contains(nGeneric),
-                      name.contains(where: { $0.isLetter }) {
+                      name.contains(where: { $0.isLetter }),
+                      // Seulement derrière un nom court / nom de
+                      // marque (« Nutella ») : coller la dénomination
+                      // derrière un nom déjà descriptif (« Blanc de
+                      // Poulet - Doré au Four, Blanc de poulet de
+                      // qualité supérieure cuit et préparé en
+                      // salaison, doré au four ») le reléguait loin
+                      // derrière les génériques (capture 18/12).
+                      searchTokens(name).count <= 2 {
                 name = name + ", " + g
             }
         }
@@ -347,6 +355,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 

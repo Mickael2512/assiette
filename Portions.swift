@@ -1020,7 +1020,15 @@ func foodRelevanceScore(name: String, query: String) -> Double {
     if queryTokens == ["chevre"], n.contains(" fromage ") { score -= 4 }
     if queryTokens == ["noix"], n.contains(" cerneau ") { score -= 4 }
     if Set(queryTokens) == ["blanc", "poulet"] || Set(queryTokens) == ["escalope", "poulet"],
-       n.contains(" filet ") { score -= 14 }
+       n.contains(" filet ") { score -= 6 }
+    // Phrase exacte de la requête en tête du nom (« Blanc de poulet
+    // doré au four » pour « blanc de poulet ») : le produit cherché
+    // doit rester dans les premiers résultats visibles, pas derrière
+    // tous les génériques synonymes (capture 18/12).
+    if queryTokens.count >= 2,
+       Array(nameWords.prefix(queryTokens.count)) == queryTokens {
+        score -= 6
+    }
     if queryTokens == ["milk"], n.contains(" whole ") { score -= 2 }
     if queryTokens == ["egg"], n.contains(" whole ") { score -= 3 }
     if queryTokens == ["rice"], n.contains(" white ") { score -= 2 }
@@ -2048,6 +2056,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
+
 
 
 
