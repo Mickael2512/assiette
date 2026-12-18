@@ -207,10 +207,10 @@ struct EditEntryView: View {
     func gpu(for u: PortionUnit) -> Double? {
         if u == initialUnit, let g = parsed.gramsPerUnit { return g }
         if u == .portion {
-            // Portion produit connue : conversion exacte. Sans poids
-            // connu, conversion impossible sans inventer : seule la
-            // portion est proposée.
-            return entry.portionGrams
+            // Portion produit connue : conversion exacte, sinon le
+            // poids lu dans le détail (« 1 portion (258 g) »).
+            // Sans aucun poids, conversion impossible sans inventer.
+            return entry.portionGrams ?? parsed.gramsPerUnit
         }
         if u == .unite, initialUnit == .unite, let g = parsed.gramsPerUnit { return g }
         return gramsPerUnit(u, foodName: entry.name, brand: entryBrand,
@@ -254,6 +254,11 @@ struct EditEntryView: View {
 
     var factor: Double {
         if let a = initialGrams, let b = currentGrams, a > 0 { return b / a }
+        // Changement d'unité sans poids connu des deux côtés : le
+        // rapport des quantités brutes n'a aucun sens (250 ml →
+        // 1 portion donnait un facteur 1/250, macros à 0 au journal,
+        // capture 18/12). Macros inchangées plutôt qu'écrasées.
+        guard unit == initialUnit else { return 1 }
         return parsed.factor(qty: qty)
     }
 
@@ -358,6 +363,10 @@ struct EditEntryView: View {
     /// (1 fruit de 2 g → 2 g, → 0,13 c. à soupe…).
     func switchUnit(to newUnit: PortionUnit) {
         guard newUnit != unit else { return }
+        // Conversion impossible sans poids connu (portion sans
+        // grammes) : on reste sur l'unité actuelle plutôt que de
+        // perdre les valeurs.
+        guard currentGrams != nil, gpu(for: newUnit) != nil else { return }
         if let grams = currentGrams, let g = gpu(for: newUnit), g > 0 {
             unit = newUnit
             setQty(grams / g)
@@ -405,6 +414,7 @@ struct EditEntryView: View {
         dismiss()
     }
 }
+
 
 
 
