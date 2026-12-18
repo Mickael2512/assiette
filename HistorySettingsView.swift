@@ -340,10 +340,22 @@ struct SettingsView: View {
         store.updateProfile(p)
     }
     /// Recalcule les objectifs d'après le profil et les applique.
+    /// Les calories viennent du profil (Mifflin-St Jeor, activité,
+    /// objectif, rythme), puis la répartition suit le profil
+    /// d'objectifs nutritionnels sélectionné : recalculer ne doit
+    /// jamais revenir en douce à la répartition par défaut en
+    /// gardant « Hyper protéiné » (ou un autre profil) coché.
     func recalculateGoals() {
         guard let p = builtProfile else { return }
         store.updateProfile(p)
-        recalcResult = NutritionCalc.recommendedGoal(p)
+        let base = NutritionCalc.recommendedGoal(p)
+        let prof = MacroProfile(rawValue: macroProfileRaw) ?? .standard
+        // « Par défaut » garde le calcul complet (protéines selon le
+        // poids, bonus muscle inclus) ; les autres profils appliquent
+        // leurs pourcentages aux calories recalculées.
+        recalcResult = prof == .standard
+            ? base
+            : prof.apply(kcal: base.kcal, weightKg: p.weightKg)
         store.goal = recalcResult!
         goalRevision += 1
         store.save()
@@ -836,7 +848,7 @@ struct SettingsView: View {
                         .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
             } footer: {
-                Text("Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus) et remplace les valeurs saisies à la main.")
+                Text("Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus), applique la répartition du profil d'objectifs nutritionnels sélectionné et remplace les valeurs saisies à la main.")
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -1190,6 +1202,7 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
 
 
