@@ -36,6 +36,11 @@ struct AddFoodView: View {
     @State private var showingCreateFood = false
     @State private var pendingAdd: Cand?
     @State private var showFastingAlert = false
+    /// Ajout aux valeurs toutes à zéro : confirmation demandée,
+    /// jamais un 0 inventé en silence (capture 18/12 : lait et
+    /// framboises à 0 kcal au journal).
+    @State private var pendingZeroAdd: Cand?
+    @State private var showZeroAlert = false
     /// Nombre d'aliments ajoutés depuis l'ouverture (ajout multiple façon
     /// Yazio : l'écran reste ouvert, « Terminé » le referme).
     @State private var addedCount = 0
@@ -148,7 +153,22 @@ struct AddFoodView: View {
         return min(12, bonus)
     }
 
+    /// Valeurs toutes à zéro hors boissons sans calories : fiche
+    /// incomplète ou portion sans poids, pas un vrai 0.
+    func hasUnknownValues(_ c: Cand) -> Bool {
+        guard c.m.kcal == 0, c.m.p == 0, c.m.l == 0, c.m.g == 0
+        else { return false }
+        let n = normalizeFoodName(c.name)
+        return ![" eau ", " water ", " zero ", " sans calories ",
+                 " edulcorant "].contains { n.contains($0) }
+    }
+
     func add(_ c: Cand) {
+        if hasUnknownValues(c) {
+            pendingZeroAdd = c
+            showZeroAlert = true
+            return
+        }
         // Avertissement doux si on ajoute un aliment hors fenêtre de repas
         // (seulement pour aujourd'hui : un repas passé ne concerne pas le
         // jeûne en cours). Non bloquant : on peut toujours ajouter.
@@ -679,8 +699,22 @@ struct AddFoodView: View {
     /// Grammes de la portion choisie (quantité × grammes par unité).
     var portionGrams: Double {
         guard let p = picked else { return 0 }
-        if unit == .portion { return qty * (p.portionGrams ?? 0) }
-        return qty * (gramsPerUnit(unit, foodName: p.name, brand: p.brand, categories: p.categories) ?? 0)
+        if unit == .portion, let g = p.portionGrams, g > 0 {
+            return qty * g
+        }
+        if let g = gramsPerUnit(unit, foodName: p.name, brand: p.brand,
+                                categories: p.categories), g > 0 {
+            return qty * g
+        }
+        // Portion sans poids connu (fiche incomplète, unité restée
+        // d'un aliment précédent) : repli sur la portion logique
+        // par défaut de la famille (lait 250 ml…), jamais 0 g donc
+        // jamais 0 kcal pour une fiche aux valeurs connues
+        // (capture 18/12 : lait 258 g au détail, 0 au journal).
+        let d = foodDefaultPortion(name: p.name, brand: p.brand,
+                                   categories: p.categories,
+                                   portionGrams: p.portionGrams)
+        return d.qty > 0 ? qty / d.qty * d.grams : d.grams
     }
 
     /// Macros de la portion choisie, calculées depuis les grammes.
@@ -769,6 +803,15 @@ struct AddFoodView: View {
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
             .fullScreenCover(isPresented: $scanning) { ScannerSheet { code in scanning = false; lookup(code) } }
             .sheet(isPresented: $showingCreateFood) { CustomFoodForm() }
+            .alert("Valeurs inconnues", isPresented: $showZeroAlert) {
+                Button("Ajouter quand même") {
+                    if let c = pendingZeroAdd { confirmAdd(c) }
+                    pendingZeroAdd = nil
+                }
+                Button("Annuler", role: .cancel) { pendingZeroAdd = nil }
+            } message: {
+                Text("Cette fiche ne donne aucune valeur nutritionnelle : l'ajout compterait 0 kcal. Vérifie la quantité ou choisis une autre fiche.")
+            }
             .alert("Tu es en période de jeûne", isPresented: $showFastingAlert) {
                 Button("Ajouter quand même") { if let c = pendingAdd { confirmAdd(c) } }
                 Button("Annuler", role: .cancel) { pendingAdd = nil }
