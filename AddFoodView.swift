@@ -493,13 +493,14 @@ struct AddFoodView: View {
 
     /// Coche « vérifié » à côté du nom (bases officielles
     /// embarquées et fiches complètes plausibles contrôlées),
-    /// sans afficher la source. Bleue façon Yazio, libellée pour
-    /// VoiceOver.
+    /// sans afficher la source. Orange corail de la charte
+    /// assiette (Palette.coral, pas le bleu Yazio ni le vert),
+    /// libellée pour VoiceOver.
     @ViewBuilder func verifiedBadge(_ h: OFFResult) -> some View {
         if h.isVerified {
             Image(systemName: "checkmark.seal.fill")
                 .font(.inter(.footnote, .semibold))
-                .foregroundStyle(Color(red: 0.16, green: 0.45, blue: 0.85))
+                .foregroundStyle(Palette.coral)
                 .accessibilityLabel(String(localized: "Produit vérifié"))
         }
     }
@@ -1684,6 +1685,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 

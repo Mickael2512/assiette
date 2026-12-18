@@ -33,6 +33,83 @@ struct RecipeCard: View {
     }
 }
 
+/// Catégorie de recette déduite du titre : l'import classait
+/// tout en « Plats » (capture 18/12 : sablés de Noël en plats
+/// au lieu de desserts). Sert à l'import et, pour les recettes
+/// déjà enregistrées en « Plats » par défaut, au classement
+/// affiché sans toucher aux données. Un titre salé explicite
+/// (tarte salée, cake au jambon, quiche, pizza) reste un plat.
+func inferredRecipeCategory(title: String) -> String {
+    let words = Set(searchTokens(title))
+    func has(_ list: [String]) -> Bool { !words.isDisjoint(with: list) }
+    let savory = has(["sale", "salee", "sales", "salees", "jambon",
+        "fromage", "chevre", "thon", "saumon", "poulet", "lardons",
+        "quiche", "pizza", "tourte", "feuillete", "empanada",
+        "canard", "foie", "champignons", "poireaux", "legumes"])
+    if has(["salade", "salades"]) && has(["fruit", "fruits"]) {
+        return "Desserts"
+    }
+    if has(["salade", "salades", "taboule", "coleslaw", "poke"]) {
+        return "Salades"
+    }
+    // Desserts nommés sans ambiguïté, plus les locutions
+    // (riz au lait, pain d'épices, crème brûlée, Paris-Brest,
+    // panna cotta) : les mots seuls riz/pain/crème ne suffisent
+    // pas (« crème de champignons » reste un plat).
+    let dessertPhrase = (words.contains("riz") && words.contains("lait"))
+        || (words.contains("pain") && words.contains("epices"))
+        || (words.contains("creme") && words.contains("brulee"))
+        || (words.contains("paris") && words.contains("brest"))
+        || (words.contains("panna") && words.contains("cotta"))
+    if !savory && (dessertPhrase || has(["sable", "sables",
+            "biscuit", "biscuits", "cookie", "cookies", "gateau",
+            "gateaux", "brownie", "brownies", "mousse", "tiramisu",
+            "crumble", "flan", "glace", "glaces", "sorbet",
+            "sorbets", "buche", "madeleine", "madeleines",
+            "financier", "financiers", "macaron", "macarons",
+            "meringue", "meringues", "eclair", "eclairs",
+            "millefeuille", "clafoutis", "charlotte", "cheesecake",
+            "pavlova", "speculoos", "bredele", "bredeles",
+            "gingerbread", "cupcake", "cupcakes", "muffin",
+            "muffins", "donut", "donuts", "beignet", "beignets",
+            "churros", "gaufre", "gaufres", "crepe", "crepes",
+            "dessert", "desserts"])) {
+        return "Desserts"
+    }
+    if has(["tarte", "tartes", "tartelette", "tartelettes"])
+        && !savory
+        && has(["pomme", "pommes", "citron", "fraise", "fraises",
+                "framboise", "chocolat", "poire", "abricot",
+                "myrtille", "sucre", "amande", "noix", "pecan",
+                "bourdaloue", "tatin"]) {
+        return "Desserts"
+    }
+    if has(["barre", "barres", "energy", "balls", "houmous",
+            "hummus", "crackers", "cracker", "chips", "dip",
+            "tartinade", "rillettes", "tapenade", "guacamole",
+            "salsa", "popcorn", "trail", "snack", "snacks",
+            "aperitif", "apero", "verrines", "verrine",
+            "brochettes", "samoussas", "nems", "falafels",
+            "falafel", "accras"]) {
+        return "Snacks"
+    }
+    if has(["porridge", "overnight", "oats", "granola", "muesli",
+            "brunch", "breakfast", "pancake", "pancakes"])
+        || (words.contains("petit") && words.contains("dejeuner")) {
+        return "Petit déjeuner"
+    }
+    return "Plats"
+}
+
+/// Catégorie affichée d'une recette : celle choisie, sauf le
+/// « Plats » par défaut des anciens imports quand le titre dit
+/// clairement dessert, snack, salade ou petit déjeuner.
+func effectiveRecipeCategory(_ recipe: Recipe) -> String {
+    let stored = recipe.category ?? "Plats"
+    guard stored == "Plats" else { return stored }
+    return inferredRecipeCategory(title: recipe.title)
+}
+
 struct RecipesView: View {
     @Environment(Store.self) var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -56,7 +133,7 @@ struct RecipesView: View {
     var shown: [Recipe] {
         store.recipes.filter {
             (filter == 0 || (filter == 1 && $0.isFavorite == true) || (filter == 2 && $0.cooked > 0))
-                && (category == "Toutes" || ($0.category ?? "Plats") == category)
+                && (category == "Toutes" || effectiveRecipeCategory($0) == category)
                 && (Self.kcalRanges.first { $0.label == kcalRange }?.range.contains($0.m.kcal) ?? true)
                 && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q))
         }
@@ -570,7 +647,7 @@ struct RecipeEditorView: View {
         self.recipe = recipe
         _title = State(initialValue: recipe.title)
         _servings = State(initialValue: recipe.servings)
-        _category = State(initialValue: recipe.category ?? "Plats")
+        _category = State(initialValue: effectiveRecipeCategory(recipe))
         _ingredients = State(initialValue: recipe.ingredients)
         _steps = State(initialValue: recipe.steps)
         _kcal = State(initialValue: "\(Int(recipe.m.kcal))")
@@ -769,7 +846,7 @@ struct ImportView: View {
         }
         guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? "Recette introuvable. Collez la description du lien.") }
         var recipe = Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
-                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url, category: "Plats",
+                            m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url, category: inferredRecipeCategory(title: t),
                             prepMinutes: (d.prepMinutes ?? 0) > 0 ? d.prepMinutes : nil,
                             cookMinutes: (d.cookMinutes ?? 0) > 0 ? d.cookMinutes : nil)
         // L'image est stockée en fichier, pas dans le journal JSON.
@@ -901,3 +978,4 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
 func portionLabel(_ n: Double) -> String {
     n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
 }
+

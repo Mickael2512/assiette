@@ -235,6 +235,7 @@ struct SettingsView: View {
     @AppStorage("healthSyncEnabled") private var healthSync = false
     @AppStorage("healthActivityDeduct") private var healthActivityDeduct = false
     @AppStorage("healthStepsGoal") private var healthStepsGoal = 8000
+    @AppStorage("healthActivityVisible") private var healthActivityVisible = true
     @State private var healthStatus: HealthKitManager.Status = .unknown
     @State private var wipe = false
     @State private var showSupportMail = false
@@ -914,6 +915,10 @@ struct SettingsView: View {
                 // Explication sous l'option, pour éviter le double comptage.
                 Toggle("Déduire l'activité du budget", isOn: $healthActivityDeduct)
                     .disabled(!healthSync)
+                Toggle("Afficher l'activité sur l'accueil", isOn: $healthActivityVisible)
+                    .disabled(!healthSync)
+                Text("Masque la carte activité physique en bas de l'accueil (pas, distance, exercices). La synchronisation et la déduction du budget, si elle est activée, continuent en arrière-plan.")
+                    .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 Text("Votre niveau d'activité du profil compte déjà vos calories brûlées du quotidien. Activez cette option surtout pour un sport en plus de votre journée habituelle, sinon ces calories seraient comptées deux fois.")
                     .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 HStack {
@@ -1185,5 +1190,6 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
 

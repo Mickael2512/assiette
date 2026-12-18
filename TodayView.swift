@@ -82,6 +82,9 @@ struct TodayView: View {
     @AppStorage("healthActivityDeduct") private var healthActivityDeduct = false
     /// Objectif de pas du jour, réglable dans Réglages → Apple Santé.
     @AppStorage("healthStepsGoal") private var healthStepsGoal = 8000
+    /// Carte activité en bas d'accueil : masquable dans
+    /// Réglages → Apple Santé, choix persistant.
+    @AppStorage("healthActivityVisible") private var healthActivityVisible = true
     @State private var activity = HealthKitManager.ActivitySummary()
     /// Calories d'activité déduites du budget du jour (0 si réglage off,
     /// synchro off, ou jour affiché différent d'aujourd'hui).
@@ -657,7 +660,7 @@ struct TodayView: View {
                 ForEach(visibleMeals) { m in
                     Section { mealRows(m) }
                 }
-                if healthSync && Calendar.current.isDateInToday(day) && !activity.isEmpty {
+                if healthSync && healthActivityVisible && Calendar.current.isDateInToday(day) && !activity.isEmpty {
                     Section { activityCard.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 }
             }
@@ -793,6 +796,7 @@ struct AnalysisView: View {
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 

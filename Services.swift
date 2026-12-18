@@ -534,8 +534,131 @@ enum FoodDB {
             "powder", "concentre", "concentrate", "alcool", "biere",
             "beer", "vin", "wine", "lait", "milk", "milkshake",
             "liqueur", "spiritueux"]
+        // Alcools : un spiritueux, un vin ou une bière ne font
+        // pas 0 kcal. Capture Ricard 18/12 : portion 4 g à
+        // 0 kcal, fiche fausse ni reléguée ni privée de coche,
+        // pendant qu'une dose de 40 ml vaut ~106 kcal. Jugé
+        // avant l'exclusion boissons sucrées (bière/vin/liqueur
+        // y figurent), « sans alcool » nommé dans le nom exempté.
+        func alcoholPhrase(_ a: String, _ b: String) -> Bool {
+            zip(nameTokens, nameTokens.dropFirst())
+                .contains { $0 == a && $1 == b }
+        }
+        let alcoholFreeNamed = alcoholPhrase("sans", "alcool")
+            || alcoholPhrase("alcohol", "free")
+            || alcoholPhrase("non", "alcoholic")
+            || nameWords.contains("0")
+            || !nameWords.isDisjoint(with: ["desalcoolise",
+                "desalcoolisee", "dealcoholised", "dealcoholized"])
+        let gingerBeer = alcoholPhrase("ginger", "beer")
+            || alcoholPhrase("root", "beer")
+        let spirits = !words.isDisjoint(with: ["ricard", "pastis",
+            "whisky", "whiskey", "vodka", "rhum", "rum", "gin",
+            "tequila", "cognac", "armagnac", "calvados", "liqueur",
+            "aperitif", "digestif", "porto", "madere", "vermouth",
+            "sherry", "xeres", "grappa", "schnaps", "spiritueux",
+            "spirit", "spirits", "absinthe", "anisette", "aperol",
+            "campari", "baileys", "cointreau", "malibu", "martini",
+            "suze", "lillet", "jagermeister"])
+        let wine = !words.isDisjoint(with: ["vin", "wine",
+            "champagne", "prosecco", "cava", "sake", "spumante",
+            "sangria"])
+        let beer = !gingerBeer && !words.isDisjoint(with: ["biere",
+            "beer", "beers", "bier", "birra", "cerveza", "cidre",
+            "cider", "lager", "stout", "pilsner", "panache",
+            "radler"])
+        if spirits || wine || beer {
+            if alcoholFreeNamed { return m.kcal > 200 }
+            if let alcohol = m.alcohol, alcohol >= 8,
+               m.kcal < alcohol * 5 { return true }
+            if spirits { return m.kcal < 60 || m.kcal > 450 }
+            if wine { return m.kcal < 25 || m.kcal > 190 }
+            return m.kcal < 8 || m.kcal > 160
+        }
+        // Audit 0/1 kcal (18/12) : presque aucun aliment ne fait
+        // moins de 8 kcal pour 100 g. Légitimes seulement : eau,
+        // thé/café/infusion sans lait ni sucre, sel, édulcorant,
+        // bouillon clair, konjac, et les vrais zéro/light nommés
+        // dans le nom pour une boisson (macros quasi nulles), y
+        // compris les energy drinks ultra-légères (Celsius,
+        // Monster Ultra). Tout le reste à 0-7 kcal — yaourt
+        // « 0 % » à 1 kcal, bonbons « sans sucre » à 0, lait,
+        // fromage, pain, chocolat, soda classique mal nommé —
+        // est une fiche fausse : reléguée, jamais cochée,
+        // fusionnée avec sa jumelle plausible. Le zéro se juge
+        // sur le nom et la marque seuls, jamais les catégories.
+        let macroKcal = 4 * m.p + 9 * m.l + 4 * m.g
+            + 2 * (m.fibers ?? 0) + 7 * (m.alcohol ?? 0)
+        // Énergie incohérente avec les macros, dans les deux
+        // sens (Nutella à 0 kcal avec 57 g de glucides, fiche
+        // kJ en kcal…). Marges larges : polyols des bonbons
+        // sans sucre, fibres et alcool déjà comptés.
+        if m.p + m.l + m.g > 3,
+           macroKcal > m.kcal * 2.5 + 30
+            || m.kcal > macroKcal * 2.5 + 80 {
+            return true
+        }
+        if m.kcal < 8 {
+            let macrosNearZero = m.p + m.l + m.g <= 2
+                && (m.sugars ?? 0) <= 1
+            let addedSugarOnly = alcoholPhrase("sans", "sucres")
+                && (nameWords.contains("ajoute")
+                    || nameWords.contains("ajoutes"))
+            let zeroNamedAny = nameWords.contains("zero")
+                || nameWords.contains("0")
+                || nameWords.contains("sugarfree")
+                || alcoholPhrase("sugar", "free")
+                || alcoholPhrase("no", "sugar")
+                || (alcoholPhrase("sans", "sucre") && !addedSugarOnly)
+                || (alcoholPhrase("sans", "sucres") && !addedSugarOnly)
+                || !nameWords.isDisjoint(with: ["light", "diet"])
+                || (nameWords.contains("max")
+                    && !words.isDisjoint(with: ["cola", "colas", "soda"]))
+            let drinkContext = !words.isDisjoint(with: ["cola", "colas",
+                "soda", "sodas", "limonade", "lemonade", "tonic",
+                "boisson", "boissons", "drink", "drinks",
+                "energisante", "energisantes", "gazeuse", "gazeuses"])
+                || (words.contains("energy")
+                    && (words.contains("drink") || words.contains("drinks")))
+                || (nameWords.contains("max")
+                    && !words.isDisjoint(with: ["cola", "colas", "soda"]))
+            let waterNamed = !nameWords.isDisjoint(with: ["eau",
+                "water", "minerale", "mineral", "perrier", "evian",
+                "volvic", "badoit", "pellegrino", "vichy", "hepar",
+                "contrex", "cristaline", "quezac", "salvetat",
+                "seltzer", "sparkling"])
+                && !nameWords.contains("vie")
+            let milkyOrSweet = !nameWords.isDisjoint(with: ["lait",
+                "milk", "latte", "cappuccino", "mocha", "viennois",
+                "chocolat", "chocolate", "miel", "honey", "sirop",
+                "syrup"])
+                || (nameWords.contains("sucre")
+                    && !alcoholPhrase("sans", "sucre"))
+            let infusionNamed = !nameWords.isDisjoint(with: ["the",
+                "tea", "infusion", "tisane", "cafe", "coffee",
+                "espresso", "americano", "decafeine", "matcha"])
+                && !milkyOrSweet
+                && !nameWords.contains("glace")
+                && !nameWords.contains("iced")
+            let saltSweetener = !nameWords.isDisjoint(with: ["sel",
+                "salt", "edulcorant", "edulcorants", "sweetener",
+                "stevia", "sucralose", "aspartame", "saccharine"])
+            let brothKonjac = !nameWords.isDisjoint(with: ["bouillon",
+                "consomme", "konjac", "shirataki"])
+            let energyUltra = words.contains("energisante")
+                || words.contains("energisantes")
+                || (words.contains("energy")
+                    && (words.contains("drink") || words.contains("drinks")))
+            if macrosNearZero,
+               waterNamed || infusionNamed || saltSweetener
+                || brothKonjac || energyUltra
+                || (zeroNamedAny && drinkContext) {
+                return false
+            }
+            return true
+        }
         guard nameWords.isDisjoint(with: excluded) else { return false }
-        let soda = !words.isDisjoint(with: ["cola", "soda", "sodas",
+        let soda = !words.isDisjoint(with: ["cola", "colas", "soda", "sodas",
             "limonade", "lemonade", "gazeuse", "gazeuses",
             "carbonated", "tonic"])
         let juice = !words.isDisjoint(with: ["jus", "juice",
@@ -1221,6 +1344,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 

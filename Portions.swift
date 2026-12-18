@@ -1940,6 +1940,36 @@ func drinkDefault(for foodName: String, brand: String = "",
     }
 }
 
+/// Portion produit plausible pour une boisson. Capture Ricard
+/// 18/12 : fiche à portion 4 g / 0 kcal affichée telle quelle,
+/// alors qu'une dose de spiritueux fait 40 ml (~106 kcal).
+/// Une portion de référence d'étiquette (100 g/ml) n'est pas
+/// une dose, une bouteille entière n'est pas une portion de
+/// spiritueux, et aucun verre ne fait 4 g : dans ces cas la
+/// portion fiche est ignorée et le défaut du type s'applique
+/// (dose 40 ml, verre de vin 125 ml, canette 33 cl…).
+func plausibleDrinkPortionGrams(_ grams: Double, foodName: String,
+                                brand: String = "",
+                                categories: [String] = []) -> Bool {
+    guard grams > 0, grams <= 1000 else { return false }
+    switch drinkKind(for: foodName, brand: brand, categories: categories) {
+    case .spirits:
+        return grams >= 15 && grams <= 150 && abs(grams - 100) >= 0.5
+    case .wine:
+        return grams >= 50 && grams <= 400 && abs(grams - 100) >= 0.5
+    case .canned:
+        return grams >= 50 && abs(grams - 100) >= 0.5
+    case .juice, .milk, .water, .smoothie, .generic:
+        return grams >= 30
+    case .hot:
+        return grams >= 15
+    case .syrup:
+        return grams >= 5
+    case nil:
+        return true
+    }
+}
+
 /// Portion produit Open Food Facts convertie en grammes. Les fiches
 /// boissons donnent souvent la portion en ml (« 250 ml » pour une
 /// Ciao Energy, « 355 ml » pour une Celsius) : l'ignorer retombait
@@ -1992,8 +2022,8 @@ func offServingPortionGrams(quantity: Double?, unit: String,
             break
         }
     }
-    if abs(grams - 100) < 0.5,
-       drinkKind(for: foodName, brand: brand, categories: categories) == .canned {
+    if !plausibleDrinkPortionGrams(grams, foodName: foodName,
+                                  brand: brand, categories: categories) {
         return nil
     }
     return grams
@@ -2068,7 +2098,11 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
     if kind == nil, unitWeight(for: foodName, brand: brand, categories: categories) != nil {
         add(.unite)
     }
-    if portionGrams != nil { add(.portion) }
+    if let portionGrams,
+       plausibleDrinkPortionGrams(portionGrams, foodName: foodName,
+                                  brand: brand, categories: categories) {
+        add(.portion)
+    }
     switch kind {
     case .canned:
         // Energy drink, soda, bière… : canette d'abord, ml et verre ensuite.
@@ -2158,7 +2192,9 @@ func foodDefaultPortion(name: String, brand: String = "",
                         categories: [String] = [],
                         portionGrams: Double? = nil)
     -> (qty: Double, unit: PortionUnit, grams: Double) {
-    if let g = portionGrams, g > 0 {
+    if let g = portionGrams, g > 0,
+       plausibleDrinkPortionGrams(g, foodName: name, brand: brand,
+                                  categories: categories) {
         return (1, .portion, g)
     }
     if let w = unitWeight(for: name, brand: brand, categories: categories) {
@@ -2235,6 +2271,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
+
 
 
 

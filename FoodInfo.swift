@@ -302,7 +302,13 @@ struct FoodInfoView: View {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 128)
+                // 128 x 72 pt fixes (proportions officielles
+                // 512 x 287) : sans taille fixe, le HStack de
+                // l'accordéon compressait le logo en minuscule
+                // (capture jambon 18/12).
+                .frame(width: 128, height: 72)
+                .fixedSize()
+                .layoutPriority(1)
                 .accessibilityLabel("Nutri-Score \(grade.uppercased())")
         } else {
             scoreBadge(title: "Nutri-Score", grade: grade,
@@ -447,4 +453,5 @@ struct FlowLayout: Layout {
         }
     }
 }
+
 

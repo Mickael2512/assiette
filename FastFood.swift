@@ -152,6 +152,20 @@ enum FastFood {
         OFFResult(name: "Assiette de fromages", brand: "Restaurant", per100: Macros(kcal: 375, p: 20.8, l: 29.2, g: 1.7), source: "Restaurant", portionGrams: 120),
         OFFResult(name: "Plateau de charcuterie", brand: "Restaurant", per100: Macros(kcal: 367, p: 20.0, l: 30.0, g: 2.0), source: "Restaurant", portionGrams: 150),
         OFFResult(name: "Apéritif chips et cacahuètes", brand: "Restaurant", per100: Macros(kcal: 562, p: 12.5, l: 37.5, g: 43.8), source: "Restaurant", portionGrams: 80),
+        // Bonbons Haribo classiques, valeurs étiquette contrôlées
+        // le 18/12/2026 (site Haribo et fiches produit) : la
+        // recherche « Haribo » ne ramenait aucun résultat quand
+        // l'index en ligne ne répondait pas, alors que ce sont
+        // des classiques. Embarqués et vérifiés, portion 25 g
+        // (portion de référence des emballages), grammes et
+        // pièce toujours proposés. Provenance jamais affichée.
+        OFFResult(name: "Dragibus", brand: "Haribo", per100: Macros(kcal: 380, p: 0.5, l: 0.5, g: 95, sugars: 62, saturatedFat: 0.1, salt: 0.12), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        OFFResult(name: "Tagada", brand: "Haribo", per100: Macros(kcal: 363, p: 2.6, l: 0.5, g: 88, sugars: 74, saturatedFat: 0.1, salt: 0.01), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        OFFResult(name: "Schtroumpfs", brand: "Haribo", per100: Macros(kcal: 332, p: 6.6, l: 0.5, g: 75, sugars: 43, saturatedFat: 0.1, salt: 0.03), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        OFFResult(name: "Croco", brand: "Haribo", per100: Macros(kcal: 345, p: 5.7, l: 0.5, g: 79, sugars: 51, saturatedFat: 0.1, salt: 0.03), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        OFFResult(name: "L'Ours d'Or", brand: "Haribo", per100: Macros(kcal: 343, p: 6.9, l: 0.5, g: 77, sugars: 46, saturatedFat: 0.1, salt: 0.07), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        OFFResult(name: "Happy Cola", brand: "Haribo", per100: Macros(kcal: 335, p: 6.3, l: 0.5, g: 76, sugars: 45, saturatedFat: 0.1, salt: 0.18), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        OFFResult(name: "Chamallows", brand: "Haribo", per100: Macros(kcal: 333, p: 3.5, l: 0.5, g: 80, sugars: 68, saturatedFat: 0.1, salt: 0.02), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
     ]
 
     /// Même classement que la base générique : exact/simple d'abord,
@@ -183,4 +197,5 @@ enum FastFood {
             }
     }
 }
+
 
