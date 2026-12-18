@@ -76,7 +76,8 @@ extension FoodDB {
         "aromatisee": "aromatisée", "pasteurise": "pasteurisé",
         "pasteurisee": "pasteurisée", "sterilise": "stérilisé",
         "sterilisee": "stérilisée", "homogeneise": "homogénéisé",
-        "homogeneisee": "homogénéisée", "equitable": "équitable",
+        "homogeneisee": "homogénéisée", "equitable": "équitable", "degre": "degré",
+        "repere": "repère", "delicate": "délicate",
     ]
 
     /// Nettoie un nom de produit pour l'affichage : mots collés
@@ -211,6 +212,16 @@ extension FoodDB {
             let f = folded(tokens[j])
             if f == "ssa" {
                 words += ["sans", "sucres", "ajoutés"]; j += 1; continue
+            }
+            if tokens[j].range(of: #"^\d+\.\d+$"#,
+                               options: .regularExpression) != nil {
+                words.append(tokens[j].replacingOccurrences(of: ".",
+                                                            with: ","))
+                j += 1; continue
+            }
+            if f == "degre", j + 1 < tokens.count,
+               folded(tokens[j + 1]) == "alcool" {
+                words += ["degré", "d'alcool"]; j += 2; continue
             }
             if (f == "demi" || tokens[j] == "1/2"), j + 1 < tokens.count,
                folded(tokens[j + 1]) == "ecreme" {
@@ -596,6 +607,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 

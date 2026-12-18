@@ -177,6 +177,7 @@ struct EditEntryView: View {
             case "tasse", "tasses": return .tasse
             case "verre", "verres": return .verre
             case "canette", "canettes": return .canette
+            case "bouteille", "bouteilles": return .bouteille
             case "portion", "portions": return .portion
             default: return .unite
             }
@@ -414,6 +415,7 @@ struct EditEntryView: View {
         dismiss()
     }
 }
+
 
 
 

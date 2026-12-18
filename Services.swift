@@ -336,7 +336,27 @@ enum FoodDB {
                     .trimmingCharacters(in: CharacterSet(charactersIn: " /"))) {
             brandTokens.removeLast()
         }
+        // Marque terminée par le parfum (« Tourtel Twist
+        // Framboise », capture 18/12) : le parfum est déjà dans
+        // le nom du produit, la marque affichée retombe à
+        // « Tourtel Twist » au lieu de dupliquer le nom entier
+        // en sous-titre.
+        let flavourWords: Set<String> = ["framboise", "fraise",
+            "citron", "orange", "pomme", "peche", "mangue",
+            "ananas", "cerise", "vanille", "chocolat", "cafe",
+            "menthe", "cassis", "mure", "myrtille", "abricot",
+            "poire", "banane", "kiwi", "grenade", "litchi"]
+        if brandTokens.count >= 3, let last = brandTokens.last,
+           flavourWords.contains(normalizeFoodName(last)
+               .trimmingCharacters(in: .whitespaces)),
+           searchTokens(productName).contains(
+               normalizeFoodName(last).trimmingCharacters(in: .whitespaces)) {
+            brandTokens.removeLast()
+        }
         chosen = brandTokens.joined(separator: " ")
+        // « Marque Repere » → « Marque Repère ».
+        chosen = chosen.replacingOccurrences(of: "Repere",
+                                             with: "Repère")
         // « danone », « marque-repere » → « Danone », « Marque Repere » ;
         // « COCA-COLA » → « Coca-Cola » (majuscules criardes ramenées).
         if chosen == chosen.lowercased() || chosen == chosen.uppercased() {
@@ -861,6 +881,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 

@@ -672,11 +672,20 @@ struct AddFoodView: View {
             // pas ses dérivés. Avant, tous les produits de la marque
             // avaient presque le même score et les biscuits/cookies
             // passaient devant la pâte à tartiner (capture build 111).
+            // Un parfum dans le champ marque ne fait pas une
+            // recherche de marque : « framboise » ne cherche pas la
+            // marque « Tourtel Twist Framboise » (capture 18/12,
+            // boisson aromatisée devant le fruit). La requête doit
+            // couvrir la marque entière, ou être le mot de tête du
+            // nom du produit (« coca » → Coca-Cola, « monster » →
+            // Monster Energy).
+            let nameHead = searchTokens(r.name).first
             let brandQuery = !brandWords.isEmpty
-                && (queryWords.isSubset(of: brandWords)
-                    || brandWords.isSubset(of: queryWords)
+                && (brandWords.isSubset(of: queryWords)
                     || queryWords.sorted().joined()
-                        == brandWords.sorted().joined())
+                        == brandWords.sorted().joined()
+                    || (queryWords.isSubset(of: brandWords)
+                        && nameHead.map { queryWords.contains($0) } == true))
             if r.popularity > 0 {
                 // Scans réels : petit bonus en général, différenciation
                 // forte entre produits d'une même marque cherchée (le
@@ -709,7 +718,11 @@ struct AddFoodView: View {
                 }
             }
             if combinedRank < foodNameRank(name: r.name, query: q) { score -= 6 }
-            if !brandWords.isEmpty, !brandWords.intersection(queryWords).isEmpty {
+            // Bonus marque seulement si la marque entière est
+            // cherchée (même garde que brandQuery : le parfum
+            // « framboise » dans « Tourtel Twist Framboise » ne
+            // propulse plus la boisson devant le fruit).
+            if brandQuery {
                 score -= 12
             }
             // Requête générique d'un mot (« yaourt », « poulet »,
@@ -802,7 +815,7 @@ struct AddFoodView: View {
     func defaultQuantity(for newUnit: PortionUnit) {
         switch newUnit {
         case .gramme, .millilitre: qty = 100
-        case .cuillereCafe, .cuillereSoupe, .tasse, .verre, .canette, .portion, .unite: qty = 1
+        case .cuillereCafe, .cuillereSoupe, .tasse, .verre, .canette, .bouteille, .portion, .unite: qty = 1
         }
     }
 
@@ -1421,6 +1434,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
