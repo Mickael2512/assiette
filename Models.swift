@@ -628,7 +628,11 @@ struct Recipe: Codable, Identifiable {
 }
 
 struct Cand: Identifiable {
-    let id = UUID()
+    // var (pas let) : l'identité doit pouvoir être conservée quand on
+    // copie un candidat mis à l'échelle (portion ×0,5 à ×2, « Tout
+    // ajouter ») ; un let initialisé est exclu de l'initialiseur
+    // membre à membre, Cand(id:) ne compilait pas (build IPA #304).
+    var id = UUID()
     var name: String
     var detail: String
     var m: Macros
@@ -1288,6 +1292,7 @@ extension View {
         }
     }
 }
+
 
 
 
