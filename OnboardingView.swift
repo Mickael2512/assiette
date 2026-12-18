@@ -182,7 +182,7 @@ struct OnboardingView: View {
                 Text("assiette").font(.inter(.headline, .heavy)).foregroundStyle(Palette.ink)
                 Spacer()
                 if page > 0 && !isLastPage {
-                    Button("Passer") { finish() }
+                    Button("Passer la configuration") { finish() }
                         .font(.inter(.subheadline, .semibold))
                         .foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                 }
@@ -207,7 +207,7 @@ struct OnboardingView: View {
     var bottomBar: some View {
         VStack(spacing: 10) {
             Button(action: goNext) {
-                Text(isLastPage ? "Commencer" : "Continuer")
+                Text(isLastPage ? "Commencer" : currentStep == .premium ? "Continuer gratuitement" : "Continuer")
                     .font(.inter(.headline, .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -244,8 +244,8 @@ struct OnboardingView: View {
     @ViewBuilder func question(title: String, subtitle: String, error: String?,
                                @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(title).font(.inter(.largeTitle, .heavy)).foregroundStyle(Palette.ink)
-            Text(subtitle).font(.inter(.body))
+            Text(LocalizedStringKey(title)).font(.inter(.largeTitle, .heavy)).foregroundStyle(Palette.ink)
+            Text(LocalizedStringKey(subtitle)).font(.inter(.body))
                 .foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
             content()
             if let error {
