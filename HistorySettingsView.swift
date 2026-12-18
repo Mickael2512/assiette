@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 import MessageUI
 import UIKit
+import EventKit
 
 struct DayKcal: Identifiable { let id: Date; let kcal: Double }
 struct MacroSlice: Identifiable { let id: String; let v: Double }
@@ -253,6 +254,11 @@ struct SettingsView: View {
     @AppStorage("unitEnergy") private var unitEnergy = "kcal"
     @AppStorage("unitPortion") private var unitPortion = "g"
     @State private var nCiqual = Ciqual.rows.count
+    @AppStorage(ShoppingList.chosenTitleKey) private var remindersListTitle = ""
+    @State private var remindersLists: [(id: String, title: String)] = []
+    @State private var remindersAccessDenied = false
+    @State private var remindersMessage: String?
+    @State private var remindersListsRequested = false
     // MARK: - Mon profil
     @State private var firstName = ""
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -30, to: Date()) ?? Date()
@@ -427,6 +433,10 @@ struct SettingsView: View {
                         settingsRow("Journal et suivi de l'eau", icon: "drop.fill",
                                     value: waterVisible ? "\(store.waterGoalMl) ml" : "Masqué")
                     }
+                    NavigationLink { listeCoursesPage } label: {
+                        settingsRow("Liste de courses", icon: "cart.fill",
+                                    value: remindersListTitle.isEmpty ? "Courses" : remindersListTitle)
+                    }
                     NavigationLink { unitesPage } label: {
                         settingsRow("Unités de mesure", icon: "ruler.fill",
                                     value: "\(unitWeight) · \(unitHeight) · \(unitEnergy)")
@@ -572,6 +582,88 @@ struct SettingsView: View {
             Spacer()
             Text(value).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.trailing)
+        }
+    }
+
+
+    // MARK: - Liste de courses (Rappels)
+
+    var listeCoursesPage: some View {
+        Form {
+            Section {
+                if remindersAccessDenied {
+                    Text("Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
+                        .font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                } else if remindersLists.isEmpty {
+                    Button("Afficher mes listes de rappels") {
+                        Task { remindersListsRequested = true; await loadRemindersLists() }
+                    }
+                } else {
+                    ForEach(remindersLists, id: \.id) { list in
+                        Button {
+                            if let cal = EKEventStore().calendars(for: .reminder)
+                                .first(where: { $0.calendarIdentifier == list.id }) {
+                                ShoppingList.choose(cal)
+                                remindersListTitle = cal.title
+                            }
+                        } label: {
+                            HStack {
+                                Text(list.title).foregroundStyle(Palette.ink)
+                                Spacer()
+                                if list.title == remindersListTitle {
+                                    Image(systemName: "checkmark")
+                                        .font(.inter(.footnote, .semibold))
+                                        .foregroundStyle(Palette.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            } header: { Text("Liste de destination dans Rappels") } footer: {
+                Text("Les courses envoyées depuis l'onglet Semaine et les recettes arrivent dans la liste choisie. Sans choix, assiette utilise votre liste « Courses » si elle existe, sinon la liste par défaut de Rappels.")
+            }
+            if !remindersLists.contains(where: {
+                $0.title.trimmingCharacters(in: .whitespaces).localizedCaseInsensitiveCompare("Courses") == .orderedSame
+            }) && !remindersLists.isEmpty {
+                Section {
+                    Button("Créer la liste « Courses » dans Rappels") {
+                        Task {
+                            remindersMessage = await ShoppingList.createCoursesList()
+                            remindersListTitle = ShoppingList.chosenTitle ?? remindersListTitle
+                            await loadRemindersLists()
+                        }
+                    }
+                }
+            }
+            if let remindersMessage {
+                Section { Text(remindersMessage).font(.inter(.footnote)).foregroundStyle(Palette.muted) }
+            }
+        }
+        .scrollContentBackground(.hidden).background(Palette.cream)
+        .navigationTitle("Liste de courses")
+        .task { await loadRemindersLists() }
+    }
+
+    func loadRemindersLists() async {
+        let store = EKEventStore()
+        let status = EKEventStore.authorizationStatus(for: .reminder)
+        if status == .denied || status == .restricted {
+            remindersAccessDenied = true
+            return
+        }
+        if status != .fullAccess {
+            // Première ouverture du réglage : on ne demande l'accès que
+            // si l'utilisateur a tapé « Afficher mes listes » (appel
+            // explicite), jamais automatiquement à l'ouverture.
+            guard remindersListsRequested else { return }
+            let granted = (try? await store.requestFullAccessToReminders()) ?? false
+            guard granted else { remindersAccessDenied = true; return }
+        }
+        remindersLists = ShoppingList.availableLists(store)
+            .map { (id: $0.calendarIdentifier, title: $0.title) }
+        if remindersListTitle.isEmpty,
+           let dest = ShoppingList.destinationList(store) {
+            remindersListTitle = dest.title
         }
     }
 
@@ -1075,4 +1167,5 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
