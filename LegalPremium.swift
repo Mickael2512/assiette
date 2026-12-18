@@ -58,7 +58,7 @@ enum LegalTexts {
     Dernière mise à jour : 16 décembre 2026
 
     1. Qui sommes-nous
-    assiette est une application de suivi alimentaire éditée par Mickaël Civet (ci-après « nous »). Contact : contact.affranchi.app@gmail.com.
+    assiette est une application de suivi alimentaire éditée par affranchi, micro-entreprise de Mickaël Civet (ci-après « nous »). Contact : contact.affranchi.app@gmail.com.
 
     2. Données stockées sur votre appareil
     Votre profil (prénom, date de naissance, sexe, taille, poids, niveau d'activité, objectif), votre journal alimentaire, vos recettes, vos favoris et vos réglages sont stockés localement sur votre iPhone. Nous n'avons pas accès à ces données : il n'y a pas de compte assiette et aucun serveur ne conserve votre journal.
@@ -114,7 +114,7 @@ enum LegalTexts {
     L'app est fournie « en l'état ». Dans les limites permises par la loi, nous ne saurons être tenus responsables des dommages résultant de l'utilisation des estimations ou analyses fournies.
 
     8. Propriété intellectuelle
-    © 2026 Mickaël Civet / affranchi — tous droits réservés. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi. Les bases et contenus tiers restent soumis à leurs licences respectives.
+    © 2026 affranchi / Mickaël Civet — tous droits réservés. Aucune licence open source n'est accordée pour le code, les textes, les visuels et l'identité d'assiette et d'affranchi. Les bases et contenus tiers restent soumis à leurs licences respectives.
 
     9. Droit applicable
     Les présentes conditions sont soumises au droit français. Contact : contact.affranchi.app@gmail.com.
@@ -125,7 +125,7 @@ enum LegalTexts {
     Last updated: December 16, 2026
 
     1. About Us
-    assiette is a food tracking app published by Mickaël Civet (hereinafter “we”). Contact: contact.affranchi.app@gmail.com.
+    assiette is a food tracking app published by affranchi, the sole proprietorship (micro-entreprise) of Mickaël Civet (hereinafter “we”). Contact: contact.affranchi.app@gmail.com.
 
     2. Data Stored on Your Device
     Your profile (first name, date of birth, gender, height, weight, activity level, goal), your food log, your recipes, your favorites, and your settings are stored locally on your iPhone. We do not have access to this data: there is no assiette account, and no server stores your food log.
@@ -181,7 +181,7 @@ enum LegalTexts {
     The app is provided “as is.” To the extent permitted by law, we shall not be liable for any damages resulting from the use of the estimates or analyses provided.
 
     8. Intellectual Property
-    © 2026 Mickaël Civet / affranchi — all rights reserved. No open-source license is granted for the code, text, visuals, or the brand identities of assiette and affranchi. Third-party databases and content remain subject to their respective licenses.
+    © 2026 affranchi / Mickaël Civet — all rights reserved. No open-source license is granted for the code, text, visuals, or the brand identities of assiette and affranchi. Third-party databases and content remain subject to their respective licenses.
 
     9. Governing Law
     These terms and conditions are governed by French law. Contact: contact.affranchi.app@gmail.com.
@@ -192,7 +192,7 @@ enum LegalTexts {
     Última actualización: 16 de diciembre de 2026
 
     1. Quiénes somos
-    assiette es una aplicación de seguimiento alimentario desarrollada por Mickaël Civet (en adelante, «nosotros»). Contacto: contact.affranchi.app@gmail.com.
+    assiette es una aplicación de seguimiento alimentario publicada por affranchi, microempresa de Mickaël Civet (en adelante, «nosotros»). Contacto: contact.affranchi.app@gmail.com.
 
     2. Datos almacenados en tu dispositivo
     Tu perfil (nombre, fecha de nacimiento, sexo, altura, peso, nivel de actividad, objetivo), tu diario de alimentación, tus recetas, tus favoritos y tus ajustes se almacenan localmente en tu iPhone. No tenemos acceso a estos datos: no existe una cuenta de «assiette» y ningún servidor almacena tu diario.
@@ -248,7 +248,7 @@ enum LegalTexts {
     La aplicación se proporciona «tal cual». En la medida en que lo permita la ley, no nos hacemos responsables de los daños derivados del uso de las estimaciones o análisis proporcionados.
 
     8. Propiedad intelectual
-    © 2026 Mickaël Civet / affranchi — todos los derechos reservados. No se concede ninguna licencia de código abierto para el código, los textos, los elementos visuales ni la identidad de «assiette» y «affranchi». Las bases de datos y los contenidos de terceros siguen estando sujetos a sus respectivas licencias.
+    © 2026 affranchi / Mickaël Civet — todos los derechos reservados. No se concede ninguna licencia de código abierto para el código, los textos, los elementos visuales ni la identidad de «assiette» y «affranchi». Las bases de datos y los contenidos de terceros siguen estando sujetos a sus respectivas licencias.
 
     9. Legislación aplicable
     Las presentes condiciones se rigen por la legislación francesa. Contacto: contact.affranchi.app@gmail.com.
@@ -259,7 +259,7 @@ enum LegalTexts {
     Ultimo aggiornamento: 16 dicembre 2026
 
     1. Chi siamo
-    assiette è un’applicazione per il monitoraggio alimentare pubblicata da Mickaël Civet (di seguito “noi”). Contatto: contact.affranchi.app@gmail.com.
+    assiette è un’applicazione per il monitoraggio alimentare pubblicata da affranchi, microimpresa di Mickaël Civet (di seguito “noi”). Contatto: contact.affranchi.app@gmail.com.
 
     2. Dati memorizzati sul tuo dispositivo
     Il tuo profilo (nome, data di nascita, sesso, altezza, peso, livello di attività, obiettivo), il tuo diario alimentare, le tue ricette, i tuoi preferiti e le tue impostazioni sono memorizzati localmente sul tuo iPhone. Non abbiamo accesso a questi dati: non esiste un account assiette e nessun server conserva il tuo diario.
@@ -315,7 +315,7 @@ enum LegalTexts {
     L’app viene fornita «così com’è». Nei limiti consentiti dalla legge, non potremo essere ritenuti responsabili per eventuali danni derivanti dall’utilizzo delle stime o delle analisi fornite.
 
     8. Proprietà intellettuale
-    © 2026 Mickaël Civet / affranchi — tutti i diritti riservati. Non viene concessa alcuna licenza open source per il codice, i testi, le immagini e l’identità visiva di assiette e affranchi. Le basi di dati e i contenuti di terze parti rimangono soggetti alle rispettive licenze.
+    © 2026 affranchi / Mickaël Civet — tutti i diritti riservati. Non viene concessa alcuna licenza open source per il codice, i testi, le immagini e l’identità visiva di assiette e affranchi. Le basi di dati e i contenuti di terze parti rimangono soggetti alle rispettive licenze.
 
     9. Diritto applicabile
     Le presenti condizioni sono soggette al diritto francese. Contatto: contact.affranchi.app@gmail.com.
@@ -326,7 +326,7 @@ enum LegalTexts {
     Letzte Aktualisierung: 16. Dezember 2026
 
     1. Über uns
-    assiette ist eine App zur Ernährungsüberwachung, die von Mickaël Civet (im Folgenden „wir“) herausgegeben wird. Kontakt: contact.affranchi.app@gmail.com.
+    assiette ist eine App zur Ernährungsüberwachung, die von affranchi, dem Kleinstunternehmen (micro-entreprise) von Mickaël Civet (im Folgenden „wir“), herausgegeben wird. Kontakt: contact.affranchi.app@gmail.com.
 
     2. Auf Ihrem Gerät gespeicherte Daten
     Ihr Profil (Vorname, Geburtsdatum, Geschlecht, Größe, Gewicht, Aktivitätsniveau, Ziel), Ihr Ernährungstagebuch, Ihre Rezepte, Ihre Favoriten und Ihre Einstellungen werden lokal auf Ihrem iPhone gespeichert. Wir haben keinen Zugriff auf diese Daten: Es gibt kein „assiette“-Konto und kein Server speichert Ihr Ernährungstagebuch.
@@ -382,7 +382,7 @@ enum LegalTexts {
     Die App wird „wie besehen“ bereitgestellt. Soweit gesetzlich zulässig, übernehmen wir keine Haftung für Schäden, die sich aus der Nutzung der bereitgestellten Schätzungen oder Analysen ergeben.
 
     8. Geistiges Eigentum
-    © 2026 Mickaël Civet / affranchi – alle Rechte vorbehalten. Für den Code, die Texte, die Grafiken sowie das Corporate Design von „assiette“ und „affranchi“ wird keine Open-Source-Lizenz gewährt. Datenbanken und Inhalte Dritter unterliegen weiterhin ihren jeweiligen Lizenzen.
+    © 2026 affranchi / Mickaël Civet – alle Rechte vorbehalten. Für den Code, die Texte, die Grafiken sowie das Corporate Design von „assiette“ und „affranchi“ wird keine Open-Source-Lizenz gewährt. Datenbanken und Inhalte Dritter unterliegen weiterhin ihren jeweiligen Lizenzen.
 
     9. Anwendbares Recht
     Die vorliegenden Bedingungen unterliegen französischem Recht. Kontakt: contact.affranchi.app@gmail.com.
@@ -393,7 +393,7 @@ enum LegalTexts {
     Последнее обновление: 16 декабря 2026 г.
 
     1. О нас
-    assiette — это приложение для отслеживания питания, разработанное Mickaël Civet (далее «мы»). Контакты: contact.affranchi.app@gmail.com.
+    assiette — это приложение для отслеживания питания, опубликованное affranchi, микропредприятием Mickaël Civet (далее «мы»). Контакты: contact.affranchi.app@gmail.com.
 
     2. Данные, хранящиеся на вашем устройстве
     Ваш профиль (имя, дата рождения, пол, рост, вес, уровень активности, цель), дневник питания, рецепты, избранное и настройки хранятся локально на вашем iPhone. У нас нет доступа к этим данным: в приложении «assiette» нет учетных записей, и ни один сервер не хранит ваш дневник.
@@ -449,7 +449,7 @@ enum LegalTexts {
     Приложение предоставляется «как есть». В пределах, допускаемых законом, мы не несем ответственности за ущерб, возникший в результате использования предоставленных оценок или анализов.
 
     8. Интеллектуальная собственность
-    © 2026 Mickaël Civet / affranchi — все права защищены. На код, тексты, визуальные элементы, а также фирменный стиль «assiette» и «affranchi» не предоставляется никаких лицензий с открытым исходным кодом. Базы данных и контент третьих лиц по-прежнему подпадают под действие их соответствующих лицензий.
+    © 2026 affranchi / Mickaël Civet — все права защищены. На код, тексты, визуальные элементы, а также фирменный стиль «assiette» и «affranchi» не предоставляется никаких лицензий с открытым исходным кодом. Базы данных и контент третьих лиц по-прежнему подпадают под действие их соответствующих лицензий.
 
     9. Применимое право
     Настоящие условия регулируются законодательством Франции. Контакт: contact.affranchi.app@gmail.com.
@@ -460,7 +460,7 @@ enum LegalTexts {
     最后更新：2026年12月16日
 
     1. 关于我们
-    assiette 是一款由 Mickaël Civet（以下简称“我们”）发布的饮食追踪应用。联系方式：contact.affranchi.app@gmail.com。
+    assiette 是一款由 affranchi（Mickaël Civet 的微型企业，以下简称“我们”）发布的饮食追踪应用。联系方式：contact.affranchi.app@gmail.com。
 
     2. 存储在您设备上的数据
     您的个人资料（姓名、出生日期、性别、身高、体重、活动水平、目标）、饮食日志、食谱、收藏夹和设置均本地存储在您的 iPhone 上。我们无法访问这些数据：assiette 没有账户系统，也没有任何服务器保存您的饮食日志。
@@ -516,7 +516,7 @@ enum LegalTexts {
     本应用按“原样”提供。在法律允许的范围内，对于因使用所提供的估算或分析而造成的任何损失，我们概不负责。
 
     8. 知识产权
-    © 2026 Mickaël Civet / affranchi — 保留所有权利。对于代码、文本、视觉元素以及assiette和affranchi的品牌标识，均未授予任何开源许可。第三方数据库和内容仍受其各自许可条款的约束。
+    © 2026 affranchi / Mickaël Civet — 保留所有权利。对于代码、文本、视觉元素以及assiette和affranchi的品牌标识，均未授予任何开源许可。第三方数据库和内容仍受其各自许可条款的约束。
 
     9. 适用法律
     本条款受法国法律管辖。联系方式：contact.affranchi.app@gmail.com。
@@ -527,7 +527,7 @@ enum LegalTexts {
     最終更新日：2026年12月16日
 
     1. 当社について
-    assietteは、Mickaël Civet（以下「当社」）が提供する食事記録アプリです。連絡先：contact.affranchi.app@gmail.com。
+    assietteは、affranchi（Mickaël Civetの個人事業、以下「当社」）が提供する食事記録アプリです。連絡先：contact.affranchi.app@gmail.com。
 
     2. お使いの端末に保存されるデータ
     プロフィール（名前、生年月日、性別、身長、体重、活動レベル、目標）、食事記録、レシピ、お気に入り、設定は、お使いのiPhoneにローカルに保存されます。当社はこれらのデータにアクセスできません。「assiette」のアカウントは存在せず、食事記録を保存するサーバーもありません。
@@ -583,7 +583,7 @@ enum LegalTexts {
     本アプリは「現状有姿」で提供されます。法律で認められる範囲内で、当社は、提供された推定値や分析の利用に起因する損害について一切の責任を負いません。
 
     8. 知的財産権
-    © 2026 Mickaël Civet / affranchi — 全著作権所有。コード、テキスト、画像、および「assiette」および「affranchi」のブランドアイデンティティについては、いかなるオープンソースライセンスも付与されません。サードパーティのデータベースおよびコンテンツについては、それぞれのライセンスが適用されます。
+    © 2026 affranchi / Mickaël Civet — 全著作権所有。コード、テキスト、画像、および「assiette」および「affranchi」のブランドアイデンティティについては、いかなるオープンソースライセンスも付与されません。サードパーティのデータベースおよびコンテンツについては、それぞれのライセンスが適用されます。
 
     9. 準拠法
     本利用規約はフランス法に準拠します。お問い合わせ：contact.affranchi.app@gmail.com。
@@ -881,3 +881,4 @@ struct PremiumCard: View {
         }
     }
 }
+
