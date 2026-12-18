@@ -3,9 +3,14 @@ import StoreKit
 
 enum AIError: LocalizedError {
     case bad(String)
+    /// Réponse reçue mais illisible/inattendue : réessai automatique
+    /// silencieux une fois avant d'afficher quoi que ce soit.
+    case badFormat
     var errorDescription: String? {
         switch self {
         case .bad(let s): return s
+        case .badFormat:
+            return String(localized: "L'estimation n'a pas abouti, réessayez.")
         }
     }
 }
@@ -79,7 +84,7 @@ enum AIQuota {
         let key = photo ? "aiQuotaPhoto" : "aiQuotaText"
         let limit = photo ? photoLimit : textLimit
         guard d.integer(forKey: key) < limit else {
-            throw AIError.bad(String(localized: "Limite IA du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible."))
+            throw AIError.bad(String(localized: "Limite du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible."))
         }
         d.set(d.integer(forKey: key) + 1, forKey: key)
     }
@@ -102,8 +107,17 @@ enum AI {
         // Texte : IA Apple sur l'appareil d'abord si l'iPhone est compatible
         // (gratuit, hors-ligne), repli silencieux sur le relais sinon.
         if image == nil, let r = await AppleAI.json(t, prompt: prompt) { return r }
+        // Quota compté une seule fois, même si le réessai part.
         try await AIQuota.consume(photo: image != nil)
-        return try await jsonRelay(t, prompt: prompt, image: image)
+        // Réponse inattendue/format invalide : un réessai automatique
+        // silencieux (le modèle répond presque toujours proprement au
+        // second essai, capture 18/12 « en insistant ça fonctionne »).
+        // L'utilisateur ne voit l'erreur que si les deux échouent.
+        do {
+            return try await jsonRelay(t, prompt: prompt, image: image)
+        } catch AIError.badFormat {
+            return try await jsonRelay(t, prompt: prompt, image: image)
+        }
     }
 
     /// Appel au serveur relais d'assiette (aucune clé côté app,
@@ -120,7 +134,7 @@ enum AI {
             "response_format": ["type": "json_object"],
             "temperature": 0.2,
         ]
-        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad(String(localized: "L'IA n'a pas répondu, réessayez.")) }
+        guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad(String(localized: "L'estimation n'a pas abouti, réessayez.")) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
             req.setValue("f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f", forHTTPHeaderField: "x-app-token")
@@ -129,16 +143,118 @@ enum AI {
         let d: Data
         do { (d, _) = try await URLSession.shared.data(for: req) }
         catch is URLError { throw AIError.bad(String(localized: "Pas de connexion, vérifiez le réseau et réessayez.")) }
-        catch { throw AIError.bad(String(localized: "L'IA n'a pas répondu, réessayez.")) }
-        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.bad(String(localized: "Réponse invalide.")) }
+        catch { throw AIError.bad(String(localized: "L'estimation n'a pas abouti, réessayez.")) }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.badFormat }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            throw AIError.bad(code == "quota_exceeded" ? String(localized: "Limite IA du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.") : code == "1305" ? String(localized: "L'IA est momentanément saturée, réessayez dans un instant.") : String(localized: "L'IA n'a pas répondu, réessayez."))
+            throw AIError.bad(code == "quota_exceeded" ? String(localized: "Limite du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.") : code == "1305" ? String(localized: "Le service est momentanément saturé, réessayez dans un instant.") : String(localized: "L'estimation n'a pas abouti, réessayez."))
         }
-        let text = ((o["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
-        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { throw AIError.bad(String(localized: "Réponse illisible, réessayez.")) }
-        do { return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8)) }
-        catch { throw AIError.bad(String(localized: "Réponse inattendue de l'IA, réessayez.")) }
+        let message = ((o["choices"] as? [[String: Any]])?.first?["message"]
+            as? [String: Any]) ?? [:]
+        // content en texte, ou en tableau de blocs {type, text} selon
+        // le modèle qui a répondu derrière le relais.
+        var text = message["content"] as? String ?? ""
+        if text.isEmpty, let blocks = message["content"] as? [[String: Any]] {
+            text = blocks.compactMap { $0["text"] as? String }
+                .joined(separator: "\n")
+        }
+        if text.isEmpty { text = message["reasoning_content"] as? String ?? "" }
+        do { return try decodeRobust(t, from: text) }
+        catch { throw AIError.badFormat }
+    }
+
+    /// Décodage tolérant de la réponse du modèle : JSON entouré de
+    /// texte ou de ``` , virgules finales, guillemets typographiques,
+    /// nombres en chaînes (« 311 », « 20,5 »), clés variantes
+    /// (aliments/foods, protéines/protein…), tableau nu ou objet
+    /// unique là où {items:[…]} est attendu. Sans ça, une réponse
+    /// presque propre était rejetée en bloc (« Réponse inattendue »,
+    /// capture 18/12) alors que le second essai passait.
+    static func decodeRobust<T: Decodable>(_ t: T.Type,
+                                           from text: String) throws -> T {
+        var cleaned = text
+            .replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .replacingOccurrences(of: "\u{201C}", with: "\"")
+            .replacingOccurrences(of: "\u{201D}", with: "\"")
+        // Virgules finales avant } ou ] (invalides en JSON strict).
+        cleaned = cleaned.replacingOccurrences(
+            of: #",\s*([}\]])"#, with: "$1",
+            options: .regularExpression)
+        // Candidats : l'objet/tableau le plus externe, puis le texte entier.
+        var candidates: [String] = []
+        if let a = cleaned.firstIndex(where: { $0 == "{" || $0 == "[" }),
+           let b = cleaned.lastIndex(where: { $0 == "}" || $0 == "]" }),
+           a <= b {
+            candidates.append(String(cleaned[a...b]))
+        }
+        candidates.append(cleaned)
+        for cand in candidates {
+            if let v = try? JSONDecoder().decode(t, from: Data(cand.utf8)) {
+                return v
+            }
+            // Normalisation structurelle puis nouveau décodage.
+            if let raw = try? JSONSerialization.jsonObject(
+                with: Data(cand.utf8)),
+               let data = try? JSONSerialization.data(
+                withJSONObject: normalizeJSON(raw)),
+               let v = try? JSONDecoder().decode(t, from: data) {
+                return v
+            }
+        }
+        throw AIError.badFormat
+    }
+
+    /// Normalise un JSON de modèle : nombres en chaînes convertis,
+    /// clés variantes ramenées aux clés attendues, tableau nu ou
+    /// objet aliment unique emballés en {items:[…]}.
+    static func normalizeJSON(_ raw: Any, topLevel: Bool = true) -> Any {
+        if let arr = raw as? [Any] {
+            // Tableau nu d'aliments -> {items:[…]} ; sinon récursion.
+            let items = arr.map { normalizeJSON($0, topLevel: false) }
+            if topLevel, !items.isEmpty,
+               items.allSatisfy({ ($0 as? [String: Any])?["name"] != nil }) {
+                return ["items": items]
+            }
+            return items
+        }
+        guard let dict = raw as? [String: Any] else {
+            if let s = raw as? String,
+               let n = Double(s.replacingOccurrences(of: ",", with: ".")
+                   .trimmingCharacters(in: .whitespaces)) {
+                return n
+            }
+            return raw
+        }
+        let keyMap: [String: String] = [
+            "aliments": "items", "foods": "items",
+            "results": "items", "résultats": "items",
+            "nom": "name", "aliment": "name",
+            "quantité": "portion", "quantite": "portion",
+            "quantity": "portion", "serving": "portion",
+            "calories": "kcal", "énergie": "kcal", "energie": "kcal",
+            "protéines": "p", "proteines": "p", "protein": "p",
+            "proteins": "p", "lipides": "l", "fat": "l", "fats": "l",
+            "glucides": "g", "carbs": "g", "carbohydrates": "g",
+        ]
+        var out: [String: Any] = [:]
+        for (k, v) in dict {
+            let key = keyMap[k.lowercased()] ?? k
+            var value = normalizeJSON(v, topLevel: false)
+            // Le tableau d'aliments a pu s'emballer lui-même en
+            // {items:[…]} pendant la récursion : déballer.
+            if key == "items", let wrapped = value as? [String: Any],
+               let inner = wrapped["items"] {
+                value = inner
+            }
+            if out[key] == nil { out[key] = value }
+        }
+        // Objet aliment unique -> {items:[objet]}.
+        if topLevel, out["items"] == nil, out["name"] != nil,
+           out["kcal"] != nil {
+            return ["items": [out]]
+        }
+        return out
     }
 
     static func estimate(_ text: String, _ img: UIImage?) async throws -> [Cand] {
@@ -894,6 +1010,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 

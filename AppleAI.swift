@@ -16,9 +16,8 @@ enum AppleAI {
                     instructions: "Tu réponds uniquement en JSON valide, sans texte autour, dans la langue demandée par le prompt."
                 )
                 let response = try await session.respond(to: prompt)
-                let text = response.content
-                guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}") else { return nil }
-                return try JSONDecoder().decode(T.self, from: Data(text[a...b].utf8))
+                // Même décodage tolérant que le relais.
+                return try AI.decodeRobust(T.self, from: response.content)
             } catch {
                 return nil
             }
@@ -27,3 +26,4 @@ enum AppleAI {
         return nil
     }
 }
+

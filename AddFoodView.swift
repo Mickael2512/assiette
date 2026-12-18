@@ -44,6 +44,12 @@ struct AddFoodView: View {
     /// Nombre d'aliments ajoutés depuis l'ouverture (ajout multiple façon
     /// Yazio : l'écran reste ouvert, « Terminé » le referme).
     @State private var addedCount = 0
+    /// Candidats estimation déjà ajoutés (individuellement ou via
+    /// « Tout ajouter ») : bouton désactivé, aucun doublon au tap
+    /// répété. Remis à zéro à chaque nouvelle estimation.
+    @State private var addedCandIDs: Set<UUID> = []
+    @State private var pendingBulk = false
+    @State private var pendingBulkZero = false
     @State private var browsingRecipes = false
 
     init(meal: Meal, day: Date) {
@@ -219,8 +225,54 @@ struct AddFoodView: View {
         // Ajout multiple : l'écran reste ouvert pour enchaîner les aliments,
         // le bouton « Terminé (n) » le referme.
         addedCount += 1
+        if cands.contains(where: { $0.id == c.id }) {
+            addedCandIDs.insert(c.id)
+        }
         picked = nil
         pickedRowID = nil
+    }
+    /// Nouvelle estimation (texte ou photo) : remplace les candidats
+    /// et réarme les boutons d'ajout.
+    func setCands(_ new: [Cand]) {
+        cands = new; hits = []
+        addedCandIDs = []; aiFactors = [:]
+        pendingBulk = false; pendingBulkZero = false
+    }
+    func scaledCand(_ c: Cand) -> Cand {
+        let factor = aiFactors[c.id] ?? 1
+        return Cand(id: c.id, name: c.name,
+                    detail: scaledDetail(c.detail, factor),
+                    m: c.m.scaled(factor), source: c.source,
+                    brand: c.brand, categories: c.categories,
+                    portionGrams: c.portionGrams, info: c.info)
+    }
+    /// Candidats pas encore ajoutés, portions choisies appliquées.
+    var remainingCands: [Cand] {
+        cands.filter { !addedCandIDs.contains($0.id) }.map(scaledCand)
+    }
+    var remainingKcal: Int {
+        Int(remainingCands.reduce(0) { $0 + $1.m.kcal }.rounded())
+    }
+    /// « Tout ajouter » : tous les candidats restants en un tap,
+    /// portions choisies respectées. Mêmes garde-fous que l'ajout
+    /// individuel (jeûne, valeurs inconnues), une seule alerte.
+    func addAll() {
+        let rest = remainingCands
+        guard !rest.isEmpty else { return }
+        if Calendar.current.isDateInToday(day),
+           let status = store.fasting.status(), !status.isEating {
+            pendingBulk = true; showFastingAlert = true; return
+        }
+        if rest.contains(where: hasUnknownValues) {
+            pendingBulkZero = true; showZeroAlert = true; return
+        }
+        doAddAll()
+    }
+    func doAddAll() {
+        // Recalculé au moment de l'ajout : un tap répété ou une
+        // alerte confirmée deux fois ne crée aucun doublon.
+        for c in remainingCands { confirmAdd(c) }
+        pendingBulk = false; pendingBulkZero = false
     }
     func run(_ job: @escaping () async throws -> Void) {
         busy = true; err = ""
@@ -244,7 +296,7 @@ struct AddFoodView: View {
         if mode == 0 {
             scheduleSearch(q, debounce: false, explicit: true)
         } else {
-            run { cands = try await AI.estimate(q, nil); hits = [] }
+            run { setCands(try await AI.estimate(q, nil)) }
         }
     }
 
@@ -312,13 +364,13 @@ struct AddFoodView: View {
     }
 
     func analyze(_ img: UIImage) {
-        run { cands = try await AI.estimate(text, img); hits = [] }
+        run { setCands(try await AI.estimate(text, img)) }
     }
     func analyzeItem(_ item: PhotosPickerItem?) {
         guard let item else { return }
         run {
             guard let d = try await item.loadTransferable(type: Data.self), let img = UIImage(data: d) else { throw AIError.bad("Photo illisible.") }
-            cands = try await AI.estimate(text, img); hits = []
+            setCands(try await AI.estimate(text, img))
         }
     }
     func lookup(_ code: String) {
@@ -870,6 +922,7 @@ struct AddFoodView: View {
                 // au-dessus du clavier.
                 hitRows
                 candidateRows
+                addAllRow
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     savedMealsSection
                     recipesSection
@@ -906,16 +959,30 @@ struct AddFoodView: View {
             .sheet(isPresented: $showingCreateFood) { CustomFoodForm() }
             .alert("Valeurs inconnues", isPresented: $showZeroAlert) {
                 Button("Ajouter quand même") {
-                    if let c = pendingZeroAdd { confirmAdd(c) }
+                    if pendingBulkZero { doAddAll() }
+                    else if let c = pendingZeroAdd { confirmAdd(c) }
                     pendingZeroAdd = nil
                 }
-                Button("Annuler", role: .cancel) { pendingZeroAdd = nil }
+                Button("Annuler", role: .cancel) {
+                    pendingZeroAdd = nil; pendingBulkZero = false
+                }
             } message: {
                 Text("Cette fiche ne donne aucune valeur nutritionnelle : l'ajout compterait 0 kcal. Vérifiez la quantité ou choisissez une autre fiche.")
             }
             .alert("Vous êtes en période de jeûne", isPresented: $showFastingAlert) {
-                Button("Ajouter quand même") { if let c = pendingAdd { confirmAdd(c) } }
-                Button("Annuler", role: .cancel) { pendingAdd = nil }
+                Button("Ajouter quand même") {
+                    if pendingBulk {
+                        // Jeûne confirmé : le garde-fou valeurs
+                        // inconnues s'applique encore si besoin.
+                        pendingBulk = false
+                        if remainingCands.contains(where: hasUnknownValues) {
+                            pendingBulkZero = true; showZeroAlert = true
+                        } else { doAddAll() }
+                    } else if let c = pendingAdd { confirmAdd(c) }
+                }
+                Button("Annuler", role: .cancel) {
+                    pendingAdd = nil; pendingBulk = false
+                }
             } message: {
                 if let resume = store.fasting.status()?.resumeTime {
                     Text("Reprise de la fenêtre de repas à \(frDate(resume, "HH:mm")). Ajouter quand même ?")
@@ -947,7 +1014,7 @@ struct AddFoodView: View {
             actionTile("Caméra", icon: "camera.fill", selected: mode == 1) { mode = 1 }
             actionTile("Code-barres", icon: "barcode.viewfinder", selected: false) { scanning = true }
                 .disabled(!DataScannerViewController.isSupported)
-            actionTile("Texte IA", icon: "text.bubble", selected: mode == 2) { mode = 2 }
+            actionTile("Texte", icon: "text.bubble", selected: mode == 2) { mode = 2 }
         }
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -1362,7 +1429,33 @@ struct AddFoodView: View {
                        portionGrams: h.portionGrams, info: h.info)
     }
 
-    /// Candidats IA avec sélecteur de portion.
+    /// Bouton « Tout ajouter » sous les résultats d'estimation
+    /// (texte et photo) : total kcal des aliments restants,
+    /// portions choisies comprises. Une fois tout ajouté,
+    /// confirmation à la place du bouton.
+    @ViewBuilder private var addAllRow: some View {
+        if !cands.isEmpty {
+            if remainingCands.isEmpty {
+                Label("\(cands.count) aliments ajoutés",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.inter(.body, .semibold))
+                    .foregroundStyle(Palette.primary)
+            } else if cands.count > 1 {
+                Button {
+                    addAll()
+                } label: {
+                    Text("Tout ajouter · \(remainingKcal) kcal")
+                        .font(.inter(.body, .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    /// Candidats estimation avec sélecteur de portion.
     @ViewBuilder private var candidateRows: some View {
         ForEach(cands) { c in
             let factor = aiFactors[c.id] ?? 1
@@ -1373,13 +1466,15 @@ struct AddFoodView: View {
                         Text("\(scaledDetail(c.detail, factor)) · \(c.m.scaled(factor).line)").font(.inter(.caption)).foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    Button("Ajouter") {
-                        add(Cand(name: c.name, detail: scaledDetail(c.detail, factor),
-                                 m: c.m.scaled(factor), source: c.source,
-                                 brand: c.brand, categories: c.categories,
-                                 portionGrams: c.portionGrams, info: c.info),
-                            known: c.m.scaled(factor))
-                    }.buttonStyle(.borderedProminent)
+                    if addedCandIDs.contains(c.id) {
+                        Label("Ajouté", systemImage: "checkmark")
+                            .font(.inter(.body, .semibold))
+                            .foregroundStyle(Palette.primary)
+                    } else {
+                        Button("Ajouter") {
+                            add(scaledCand(c), known: c.m.scaled(factor))
+                        }.buttonStyle(.borderedProminent)
+                    }
                 }
                 HStack(spacing: 6) {
                     Text("Portion").font(.inter(.caption)).foregroundStyle(Palette.muted)
@@ -1462,6 +1557,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
