@@ -244,7 +244,8 @@ struct AddFoodView: View {
                     detail: scaledDetail(c.detail, factor),
                     m: c.m.scaled(factor), source: c.source,
                     brand: c.brand, categories: c.categories,
-                    portionGrams: c.portionGrams, info: c.info)
+                    portionGrams: c.portionGrams.map { $0 * factor },
+                    info: c.info)
     }
     /// Candidats pas encore ajoutés, portions choisies appliquées.
     var remainingCands: [Cand] {
@@ -1557,6 +1558,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
