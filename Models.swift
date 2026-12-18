@@ -1189,14 +1189,19 @@ private struct LossyArray<Element: Decodable>: Decodable {
     /// Enregistre le contenu d'un créneau comme repas type réutilisable.
     func saveMeal(name: String, from entries: [Entry]) {
         guard !entries.isEmpty else { return }
-        let items = entries.map { SavedMealItem(name: $0.name, detail: $0.detail, m: $0.m, source: $0.source, brand: $0.brand, categories: $0.categories, portionGrams: $0.portionGrams, info: $0.info) }
+        // Nom nettoyé à l'enregistrement du repas type : l'ancien
+        // pavé marketing ne se propage plus, valeurs inchangées.
+        let items = entries.map { SavedMealItem(name: FoodDB.cleanedProductName($0.name, brand: $0.brand ?? ""), detail: $0.detail, m: $0.m, source: $0.source, brand: $0.brand, categories: $0.categories, portionGrams: $0.portionGrams, info: $0.info) }
         savedMeals.append(SavedMeal(name: name, items: items))
         save()
     }
     /// Ajoute tous les aliments d'un repas type dans un créneau (une entrée par aliment).
     func addSavedMeal(_ meal: SavedMeal, date: Date, to: Meal) {
         for item in meal.items {
-            add(Entry(date: date, meal: to, name: item.name, detail: item.detail, m: item.m, source: item.source, brand: item.brand, categories: item.categories, portionGrams: item.portionGrams, info: item.info))
+            // Repas types anciens : nom nettoyé à l'ajout, sans
+            // réécrire le repas type stocké ni l'historique.
+            let clean = FoodDB.cleanedProductName(item.name, brand: item.brand ?? "")
+            add(Entry(date: date, meal: to, name: clean.isEmpty ? item.name : clean, detail: item.detail, m: item.m, source: item.source, brand: item.brand, categories: item.categories, portionGrams: item.portionGrams, info: item.info))
         }
     }
     func removeSavedMeal(_ id: UUID) { savedMeals.removeAll { $0.id == id }; save() }
@@ -1283,6 +1288,7 @@ extension View {
         }
     }
 }
+
 
 
 
