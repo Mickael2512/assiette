@@ -2,32 +2,97 @@ import SwiftUI
 // relance build traductions DeepL (file macOS)
 import EventKit
 
-/// Envoi d'une liste de courses vers l'app Rappels (liste « Courses
-/// Assiette », créée si besoin). Utilisé par l'onglet Semaine et par le
-/// bouton « Ajouter à la liste de courses » d'une recette.
+/// Envoi d'une liste de courses vers l'app Rappels. Destination :
+/// liste choisie dans Réglages → Liste de courses (mémorisée par
+/// identifiant), sinon liste « Courses » si elle existe, sinon
+/// « Courses assiette » déjà créée, sinon liste par défaut de Rappels.
+/// Aucune liste n'est créée sans accord explicite dans les réglages.
+/// Utilisé par l'onglet Semaine et par le bouton « Ajouter à la liste
+/// de courses » d'une recette.
 enum ShoppingList {
-    static func sendToReminders(lines: [String]) async -> String {
-        guard !lines.isEmpty else { return "Rien à envoyer : la liste est vide." }
+    static let chosenIdKey = "shoppingRemindersListId"
+    static let chosenTitleKey = "shoppingRemindersListTitle"
+
+    static var chosenTitle: String? {
+        UserDefaults.standard.string(forKey: chosenTitleKey)
+    }
+
+    /// Listes de rappels modifiables, triées par titre (après autorisation).
+    static func availableLists(_ store: EKEventStore) -> [EKCalendar] {
+        store.calendars(for: .reminder)
+            .filter { $0.allowsContentModifications }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    static func choose(_ list: EKCalendar) {
+        UserDefaults.standard.set(list.calendarIdentifier, forKey: chosenIdKey)
+        UserDefaults.standard.set(list.title, forKey: chosenTitleKey)
+    }
+
+    /// Résout la liste de destination selon la règle ci-dessus.
+    static func destinationList(_ store: EKEventStore) -> EKCalendar? {
+        let lists = availableLists(store)
+        if let id = UserDefaults.standard.string(forKey: chosenIdKey),
+           let chosen = lists.first(where: { $0.calendarIdentifier == id }) {
+            return chosen
+        }
+        if let courses = lists.first(where: {
+            $0.title.trimmingCharacters(in: .whitespaces).localizedCaseInsensitiveCompare("Courses") == .orderedSame
+        }) { return courses }
+        if let legacy = lists.first(where: {
+            $0.title.localizedCaseInsensitiveCompare("Courses assiette") == .orderedSame
+        }) { return legacy }
+        if let def = store.defaultCalendarForNewReminders(),
+           def.allowsContentModifications { return def }
+        return lists.first
+    }
+
+    /// Crée la liste « Courses » — appelé uniquement depuis le bouton
+    /// explicite des réglages.
+    static func createCoursesList() async -> String {
         let eventStore = EKEventStore()
         let status = EKEventStore.authorizationStatus(for: .reminder)
         if status == .denied || status == .restricted {
-            return "Autorisez l'accès aux rappels dans Réglages de l'iPhone."
+            return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
         }
         do {
             let granted = try await eventStore.requestFullAccessToReminders()
-            guard granted else { return "Autorisez l'accès aux rappels dans Réglages de l'iPhone." }
-            var list = eventStore.calendars(for: .reminder).first { $0.title == "Courses assiette" || $0.title == "Courses Assiette" }
-            if list == nil {
-                guard let source = eventStore.defaultCalendarForNewReminders()?.source ?? eventStore.sources.first else {
-                    return "Envoi impossible, réessayez."
-                }
-                let cal = EKCalendar(for: .reminder, eventStore: eventStore)
-                cal.title = "Courses assiette"
-                cal.source = source
-                try eventStore.saveCalendar(cal, commit: true)
-                list = cal
+            guard granted else {
+                return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
             }
-            guard let list else { return "Envoi impossible, réessayez." }
+            if let existing = availableLists(eventStore).first(where: {
+                $0.title.trimmingCharacters(in: .whitespaces).localizedCaseInsensitiveCompare("Courses") == .orderedSame
+            }) {
+                choose(existing)
+                return String(localized: "Liste « Courses » choisie.")
+            }
+            guard let source = eventStore.defaultCalendarForNewReminders()?.source ?? eventStore.sources.first else {
+                return String(localized: "Envoi impossible, réessayez.")
+            }
+            let cal = EKCalendar(for: .reminder, eventStore: eventStore)
+            cal.title = "Courses"
+            cal.source = source
+            try eventStore.saveCalendar(cal, commit: true)
+            choose(cal)
+            return String(localized: "Liste « Courses » créée et choisie.")
+        } catch {
+            return String(localized: "Envoi impossible, réessayez.")
+        }
+    }
+
+    static func sendToReminders(lines: [String]) async -> String {
+        guard !lines.isEmpty else { return String(localized: "Rien à envoyer : la liste est vide.") }
+        let eventStore = EKEventStore()
+        let status = EKEventStore.authorizationStatus(for: .reminder)
+        if status == .denied || status == .restricted {
+            return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
+        }
+        do {
+            let granted = try await eventStore.requestFullAccessToReminders()
+            guard granted else { return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.") }
+            guard let list = destinationList(eventStore) else {
+                return String(localized: "Aucune liste de rappels disponible. Choisissez-en une dans Réglages → Liste de courses.")
+            }
             for line in lines {
                 let reminder = EKReminder(eventStore: eventStore)
                 reminder.title = line
@@ -37,7 +102,7 @@ enum ShoppingList {
             try eventStore.commit()
             return String(localized: "Liste envoyée dans Rappels (\(lines.count) article).")
         } catch {
-            return "Envoi impossible, réessayez."
+            return String(localized: "Envoi impossible, réessayez.")
         }
     }
 }
@@ -387,3 +452,4 @@ struct RecipePickerSheet: View {
 
 
 // Relance build courses (file macos-26).
+
