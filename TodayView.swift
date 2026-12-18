@@ -354,7 +354,7 @@ struct TodayView: View {
                     }
                     Button("Annuler", role: .cancel) { savedMealName = ""; savingMeal = nil }
                 } message: { _ in
-                    Text("Tu pourras ensuite le réajouter en un tap dans n'importe quel créneau.")
+                    Text("Vous pourrez ensuite le réajouter en un tap dans n'importe quel créneau.")
                 }
                 Button { macroMeal = m } label: {
                     Label("Détail des macros", systemImage: "chart.bar.fill")
@@ -413,7 +413,7 @@ struct TodayView: View {
         NavigationStack {
             List {
                 if store.recipes.isEmpty {
-                    Text("Aucune recette pour l'instant. Crée-en une dans l'onglet Recettes.")
+                    Text("Aucune recette pour l'instant. Créez-en une dans l'onglet Recettes.")
                         .foregroundStyle(Palette.muted)
                 }
                 ForEach(store.recipes) { r in
@@ -448,7 +448,7 @@ struct TodayView: View {
         NavigationStack {
             List {
                 if store.savedMeals.isEmpty {
-                    Text("Aucun repas type enregistré. Enregistre un repas depuis un créneau rempli avec « Enregistrer ce repas ».")
+                    Text("Aucun repas type enregistré. Enregistrez un repas depuis un créneau rempli avec « Enregistrer ce repas ».")
                         .foregroundStyle(Palette.muted)
                 }
                 ForEach(store.savedMeals) { meal in
@@ -501,9 +501,9 @@ struct TodayView: View {
     func fastingStatusLine(_ status: FastingStatus, at now: Date) -> String {
         switch status {
         case .eating(let endsAt):
-            return "Fenêtre de repas ouverte, ferme dans \(countdown(from: now, to: endsAt))."
+            return String(format: String(localized: "Fenêtre de repas ouverte, ferme dans %@."), countdown(from: now, to: endsAt))
         case .fasting(let resumesAt):
-            return "Jeûne en cours, reprise à \(frDate(resumesAt, "HH:mm")) (\(countdown(from: now, to: resumesAt)))."
+            return String(format: String(localized: "Jeûne en cours, reprise à %@ (%@)."), frDate(resumesAt, "HH:mm"), countdown(from: now, to: resumesAt))
         }
     }
 
