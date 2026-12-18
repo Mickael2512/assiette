@@ -43,7 +43,7 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         case .gramme, .millilitre: return 10
         case .cuillereCafe, .cuillereSoupe: return 0.5
         case .tasse, .verre, .portion, .canette: return 0.25
-        case .unite: return 1
+        case .unite: return 0.5
         }
     }
 
@@ -1932,9 +1932,11 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
     case .juice, .milk:
         add(.millilitre); add(.verre); add(.tasse)
         if kind == .milk { add(.cuillereSoupe); add(.cuillereCafe) }
-    case .water, .smoothie, .wine, .spirits, .generic:
+    case .water, .smoothie, .generic:
         add(.millilitre); add(.verre)
-        if kind == .water, portionGrams == nil { add(.canette) }
+    case .wine, .spirits:
+        // Un verre générique vaudrait 200 ml : ml seulement.
+        add(.millilitre)
     case nil:
         let family = foodCategoryKind(name: foodName, brand: brand,
                                       categories: categories)
@@ -1943,7 +1945,7 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
             add(.millilitre); add(.tasse)
             add(.cuillereSoupe); add(.cuillereCafe)
         case .yogurt, .compote, .dairy, .dessert, .babyFood:
-            add(.cuillereSoupe); add(.cuillereCafe); add(.millilitre)
+            add(.cuillereSoupe); add(.cuillereCafe)
         case .sauce, .spread, .oilFat:
             add(.cuillereSoupe); add(.cuillereCafe); add(.millilitre)
         case .jamHoneySugar, .grainFlour, .supplement:
