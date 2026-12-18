@@ -191,6 +191,44 @@ struct HistoryView: View {
 }
 
 
+
+/// Ligne volume en ml : valeur exacte tapée au clavier (tap sur le
+/// nombre) ou ajustée au stepper, bornée à la validation.
+struct MlStepperRow: View {
+    let title: LocalizedStringKey
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let step: Int
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            TextField("ml", text: $text)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 64)
+                .focused($focused)
+                .onSubmit { commit() }
+            Text("ml").foregroundStyle(Palette.muted)
+            Stepper("", value: $value, in: range, step: step).labelsHidden()
+        }
+        .onAppear { text = "\(value)" }
+        .onChange(of: value) { _, v in if !focused { text = "\(v)" } }
+        .onChange(of: focused) { _, f in if !f { commit() } }
+    }
+
+    func commit() {
+        let digits = text.filter(\.isNumber)
+        if let v = Int(digits) {
+            value = min(range.upperBound, max(range.lowerBound, v))
+        }
+        text = "\(value)"
+    }
+}
+
 struct SettingsView: View {
     @Environment(Store.self) var store
     @AppStorage("healthSyncEnabled") private var healthSync = false
@@ -876,10 +914,10 @@ struct SettingsView: View {
                         Text(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "\(store.waterGoalAutoMl) ml (automatique)")
                             .foregroundStyle(Palette.muted)
                     }
-                    Stepper("Objectif manuel : \(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "automatique")",
-                            value: Binding(get: { waterGoalOverrideMl > 0 ? waterGoalOverrideMl : store.waterGoalAutoMl },
-                                           set: { waterGoalOverrideMl = $0 }),
-                            in: 500...5000, step: 100)
+                    MlStepperRow(title: "Objectif manuel",
+                                 value: Binding(get: { waterGoalOverrideMl > 0 ? waterGoalOverrideMl : store.waterGoalAutoMl },
+                                                set: { waterGoalOverrideMl = $0 }),
+                                 range: 500...5000, step: 100)
                     if waterGoalOverrideMl > 0 {
                         Button("Revenir au calcul automatique") { waterGoalOverrideMl = 0 }
                     }
@@ -901,7 +939,7 @@ struct SettingsView: View {
                         default: glassMl = 250
                         }
                     }
-                    Stepper("Volume : \(glassMl) ml", value: $glassMl, in: 50...2000, step: 50)
+                    MlStepperRow(title: "Volume", value: $glassMl, range: 50...2000, step: 50)
                 } header: { Text("Verre") } footer: {
                     Text(String(format: String(localized: "Chaque goutte de la carte Eau vaut un %@ de %lld ml."), NSLocalizedString(glassLabel, comment: "").lowercased(), glassMl))
                 }
@@ -1037,3 +1075,4 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
