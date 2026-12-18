@@ -32,7 +32,7 @@ enum MacroProfile: String, CaseIterable, Identifiable {
         switch self {
         case .standard: return "Par défaut"
         case .equilibre: return "Équilibré affranchi"
-        case .lowCarb: return "Low-carb"
+        case .lowCarb: return "Pauvre en glucides"
         case .hyperProteine: return "Hyper protéiné"
         case .sansGraisse: return "Sans graisse"
         }
@@ -78,7 +78,8 @@ enum Units {
     static func energyValue(_ kcal: Double) -> Double { energy == "kJ" ? kcal * 4.184 : kcal }
     static func energyText(_ kcal: Double) -> String { "\(Int(energyValue(kcal).rounded())) \(energy)" }
     static func weightText(_ kg: Double) -> String {
-        weight == "lb" ? String(format: "%.1f lb", kg * 2.20462) : String(format: "%.1f kg", kg)
+        let v = weight == "lb" ? kg * 2.20462 : kg
+        return "\(v.formatted(.number.precision(.fractionLength(1)))) \(weight)"
     }
     static func heightText(_ cm: Double) -> String {
         height == "in" ? String(format: "%.0f in", cm / 2.54) : "\(Int(cm.rounded())) cm"
