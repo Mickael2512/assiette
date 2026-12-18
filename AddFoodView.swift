@@ -597,7 +597,10 @@ struct AddFoodView: View {
             if offset % 64 == 0, Task.isCancelled { return [] }
             let categoryText = foodCategorySearchText(name: r.name, brand: r.brand,
                                                       categories: r.categories)
-            let combinedRank = foodNameRank(name: r.name + " " + r.brand + " " + categoryText, query: q)
+            // Nom d'origine en alias : le nom affiché raccourci ne
+            // doit pas faire perdre la correspondance (« solidaire »,
+            // nom complet de l'emballage…).
+            let combinedRank = foodNameRank(name: r.name + " " + r.brand + " " + categoryText + " " + r.searchAliases, query: q)
             guard combinedRank <= 3 else { continue }
             var score = foodRelevanceScore(name: r.name, query: q)
             if foodNameRank(name: r.name + " " + r.brand, query: q) > 2,
@@ -1305,6 +1308,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
