@@ -140,7 +140,7 @@ enum FoodTags {
     static let labelNames: [String: String] = [
         "organic": "Bio", "eu-organic": "Bio UE",
         "fr-bio-01": "Bio", "ab-agriculture-biologique": "Bio AB",
-        "vegan": "Vegan", "vegetarian": "Végétarien",
+        "vegan": "Végane", "vegetarian": "Végétarien",
         "no-gluten": "Sans gluten", "gluten-free": "Sans gluten",
         "fair-trade": "Commerce équitable",
         "sustainable-palm-oil": "Huile de palme durable",
@@ -169,7 +169,7 @@ enum FoodTags {
     static func analysis(_ tags: [String]?) -> [(String, Bool)] {
         let bareTags = Set((tags ?? []).map(bare))
         var out: [(String, Bool)] = []
-        if bareTags.contains("vegan") { out.append((String(localized: "Vegan"), true)) }
+        if bareTags.contains("vegan") { out.append((String(localized: "Végane"), true)) }
         else if bareTags.contains("vegetarian") { out.append((String(localized: "Végétarien"), true)) }
         if bareTags.contains("palm-oil") {
             out.append((String(localized: "Huile de palme"), false))
