@@ -13,6 +13,9 @@ struct RecipeBrowserView: View {
     @State private var query = ""
     @State private var url: URL?
     @State private var currentURL: URL?
+    @State private var canGoBack = false
+    @State private var canGoForward = false
+    @State private var navigationCommand: WebNavigationCommand?
     @State private var importing = false
     @State private var message: String?
     @State private var addingSite = false
@@ -117,8 +120,29 @@ struct RecipeBrowserView: View {
     var hiddenSites: Set<String> {
         Set((try? JSONSerialization.jsonObject(with: Data(hiddenSitesJSON.utf8))) as? [String] ?? [])
     }
+    /// Google, toujours en dernier dans la barre des sites : recherche
+    /// « recette + plat » sur le web entier.
+    /// L'import reste possible une fois la fiche recette ouverte.
+    static func googleSite(for lang: String) -> Site {
+        let word: String
+        switch lang {
+        case "en": word = "recipe"
+        case "de": word = "Rezept"
+        case "es": word = "receta"
+        case "it": word = "ricetta"
+        case "ja": word = "レシピ"
+        case "ru": word = "рецепт"
+        case "zh": word = "食谱"
+        default: word = "recette"
+        }
+        let q = word.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? word
+        return ("Google", "https://www.google.com/",
+                "https://www.google.com/search?q=" + q + "+")
+    }
     var sites: [Site] {
-        (Self.defaultSites(for: Self.userLanguage) + customSites).filter { !hiddenSites.contains($0.name) }
+        let base = (Self.defaultSites(for: Self.userLanguage) + customSites)
+            .filter { !hiddenSites.contains($0.name) && $0.name != "Google" }
+        return base + [Self.googleSite(for: Self.userLanguage)]
     }
     func removeSite(_ name: String) {
         if customSites.contains(where: { $0.name == name }) {
@@ -172,6 +196,33 @@ struct RecipeBrowserView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    // Historique du navigateur : retour vers les résultats
+                    // de recherche, puis avance si l'on est revenu en arrière.
+                    Button {
+                        navigationCommand = WebNavigationCommand(kind: .back)
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .frame(width: 44, height: 44)
+                    }
+                    .font(.inter(.headline, .medium))
+                    .background(Color.white, in: Circle())
+                    .foregroundStyle(Palette.ink)
+                    .opacity(canGoBack ? 1 : 0.35)
+                    .disabled(!canGoBack)
+                    .accessibilityLabel("Page précédente")
+                    Button {
+                        navigationCommand = WebNavigationCommand(kind: .forward)
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .frame(width: 44, height: 44)
+                    }
+                    .font(.inter(.headline, .medium))
+                    .background(Color.white, in: Circle())
+                    .foregroundStyle(Palette.ink)
+                    .opacity(canGoForward ? 1 : 0.35)
+                    .disabled(!canGoForward)
+                    .accessibilityLabel("Page suivante")
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(sites.indices, id: \.self) { i in
@@ -192,8 +243,10 @@ struct RecipeBrowserView: View {
                         .foregroundStyle(Palette.ink)
                         .accessibilityAddTraits(site == i ? [.isSelected] : [])
                         .contextMenu {
-                            Button("Supprimer ce site", systemImage: "trash", role: .destructive) {
-                                removeSite(sites[i].name)
+                            if sites[i].name != "Google" {
+                                Button("Supprimer ce site", systemImage: "trash", role: .destructive) {
+                                    removeSite(sites[i].name)
+                                }
                             }
                         }
                     }
@@ -204,8 +257,9 @@ struct RecipeBrowserView: View {
                         .background(Color.white, in: Capsule())
                         .foregroundStyle(Palette.ink)
                         .accessibilityLabel("Ajouter un site de recettes")
-                }.padding(.horizontal)
-                }.padding(.vertical, 10)
+                }.padding(.trailing)
+                }
+                }.padding(.leading).padding(.vertical, 10)
                 if canAddCurrentSite, let domain = currentDomain {
                     Button { addCurrentSiteToBar() } label: {
                         Label("Ajouter \(domain) à la barre", systemImage: "plus.circle.fill")
@@ -218,7 +272,9 @@ struct RecipeBrowserView: View {
                     .padding(.horizontal).padding(.bottom, 10)
                 }
                 if let url {
-                    WebView(url: url, currentURL: $currentURL)
+                    WebView(url: url, currentURL: $currentURL,
+                            canGoBack: $canGoBack, canGoForward: $canGoForward,
+                            navigationCommand: navigationCommand)
                 } else {
                     ContentUnavailableView("Cherchez une recette", systemImage: "globe",
                         description: Text("Tapez un plat ci-dessus, ouvrez la recette qui vous plaît, puis « Importer cette recette »."))
@@ -234,7 +290,7 @@ struct RecipeBrowserView: View {
                     url = URL(string: t.hasPrefix("http") ? t : "https://" + t)
                 } else if site < 0 || site >= sites.count {
                     let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
-                    url = URL(string: "https://www.google.com/search?q=" + q)
+                    url = URL(string: Self.googleSite(for: Self.userLanguage).search + q)
                 } else {
                     let q = t.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? t
                     url = URL(string: sites[site].search + q)
@@ -250,7 +306,9 @@ struct RecipeBrowserView: View {
                         }.frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(importing || currentURL == nil)
+                    // Pas d'import depuis une page de résultats Google :
+                    // il s'active une fois la fiche recette ouverte.
+                    .disabled(importing || currentURL == nil || currentDomain == nil)
                 }
             }
             .sheet(isPresented: $addingSite) {
@@ -301,11 +359,23 @@ struct RecipeBrowserView: View {
     }
 }
 
+/// Commande de navigation dans l'historique du navigateur recettes.
+struct WebNavigationCommand: Equatable {
+    enum Kind { case back, forward }
+    let kind: Kind
+    let id = UUID()
+}
+
 struct WebView: UIViewRepresentable {
     let url: URL
     @Binding var currentURL: URL?
+    @Binding var canGoBack: Bool
+    @Binding var canGoForward: Bool
+    var navigationCommand: WebNavigationCommand?
 
-    func makeCoordinator() -> Coordinator { Coordinator(currentURL: $currentURL) }
+    func makeCoordinator() -> Coordinator {
+        Coordinator(currentURL: $currentURL, canGoBack: $canGoBack, canGoForward: $canGoForward)
+    }
 
     func makeUIView(context: Context) -> WKWebView {
         // Données de navigation non persistantes : aucun cookie ni
@@ -314,10 +384,24 @@ struct WebView: UIViewRepresentable {
         config.websiteDataStore = .nonPersistent()
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.navigationDelegate = context.coordinator
+        // Balayage depuis le bord : retour / avance dans l'historique,
+        // comme dans Safari.
+        wv.allowsBackForwardNavigationGestures = true
+        context.coordinator.observe(wv)
+        context.coordinator.lastLoaded = url
         wv.load(URLRequest(url: url))
         return wv
     }
     func updateUIView(_ wv: WKWebView, context: Context) {
+        if let command = navigationCommand,
+           context.coordinator.lastCommandID != command.id {
+            context.coordinator.lastCommandID = command.id
+            switch command.kind {
+            case .back: if wv.canGoBack { wv.goBack() }
+            case .forward: if wv.canGoForward { wv.goForward() }
+            }
+            return
+        }
         if wv.url != url, context.coordinator.lastLoaded != url {
             context.coordinator.lastLoaded = url
             wv.load(URLRequest(url: url))
@@ -325,20 +409,42 @@ struct WebView: UIViewRepresentable {
     }
     final class Coordinator: NSObject, WKNavigationDelegate {
         @Binding var currentURL: URL?
+        @Binding var canGoBack: Bool
+        @Binding var canGoForward: Bool
         var lastLoaded: URL?
-        init(currentURL: Binding<URL?>) { _currentURL = currentURL }
+        var lastCommandID: UUID?
+        private var observations: [NSKeyValueObservation] = []
+        init(currentURL: Binding<URL?>, canGoBack: Binding<Bool>, canGoForward: Binding<Bool>) {
+            _currentURL = currentURL
+            _canGoBack = canGoBack
+            _canGoForward = canGoForward
+        }
+        /// État des flèches et URL courante suivis en direct, y compris
+        /// après un balayage retour/avance ou une redirection.
+        func observe(_ webView: WKWebView) {
+            observations = [
+                webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.canGoBack = wv.canGoBack }
+                },
+                webView.observe(\.canGoForward, options: [.initial, .new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.canGoForward = wv.canGoForward }
+                },
+                webView.observe(\.url, options: [.new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async {
+                        if let u = wv.url { self?.currentURL = u }
+                    }
+                },
+            ]
+        }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             currentURL = webView.url
+            canGoBack = webView.canGoBack
+            canGoForward = webView.canGoForward
         }
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             currentURL = webView.url
+            canGoBack = webView.canGoBack
+            canGoForward = webView.canGoForward
         }
     }
 }
-
-
-
-
-
-
-
