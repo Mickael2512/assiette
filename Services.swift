@@ -321,13 +321,32 @@ enum FoodDB {
             || searchTokens(query).contains("bio") {
             return bioVariant
         }
-        let chosen = (matching.isEmpty ? pool : matching)
+        var chosen = (matching.isEmpty ? pool : matching)
             .min { $0.count < $1.count } ?? pool[0]
-        // « danone », « marque-repere » → « Danone », « Marque Repere ».
-        if chosen == chosen.lowercased() {
-            return chosen.replacingOccurrences(of: "-", with: " ")
-                .split(separator: " ")
-                .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        // Marque d'entreprise seule (« COCA-COLA SERVICES SA/NV »,
+        // capture 18/12) : suffixes d'entreprise retirés, il ne
+        // reste que la marque lisible.
+        let companySuffixes: Set<String> = ["services", "company",
+            "commerciale", "technical", "belux", "sa", "nv", "sas",
+            "sarl", "gmbh", "ltd", "inc", "bv", "srl", "spa"]
+        var brandTokens = chosen.split(separator: " ").map(String.init)
+        while brandTokens.count > 1, let last = brandTokens.last,
+              last.contains("/")
+                || companySuffixes.contains(normalizeFoodName(last)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: " /"))) {
+            brandTokens.removeLast()
+        }
+        chosen = brandTokens.joined(separator: " ")
+        // « danone », « marque-repere » → « Danone », « Marque Repere » ;
+        // « COCA-COLA » → « Coca-Cola » (majuscules criardes ramenées).
+        if chosen == chosen.lowercased() || chosen == chosen.uppercased() {
+            return chosen.split(separator: " ")
+                .map { word in
+                    word.split(separator: "-")
+                        .map { $0.prefix(1).uppercased()
+                            + $0.dropFirst().lowercased() }
+                        .joined(separator: "-")
+                }
                 .joined(separator: " ")
         }
         return chosen
@@ -386,8 +405,18 @@ enum FoodDB {
         // Mots de liaison : « pâte à tartiner aux noisettes » et
         // « pate a tartiner noisettes-cacao » sont le même produit,
         // les liaisons ne doivent pas empêcher la fusion.
+        // Descripteurs de variante « goût original » dans toutes
+        // les langues des fiches (« Coca-Cola Original »,
+        // « Coca-Cola goût original », « Coca-Cola Sabor Original »,
+        // capture 18/12 : trois fiches, même portion, mêmes
+        // valeurs) : ils ne distinguent pas un produit, le cœur
+        // retombe à vide et la fusion nom = marque s'applique.
+        // « Zéro », « Cherry », « sans caféine » restent des cœurs
+        // non vides et des produits distincts.
         let coreStopwords: Set<String> = ["a", "au", "aux", "de", "des",
-            "du", "et", "en", "la", "le", "les", "the", "of", "with"]
+            "du", "et", "en", "la", "le", "les", "the", "of", "with",
+            "gout", "sabor", "taste", "original", "originale",
+            "classique", "classic", "regular"]
         func coreWords(_ r: OFFResult) -> [String] {
             let brand = Set(brandWords(r.brand))
             return words(r.name).filter {
@@ -832,6 +861,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 
