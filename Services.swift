@@ -512,33 +512,93 @@ enum FoodDB {
             || m.p + m.l + m.g > 108 { return true }
         if let sugars = m.sugars, m.g > 0, sugars > m.g + 3 { return true }
         if let sat = m.saturatedFat, m.l > 0, sat > m.l + 2 { return true }
-        let words = Set(searchTokens(name + " " + brand + " "
-                                     + categories.joined(separator: " ")))
+        // Le nom et la marque seuls disent si le produit se prétend
+        // « zéro » : les catégories ne doivent jamais l'excuser.
+        // Capture 117 (18/12) : « Coca cola » à 1 kcal la canette,
+        // coché et premier, parce que ses catégories « boissons
+        // sans sucre » (c'est une fiche Zéro mal nommée) faisaient
+        // passer ses valeurs pour celles d'un vrai zéro, pendant
+        // que le classique à 139 kcal, catégories fusionnées avec
+        // les siennes à la déduplication, passait pour un zéro aux
+        // valeurs du classique et perdait sa coche.
+        let nameTokens = searchTokens(name + " " + brand)
+        let nameWords = Set(nameTokens)
+        let words = nameWords.union(Set(searchTokens(
+            categories.joined(separator: " "))))
         // Boissons sucrées prêtes à boire : un soda, un jus ou un
         // energy drink ne dépasse pas ~60 kcal ni ~15 g de glucides
         // pour 100 g. Sirops, poudres, concentrés, alcools et
         // boissons lactées sont hors plafond (valeurs légitimes
-        // bien plus hautes).
-        let drinkWords: Set<String> = ["cola", "soda", "gazeuse",
-            "gazeuses", "carbonated", "limonade", "lemonade",
-            "energisante", "energisantes", "jus", "juice", "nectar",
-            "smoothie", "smoothies"]
+        // bien plus hautes), jugés sur le nom, pas les catégories.
         let excluded: Set<String> = ["sirop", "syrup", "poudre",
             "powder", "concentre", "concentrate", "alcool", "biere",
             "beer", "vin", "wine", "lait", "milk", "milkshake",
             "liqueur", "spiritueux"]
-        guard !words.isDisjoint(with: drinkWords),
-              words.isDisjoint(with: excluded) else { return false }
+        guard nameWords.isDisjoint(with: excluded) else { return false }
+        let soda = !words.isDisjoint(with: ["cola", "soda", "sodas",
+            "limonade", "lemonade", "gazeuse", "gazeuses",
+            "carbonated", "tonic"])
+        let juice = !words.isDisjoint(with: ["jus", "juice",
+            "nectar", "smoothie", "smoothies"])
+        let energy = !words.isDisjoint(with: ["energisante",
+            "energisantes"])
+            || (words.contains("energy") && words.contains("drink"))
+        let icedTea = (words.contains("the") && words.contains("glace"))
+            || (words.contains("iced") && words.contains("tea"))
+            || (words.contains("ice") && words.contains("tea"))
+        let kombucha = words.contains("kombucha")
+        guard soda || juice || energy || icedTea || kombucha else {
+            return false
+        }
         if m.kcal > 95 || m.g > 24 || (m.sugars ?? 0) > 24 { return true }
-        // « Zéro » / light aux valeurs du classique, et classique
-        // aux valeurs du zéro : fiche mal nommée (capture 18/12,
-        // « Coca cola » à 1 kcal la canette à côté du classique).
-        let zeroNamed = !words.isDisjoint(with: ["zero", "light", "diet"])
-            || (words.contains("sans") && words.contains("sucre"))
-            || (words.contains("sans") && words.contains("sucres"))
-        if zeroNamed, m.kcal > 15 { return true }
-        if !zeroNamed, !words.isDisjoint(with: ["cola", "soda"]),
-           m.kcal < 5 { return true }
+        // « Zéro » strict dans le nom ou la marque : zéro, 0,
+        // sugar-free, no sugar, sans sucre (mais pas « sans sucres
+        // ajoutés », un jus SSA garde ses sucres naturels ~45 kcal).
+        func phrase(_ a: String, _ b: String) -> Bool {
+            zip(nameTokens, nameTokens.dropFirst())
+                .contains { $0 == a && $1 == b }
+        }
+        let addedSugarOnly = phrase("sans", "sucres")
+            || phrase("sans", "sucre") && (nameWords.contains("ajoute")
+                || nameWords.contains("ajoutes"))
+        let zeroNamed = nameWords.contains("zero")
+            || nameWords.contains("0")
+            || nameWords.contains("sugarfree")
+            || phrase("sugar", "free") || phrase("no", "sugar")
+            || (phrase("sans", "sucre") && !addedSugarOnly)
+            || (soda && nameWords.contains("max"))
+        let lightNamed = !nameWords.isDisjoint(with: ["light",
+            "diet", "leger", "legere"])
+        let sweetenerNamed = !nameWords.isDisjoint(with: ["stevia",
+            "edulcorant", "edulcorants", "sweetener", "sucralose",
+            "aspartame"])
+        // Zéro/light aux valeurs du classique : fiche mal nommée
+        // (« Coca-Cola Original 0 » à 42 kcal/100 g, capture 117).
+        // Un light de jus/nectar reste plus calorique qu'un soda
+        // light, plafond distinct.
+        if zeroNamed, (m.kcal > 12 || m.g > 3 || (m.sugars ?? 0) > 3) {
+            return true
+        }
+        if lightNamed, (juice ? m.kcal > 45 : m.kcal > 15) {
+            return true
+        }
+        // Classique aux valeurs du zéro, sans mention zéro/light/
+        // édulcorant dans le nom : fiche mal nommée, même si ses
+        // catégories disent « sans sucre ». Energy drinks exclus
+        // (Celsius, Monster Ultra légitimement très peu caloriques)
+        // et kombucha aussi.
+        if (soda || juice || icedTea), !zeroNamed, !lightNamed,
+           !sweetenerNamed, m.kcal < 5 {
+            return true
+        }
+        // Soda/jus/thé glacé classique aux glucides du classique
+        // mais sucres connus à zéro : valeurs incohérentes, pas
+        // de coche de confiance sur une telle fiche.
+        if (soda || juice || icedTea), !zeroNamed, !lightNamed,
+           !sweetenerNamed, let sugars = m.sugars,
+           sugars == 0, m.g > 5, m.kcal > 15 {
+            return true
+        }
         return false
     }
 
@@ -702,6 +762,21 @@ enum FoodDB {
             let brandsCompatible = (brandA.isEmpty && brandB.isEmpty)
                 || !brandA.intersection(brandB).isEmpty || coreIsBrand
             guard brandsCompatible else { return false }
+            let flagshipWords: Set<String> = ["original", "originale",
+                "classique", "classic", "regular", "gout", "sabor",
+                "taste", "cola", "energy", "energie", "drink",
+                "nature", "natural", "plain", "0"]
+            func flagshipCore(_ core: [String]) -> Bool {
+                Set(core).isSubset(of: brandA.union(brandB)
+                    .union(flagshipWords))
+            }
+            let headA = words(a.name).first, headB = words(b.name).first
+            if let headA, headA == headB,
+               flagshipCore(coreA), flagshipCore(coreB),
+               coreA.isEmpty || coreB.isEmpty
+                || !brandA.intersection(brandB).isEmpty {
+                return true
+            }
             // Nom = marque seule (« Coca-Cola », « Coca-Cola 33 cl »,
             // « Coca-Cola canette ») : cœur vide des deux côtés,
             // même marque et valeurs proches = même produit, trop
@@ -788,9 +863,31 @@ enum FoodDB {
                     categories: r.categories, per100: r.per100)
                 let newWins = keptImplausible != newImplausible
                     ? keptImplausible
-                    : completeness(r) > completeness(kept[i])
+                    : isVerified(r) != isVerified(kept[i])
+                        ? isVerified(r)
+                        : completeness(r) > completeness(kept[i])
                 var winner = newWins ? r : kept[i]
                 let other = newWins ? kept[i] : r
+                if winner.per100.sugars == nil,
+                   let sugars = other.per100.sugars,
+                   sugars <= winner.per100.g + 1,
+                   !(sugars == 0 && winner.per100.g > 5) {
+                    winner.per100.sugars = sugars
+                }
+                if winner.per100.fibers == nil {
+                    winner.per100.fibers = other.per100.fibers
+                }
+                if winner.per100.saturatedFat == nil,
+                   let sat = other.per100.saturatedFat,
+                   sat <= winner.per100.l + 2 {
+                    winner.per100.saturatedFat = sat
+                }
+                if winner.per100.salt == nil {
+                    winner.per100.salt = other.per100.salt
+                }
+                if winner.per100.sodium == nil {
+                    winner.per100.sodium = other.per100.sodium
+                }
                 winner.categories = mergedFoodCategories(
                     winner.categories + other.categories,
                     name: winner.name, brand: winner.brand)
@@ -1124,6 +1221,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 
