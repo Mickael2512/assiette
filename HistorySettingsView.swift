@@ -143,10 +143,10 @@ struct HistoryView: View {
                         if let latest = latestWeight {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(latest.kg, specifier: "%.1f") kg")
+                                    Text(Units.weightText(latest.kg))
                                         .font(.inter(size: 22, weight: .bold).monospacedDigit())
                                     if let change = weightChange, let first = firstWeight {
-                                        Text("\(change >= 0 ? "+" : "")\(String(format: "%.1f", change)) kg depuis le \(frDate(first.date, "d MMM"))")
+                                        Text("\(change >= 0 ? "+" : "−")\(Units.weightText(abs(change))) depuis le \(frDate(first.date, "d MMM"))")
                                             .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                     }
                                 }
@@ -327,8 +327,8 @@ struct SettingsView: View {
         guard !profileLoaded, let p = store.profile else { return }
         profileLoaded = true
         firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
-        heightText = unitHeight == "in" ? String(format: "%.0f", p.heightCm / 2.54) : "\(Int(p.heightCm))"
-        weightText = unitWeight == "lb" ? String(format: "%.0f", p.weightKg * 2.20462) : "\(Int(p.weightKg))"
+        heightText = unitHeight == "in" ? String(format: "%.1f", p.heightCm / 2.54) : String(format: "%g", p.heightCm)
+        weightText = unitWeight == "lb" ? String(format: "%.1f", p.weightKg * 2.20462) : String(format: "%g", p.weightKg)
         activity = p.activity; goal = p.goal
         pace = p.paceKgPerWeek
         targetWeightText = p.targetWeightKg.map { String(format: "%g", $0) } ?? ""
@@ -578,7 +578,7 @@ struct SettingsView: View {
             Image(systemName: icon).font(.inter(.subheadline, .semibold)).foregroundStyle(Palette.ink)
                 .frame(width: 32, height: 32)
                 .background([Palette.coral, Palette.primary, Palette.amber, Palette.lavender, Palette.teal][abs(title.hashValue) % 5].opacity(0.28), in: Circle())
-            Text(title).foregroundStyle(Palette.ink)
+            Text(LocalizedStringKey(title)).foregroundStyle(Palette.ink)
             Spacer()
             Text(value).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.trailing)
@@ -883,7 +883,7 @@ struct SettingsView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Jeûne intermittent")
+        .navigationTitle("Jeûne intermittent").navigationBarTitleDisplayMode(.inline)
         .keyboardDismissToolbar()
     }
 
@@ -916,8 +916,16 @@ struct SettingsView: View {
                     .disabled(!healthSync)
                 Text("Votre niveau d'activité du profil compte déjà vos calories brûlées du quotidien. Activez cette option surtout pour un sport en plus de votre journée habituelle, sinon ces calories seraient comptées deux fois.")
                     .font(.inter(.footnote)).foregroundStyle(Palette.muted)
-                Stepper(value: $healthStepsGoal, in: 1000...20000, step: 500) {
-                    Text(String(format: String(localized: "Objectif de pas : %lld / jour"), healthStepsGoal))
+                HStack {
+                    Text("Objectif de pas")
+                    Spacer()
+                    TextField("pas", value: $healthStepsGoal, format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 72)
+                        .onSubmit { healthStepsGoal = min(max(healthStepsGoal, 1000), 20000) }
+                    Text("/ jour").foregroundStyle(Palette.muted)
+                    Stepper("", value: $healthStepsGoal, in: 1000...20000, step: 500).labelsHidden()
                 }
                     .disabled(!healthSync)
             } header: { Text("Apple Santé") } footer: {
@@ -945,7 +953,7 @@ struct SettingsView: View {
                 Text(healthDisclaimer).font(.inter(.footnote)).foregroundStyle(Palette.muted)
             }
         }
-        .navigationTitle("Intelligence artificielle")
+        .navigationTitle("Intelligence artificielle").navigationBarTitleDisplayMode(.inline)
     }
 
 
@@ -988,7 +996,7 @@ struct SettingsView: View {
                      : "Revient aux repas proposés par votre jeûne \(store.fasting.mode.title) et aux parts par défaut.")
             }
         }
-        .navigationTitle("Répartition des calories")
+        .navigationTitle("Répartition des calories").navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Journal et suivi de l'eau
@@ -1037,7 +1045,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .navigationTitle("Journal et suivi de l'eau")
+        .navigationTitle("Journal et suivi de l'eau").navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Unités de mesure
@@ -1106,8 +1114,18 @@ struct WeightEntryForm: View {
         NavigationStack {
             Form {
                 Section {
-                    Stepper(value: $kg, in: 30...250, step: 0.1) {
-                        Text(Units.weightText(kg)).font(.inter(.body).monospacedDigit())
+                    HStack {
+                        Text("Poids")
+                        Spacer()
+                        TextField("kg", value: Binding(
+                            get: { Units.weight == "lb" ? kg * 2.20462 : kg },
+                            set: { kg = min(max(Units.weight == "lb" ? $0 / 2.20462 : $0, 30), 250) }),
+                            format: .number.precision(.fractionLength(1)))
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 72)
+                        Text(Units.weight).foregroundStyle(Palette.muted)
+                        Stepper("", value: $kg, in: 30...250, step: 0.1).labelsHidden()
                     }
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
