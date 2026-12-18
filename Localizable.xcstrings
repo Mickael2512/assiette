@@ -5715,52 +5715,52 @@
     },
     "Autorisez l'accès aux rappels dans Réglages de l'iPhone.": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erlaube den Zugriff auf Erinnerungen in den iPhone-Einstellungen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow access to Reminders in iPhone Settings."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permite el acceso a Recordatorios en los Ajustes del iPhone."
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Autorisez l'accès aux rappels dans Réglages de l'iPhone."
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Consenti l'accesso a Promemoria nelle Impostazioni dell'iPhone."
+            "state": "needs_review",
+            "value": "Allow access to reminders in iPhone Settings."
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "iPhoneの設定でリマインダーへのアクセスを許可してください。"
+            "state": "needs_review",
+            "value": "Permite el acceso a los recordatorios en Ajustes del iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Consenti l'accesso ai promemoria nelle Impostazioni dell'iPhone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Erlaube den Zugriff auf Erinnerungen in den iPhone-Einstellungen."
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Разрешите доступ к Напоминаниям в Настройках iPhone."
+            "state": "needs_review",
+            "value": "Разрешите доступ к напоминаниям в настройках iPhone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "请在 iPhone 设置中允许访问提醒事项。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "iPhoneの設定でリマインダーへのアクセスを許可してください。"
           }
         }
       }
@@ -10759,52 +10759,52 @@
     },
     "Envoi impossible, réessayez.": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Senden nicht möglich, versuche es erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't send, try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo enviar, inténtalo de nuevo."
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Envoi impossible, réessayez."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Couldn't send, please try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No se pudo enviar, inténtalo de nuevo."
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Invio non riuscito, riprova."
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "送信できませんでした。もう一度お試しください。"
+            "state": "needs_review",
+            "value": "Senden nicht möglich, bitte erneut versuchen."
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось отправить, попробуйте снова."
+            "state": "needs_review",
+            "value": "Не удалось отправить, попробуйте ещё раз."
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "发送失败，请重试。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "送信できませんでした。もう一度お試しください。"
           }
         }
       }
@@ -16791,52 +16791,52 @@
     },
     "Liste de courses": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einkaufsliste"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shopping list"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lista de la compra"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Liste de courses"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Shopping list"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lista de la compra"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Lista della spesa"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "買い物リスト"
+            "state": "needs_review",
+            "value": "Einkaufsliste"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Список покупок"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "购物清单"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "買い物リスト"
           }
         }
       }
@@ -26439,52 +26439,52 @@
     },
     "Rien à envoyer : la liste est vide.": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nichts zu senden: Die Liste ist leer."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing to send: the list is empty."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada que enviar: la lista está vacía."
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Rien à envoyer : la liste est vide."
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Niente da inviare: la lista è vuota."
+            "state": "needs_review",
+            "value": "Nothing to send: the list is empty."
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "送信するものがありません。リストが空です。"
+            "state": "needs_review",
+            "value": "Nada que enviar: la lista está vacía."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Niente da inviare: l'elenco è vuoto."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nichts zu senden: Die Liste ist leer."
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Отправлять нечего: список пуст."
+            "state": "needs_review",
+            "value": "Нечего отправлять: список пуст."
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "无内容可发送：列表为空。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "送信するものがありません。リストは空です。"
           }
         }
       }
@@ -34081,6 +34081,370 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "美国：美国农业部（USDA）FoodData Central，7 839种食品"
+          }
+        }
+      }
+    },
+    "Liste de destination dans Rappels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste de destination dans Rappels"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Destination list in Reminders"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lista de destino en Recordatorios"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Elenco di destinazione in Promemoria"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Zielliste in Erinnerungen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Список назначения в Напоминаниях"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "提醒事项中的目标列表"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "リマインダーの送信先リスト"
+          }
+        }
+      }
+    },
+    "Afficher mes listes de rappels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher mes listes de rappels"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Show my reminder lists"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mostrar mis listas de recordatorios"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mostra i miei elenchi di promemoria"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Meine Erinnerungslisten anzeigen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Показать мои списки напоминаний"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "显示我的提醒列表"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "リマインダーリストを表示"
+          }
+        }
+      }
+    },
+    "Créer la liste « Courses » dans Rappels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créer la liste « Courses » dans Rappels"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Create the “Courses” list in Reminders"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Crear la lista «Courses» en Recordatorios"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Crea l'elenco «Courses» in Promemoria"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Liste „Courses“ in Erinnerungen erstellen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Создать список «Courses» в Напоминаниях"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在提醒事项中创建“Courses”列表"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "リマインダーに「Courses」リストを作成"
+          }
+        }
+      }
+    },
+    "Les courses envoyées depuis l'onglet Semaine et les recettes arrivent dans la liste choisie. Sans choix, assiette utilise votre liste « Courses » si elle existe, sinon la liste par défaut de Rappels.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les courses envoyées depuis l'onglet Semaine et les recettes arrivent dans la liste choisie. Sans choix, assiette utilise votre liste « Courses » si elle existe, sinon la liste par défaut de Rappels."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Shopping sent from the Week tab and recipes goes to the chosen list. With no choice, assiette uses your “Courses” list if it exists, otherwise the default Reminders list."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La compra enviada desde la pestaña Semana y las recetas llega a la lista elegida. Sin elección, assiette usa tu lista «Courses» si existe; si no, la lista predeterminada de Recordatorios."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La spesa inviata dalla scheda Settimana e dalle ricette arriva nell'elenco scelto. Senza scelta, assiette usa il tuo elenco «Courses» se esiste, altrimenti l'elenco predefinito di Promemoria."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Einkäufe aus dem Tab Woche und aus Rezepten landen in der gewählten Liste. Ohne Auswahl nutzt assiette deine Liste „Courses“, falls vorhanden, sonst die Standardliste der Erinnerungen."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Покупки, отправленные со вкладки «Неделя» и из рецептов, попадают в выбранный список. Без выбора assiette использует ваш список «Courses», если он есть, иначе список Напоминаний по умолчанию."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "从“周”标签页和食谱发送的购物清单会进入所选列表。未选择时，assiette 会使用您的“Courses”列表（如存在），否则使用提醒事项的默认列表。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "「週」タブやレシピから送信した買い物は、選択したリストに入ります。未選択の場合は「Courses」リスト（あれば）、なければリマインダーのデフォルトリストを使います。"
+          }
+        }
+      }
+    },
+    "Liste « Courses » choisie.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste « Courses » choisie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“Courses” list selected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lista «Courses» elegida."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Elenco «Courses» selezionato."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Liste „Courses“ ausgewählt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Список «Courses» выбран."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已选择“Courses”列表。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "「Courses」リストを選択しました。"
+          }
+        }
+      }
+    },
+    "Liste « Courses » créée et choisie.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste « Courses » créée et choisie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“Courses” list created and selected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Lista «Courses» creada y elegida."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Elenco «Courses» creato e selezionato."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Liste „Courses“ erstellt und ausgewählt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Список «Courses» создан и выбран."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“Courses”列表已创建并选择。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "「Courses」リストを作成して選択しました。"
+          }
+        }
+      }
+    },
+    "Aucune liste de rappels disponible. Choisissez-en une dans Réglages → Liste de courses.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune liste de rappels disponible. Choisissez-en une dans Réglages → Liste de courses."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No reminder list available. Choose one in Settings → Shopping list."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No hay ninguna lista de recordatorios disponible. Elige una en Ajustes → Lista de la compra."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nessun elenco di promemoria disponibile. Scegline uno in Impostazioni → Lista della spesa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Keine Erinnerungsliste verfügbar. Wähle eine in Einstellungen → Einkaufsliste."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Нет доступного списка напоминаний. Выберите его в Настройки → Список покупок."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "没有可用的提醒列表。请在“设置 → 购物清单”中选择。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "利用できるリマインダーリストがありません。設定 → 買い物リストで選択してください。"
           }
         }
       }
