@@ -318,10 +318,10 @@ enum FoodDB {
     /// d'écriture (« Chouquettes », « Chouquettes x12 », « Chouquettes
     /// 200 g », marque répétée dans le nom, « E.Leclerc » / « Leclerc »)
     /// = une seule fiche, la plus complète et la plus scannée. Les
-    /// marques différentes ne sont jamais fusionnées, et deux fiches
-    /// aux valeurs nettement différentes restent toutes les deux
-    /// (un générique et un produit de marque ne sont confondus que si
-    /// leurs valeurs sont proches). Ordre d'origine conservé.
+    /// marques différentes ne sont jamais fusionnées, un générique
+    /// sans marque et un produit de marque de même nom coexistent
+    /// (façon Yazio), et deux fiches aux valeurs nettement
+    /// différentes restent toutes les deux. Ordre d'origine conservé.
     static func deduplicated(_ results: [OFFResult]) -> [OFFResult] {
         func singular(_ w: String) -> String {
             if w.count > 4, w.hasSuffix("ies") { return String(w.dropLast(3)) + "y" }
@@ -410,7 +410,12 @@ enum FoodDB {
             // champs marque différents.
             let coreIsBrand = !Set(coreA).intersection(brandA.union(brandB)).isEmpty
                 || !Set(coreB).intersection(brandA.union(brandB)).isEmpty
-            let brandsCompatible = brandA.isEmpty || brandB.isEmpty
+            // Générique sans marque et produit de marque de même nom
+            // ne fusionnent plus : le générique CIQUAL absorbait
+            // toutes les marques « Yaourt à la grecque » (capture
+            // 18/12, aucune marque visible). Exception : le nom est
+            // lui-même la marque (Nutella/Ferrero).
+            let brandsCompatible = (brandA.isEmpty && brandB.isEmpty)
                 || !brandA.intersection(brandB).isEmpty || coreIsBrand
             guard brandsCompatible else { return false }
             guard !coreA.isEmpty, !coreB.isEmpty else { return false }
@@ -794,5 +799,6 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
