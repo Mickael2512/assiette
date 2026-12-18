@@ -1017,6 +1017,9 @@ func foodRelevanceScore(name: String, query: String) -> Double {
     if queryTokens == ["jambon"], n.hasPrefix(" jambon cuit ") { score -= 8 }
     if queryTokens == ["poulet"], n.contains(" viande crue ") { score -= 2 }
     if queryTokens == ["salade"], n.contains(" salade de fruits ") { score += 6 }
+    // « pomme » seule = le fruit ; l'homonyme passe après les
+    // variétés de pommes (capture 18/12).
+    if queryTokens == ["pomme"], n.contains(" pomme de terre ") { score += 8 }
     if queryTokens == ["chevre"], n.contains(" fromage ") { score -= 4 }
     if queryTokens == ["noix"], n.contains(" cerneau ") { score -= 4 }
     if Set(queryTokens) == ["blanc", "poulet"] || Set(queryTokens) == ["escalope", "poulet"],
