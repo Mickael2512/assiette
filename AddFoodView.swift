@@ -491,6 +491,19 @@ struct AddFoodView: View {
         return p.brand.isEmpty ? d : "\(p.brand) · \(d)"
     }
 
+    /// Coche « vérifié » à côté du nom (bases officielles
+    /// embarquées et fiches complètes plausibles contrôlées),
+    /// sans afficher la source. Bleue façon Yazio, libellée pour
+    /// VoiceOver.
+    @ViewBuilder func verifiedBadge(_ h: OFFResult) -> some View {
+        if h.isVerified {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.inter(.footnote, .semibold))
+                .foregroundStyle(Color(red: 0.16, green: 0.45, blue: 0.85))
+                .accessibilityLabel(String(localized: "Produit vérifié"))
+        }
+    }
+
     /// Étoile favori (pleine si déjà favori).
     func starButton(name: String, source: String, fav: FavFood) -> some View {
         Button { store.toggleFavorite(fav) } label: {
@@ -924,6 +937,11 @@ struct AddFoodView: View {
                                         per100: r.per100) {
                 score += 25
             }
+            // Coche vérifiée : petit bonus de confiance, assez pour
+            // départager deux fiches du même produit, trop faible
+            // pour écraser le générique exact (lui aussi vérifié,
+            // et la pénalité marque en requête générique reste).
+            if r.isVerified { score -= 3 }
             decorated.append((score, offset, r))
         }
         let sorted = decorated.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }
@@ -1234,7 +1252,10 @@ struct AddFoodView: View {
                                        rowID: String? = nil) -> some View {
         if showHeader {
             let parts = splitName(p.name)
-            Text(parts.short).font(.inter(.body))
+            HStack(spacing: 5) {
+                Text(parts.short).font(.inter(.body))
+                verifiedBadge(p)
+            }
             if let qualifier = parts.qualifier {
                 Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
             }
@@ -1493,7 +1514,10 @@ struct AddFoodView: View {
                 Button { togglePick(rowID: "hit:\(h.id)", result: h) } label: {
                     let parts = splitName(h.name)
                     VStack(alignment: .leading) {
-                        Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
+                        HStack(spacing: 5) {
+                            Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
+                            verifiedBadge(h)
+                        }
                         if let qualifier = parts.qualifier {
                             Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                         }
