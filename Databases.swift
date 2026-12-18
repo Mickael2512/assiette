@@ -38,37 +38,272 @@ extension FoodDB {
     /// Recherche d'un produit par code-barres dans Open Food Facts.
     /// Nom clair façon Yazio : catégorie en tête si absente (« Compote
     /// pomme pêche »), abréviations développées (SSA = sans sucres ajoutés).
-    static func clearName(_ raw: String, generic: String?, categories: [String]) -> String {
-        var name = raw.trimmingCharacters(in: .whitespaces)
-        if let g = generic?.trimmingCharacters(in: .whitespaces), g.count > name.count + 4 {
-            // Ne jamais perdre le nom du produit au profit de la seule
-            // dénomination générique : « Nutella » devenait « Pâte à
-            // tartiner aux noisettes et au cacao », sans le mot cherché,
-            // et le produit principal tombait derrière les biscuits et
-            // cookies de la même marque (capture build 111). Le nom
-            // reste en tête, la dénomination suit en précision :
-            // « Nutella, Pâte à tartiner aux noisettes et au cacao ».
-            // Formes normalisées entourées d'espaces : la comparaison
-            // se fait en mots entiers, pas en sous-chaîne.
-            let nName = normalizeFoodName(name)
-            let nGeneric = normalizeFoodName(g)
-            if nGeneric.contains(nName) {
-                name = g
-            } else if !nName.contains(nGeneric),
-                      name.contains(where: { $0.isLetter }),
-                      // Seulement derrière un nom court / nom de
-                      // marque (« Nutella ») : coller la dénomination
-                      // derrière un nom déjà descriptif (« Blanc de
-                      // Poulet - Doré au Four, Blanc de poulet de
-                      // qualité supérieure cuit et préparé en
-                      // salaison, doré au four ») le reléguait loin
-                      // derrière les génériques (capture 18/12).
-                      searchTokens(name).count <= 2 {
-                name = name + ", " + g
+    /// Mots collés connus pour séparer les noms en majuscules sans
+    /// espaces (« ECREMEORIGINE » → « écrémé origine », ensuite
+    /// l'origine marketing est retirée).
+    private static let gluedWords = ["producteurs", "responsable",
+        "solidaires", "solidaire", "tartiner", "noisettes", "chocolat",
+        "fromage", "compote", "biscuits", "yaourt", "poulet", "jambon",
+        "origine", "filiere", "france", "ecreme", "entier", "nature",
+        "demi", "lait", "bio"]
+    /// Slogans et mentions marketing retirés du nom affiché : ils ne
+    /// décrivent pas l'aliment (« origine France », « filière
+    /// responsable », « pour soutenir nos producteurs »…). Les
+    /// descripteurs utiles (bio, demi-écrémé, équitable, parfum,
+    /// variante) sont conservés.
+    private static let marketingPhrases: [[String]] = [
+        ["pour", "soutenir", "nos", "producteurs"],
+        ["soutenir", "nos", "producteurs"],
+        ["origine", "france"], ["filiere", "responsable"],
+        ["produit", "en", "france"], ["fabrique", "en", "france"],
+        ["elabore", "en", "france"], ["commerce", "equitable"],
+        ["nouvelle", "recette"], ["recette", "amelioree"],
+        ["format", "familial"], ["maxi", "format"],
+        ["solidaires"], ["solidaire"], ["nouveau"], ["nouvelle"],
+    ]
+    /// Accents restaurés pour les mots courants écrits sans accent
+    /// dans les fiches en majuscules (« DEMI ECREME »).
+    private static let accentRestore: [String: String] = [
+        "ecreme": "écrémé", "allege": "allégé", "proteine": "protéine",
+        "proteines": "protéines", "cereale": "céréale",
+        "cereales": "céréales", "legume": "légume", "legumes": "légumes",
+        "prepares": "préparés", "prepare": "préparé", "sucree": "sucrée",
+        "salee": "salée", "fume": "fumé", "fumee": "fumée",
+        "grille": "grillé", "grillee": "grillée", "poele": "poêlé",
+        "poelee": "poêlée", "rape": "râpé", "rapee": "râpée",
+        "hache": "haché", "hachee": "hachée", "seche": "séché",
+        "sechee": "séchée", "aromatise": "aromatisé",
+        "aromatisee": "aromatisée", "pasteurise": "pasteurisé",
+        "pasteurisee": "pasteurisée", "sterilise": "stérilisé",
+        "sterilisee": "stérilisée", "homogeneise": "homogénéisé",
+        "homogeneisee": "homogénéisée", "equitable": "équitable",
+    ]
+
+    /// Nettoie un nom de produit pour l'affichage : mots collés
+    /// séparés, marque dupliquée en préfixe retirée, slogans et
+    /// quantités d'emballage retirés, majuscules criardes ramenées
+    /// en casse normale, accents courants restaurés. Aucun mot
+    /// inventé : on ne fait que retirer et réécrire la casse.
+    static func cleanedProductName(_ raw: String, brand: String = "") -> String {
+        // Quantités d'emballage d'abord (« 50 cL », « 4x125g »),
+        // avant de séparer les mots collés qui les casseraient.
+        var work = raw
+        for pattern in [#"\b\d+\s*x\s*\d+\s*(?:cl|ml|kg|mg|g|l)\b"#,
+                        #"\d+(?:[.,]\d+)?\s*(?:cl|ml|kg|mg|g|l)\b"#] {
+            work = work.replacingOccurrences(
+                of: pattern, with: " ",
+                options: [.regularExpression, .caseInsensitive])
+        }
+        // Séparer les mots collés : minuscule→majuscule (« BioLAIT »),
+        // majuscules→mot capitalisé (« PRODUCTEURSFilière »),
+        // lettre↔chiffre (« responsable50 »).
+        var spaced = ""
+        let chars = Array(work)
+        for (idx, ch) in chars.enumerated() {
+            if idx > 0 {
+                let p = chars[idx - 1]
+                let next: Character? = idx + 1 < chars.count
+                    ? chars[idx + 1] : nil
+                if (p.isLowercase && ch.isUppercase)
+                    || (p.isUppercase && ch.isUppercase
+                        && next?.isLowercase == true)
+                    || (p.isLetter && ch.isNumber)
+                    || (p.isNumber && ch.isLetter) {
+                    spaced.append(" ")
+                }
+            }
+            spaced.append(ch)
+        }
+        // Jetons : ponctuation séparatrice, tiret et apostrophe
+        // internes conservés (« demi-écrémé », « l'ancienne »),
+        // fraction « 1/2 » et pourcentage « 0 % » conservés.
+        var tokens: [String] = []
+        for part in spaced.split(whereSeparator: { $0.isWhitespace }) {
+            var t = String(part).trimmingCharacters(
+                in: CharacterSet(charactersIn: ",;:()[]{}«»\"“”"))
+            if t.hasSuffix(".") && !t.dropLast().contains(".") {
+                t = String(t.dropLast())
+            }
+            if !t.isEmpty { tokens.append(t) }
+        }
+        // Longs mots en majuscules collés : segmentation par mots
+        // connus, seulement si elle couvre tout le jeton.
+        func segment(_ token: String) -> [String] {
+            let folded = normalizeFoodName(token)
+                .trimmingCharacters(in: .whitespaces)
+            guard token.count > 8, folded.count == token.count,
+                  token == token.uppercased() else { return [token] }
+            var rest = folded
+            var out: [String] = []
+            while !rest.isEmpty {
+                guard let w = gluedWords.first(where: { rest.hasPrefix($0) })
+                else { return [token] }
+                out.append(w)
+                rest = String(rest.dropFirst(w.count))
+            }
+            return out.count > 1 ? out : [token]
+        }
+        tokens = tokens.flatMap(segment)
+        func folded(_ t: String) -> String {
+            normalizeFoodName(t).trimmingCharacters(in: .whitespaces)
+        }
+        // Slogans marketing.
+        for phrase in marketingPhrases {
+            var i = 0
+            while i + phrase.count <= tokens.count {
+                if (0..<phrase.count).allSatisfy({
+                    folded(tokens[i + $0]) == phrase[$0]
+                }) {
+                    tokens.removeSubrange(i..<(i + phrase.count))
+                } else { i += 1 }
             }
         }
-        name = name.replacingOccurrences(of: " SSA", with: " sans sucres ajoutés")
-                   .replacingOccurrences(of: "SSa", with: "sans sucres ajoutés")
+        // Quantités d'emballage : « 50 cl », « 500ml » déjà séparé,
+        // « x12 », « lot de 4 ». Le pourcentage et la fraction
+        // (« 0 % », « 1/2 écrémé ») décrivent le produit : gardés.
+        let units: Set<String> = ["g", "kg", "mg", "ml", "cl", "l",
+            "gr", "gramme", "grammes", "litre", "litres"]
+        var kept: [String] = []
+        var i = 0
+        while i < tokens.count {
+            let f = folded(tokens[i])
+            let isNumber = !f.isEmpty && f.allSatisfy({ $0.isNumber })
+            if isNumber, i + 1 < tokens.count,
+               units.contains(folded(tokens[i + 1])) {
+                i += 2; continue
+            }
+            if (f == "x" || f == "lot" || f == "pack"), i + 1 < tokens.count,
+               folded(tokens[i + 1]).allSatisfy({ $0.isNumber }) {
+                i += 2; continue
+            }
+            if f.hasPrefix("x"), f.count > 1,
+               f.dropFirst().allSatisfy({ $0.isNumber }) {
+                i += 1; continue
+            }
+            kept.append(tokens[i]); i += 1
+        }
+        tokens = kept
+        // Marque dupliquée en préfixe (« Auchan Bio lait… », marque
+        // Auchan affichée à part). Jamais si le nom EST la marque
+        // (« Nutella », « Coca-Cola » : il ne resterait rien).
+        // Seulement si ce qui suit est un nom d'aliment générique :
+        // « Monster Energy », « Coca-Cola Zéro » gardent leur marque,
+        // elle fait partie du nom du produit.
+        let genericHeads: Set<String> = ["bio", "lait", "yaourt",
+            "fromage", "compote", "jus", "biscuits", "pate", "pain",
+            "riz", "soupe", "confiture", "beurre", "creme", "poulet",
+            "jambon", "thon", "saumon", "cafe", "the", "chocolat",
+            "cereales", "muesli"]
+        let brandTokens = searchTokens(brand)
+        if !brandTokens.isEmpty,
+           tokens.count >= brandTokens.count + 2,
+           (0..<brandTokens.count).allSatisfy({
+               folded(tokens[$0]) == brandTokens[$0]
+           }),
+           genericHeads.contains(folded(tokens[brandTokens.count])) {
+            tokens.removeFirst(brandTokens.count)
+        }
+        // « SSA » développé, « demi écrémé » et « 1/2 écrémé »
+        // harmonisés, accents courants restaurés.
+        var words: [String] = []
+        var j = 0
+        while j < tokens.count {
+            let f = folded(tokens[j])
+            if f == "ssa" {
+                words += ["sans", "sucres", "ajoutés"]; j += 1; continue
+            }
+            if (f == "demi" || tokens[j] == "1/2"), j + 1 < tokens.count,
+               folded(tokens[j + 1]) == "ecreme" {
+                words.append("demi-écrémé"); j += 2; continue
+            }
+            words.append(accentRestore[f] ?? tokens[j]); j += 1
+        }
+        // « Bio lait… » → « Lait… bio » : le descripteur suit le nom.
+        if words.count > 2, folded(words[0]) == "bio" {
+            words.removeFirst()
+            if !words.contains(where: { folded($0) == "bio" }) {
+                words.append("bio")
+            }
+        }
+        // Casse : les mots tout en majuscules redescendent en
+        // minuscules (sauf sigles courts : UHT, AB…), première
+        // lettre en majuscule. Les noms déjà en casse normale
+        // (« Blanc de Poulet - Doré au Four ») sont conservés.
+        words = words.map { w in
+            let letters = w.filter { $0.isLetter }
+            if letters.count > 3, w == w.uppercased() {
+                return w.lowercased()
+            }
+            return w
+        }
+        // Doublons consécutifs (« lait lait »).
+        var deduped: [String] = []
+        for w in words where deduped.last.map({ folded($0) }) != folded(w) {
+            deduped.append(w)
+        }
+        var result = deduped.joined(separator: " ")
+            .replacingOccurrences(of: " - ", with: " ")
+        if let first = result.first, first.isLowercase {
+            result = first.uppercased() + result.dropFirst()
+        }
+        return result
+    }
+
+    /// Nom affiché d'un produit de marque, façon Yazio : le nom
+    /// générique propre est préféré quand le nom brut est un pavé
+    /// marketing (« Auchan BioLAIT DEMI ECREMEORIGINE FRANCE
+    /// SOLIDAIRES…50 cL » → « Lait équitable demi-écrémé », marque
+    /// Auchan Bio à part) ; un nom court de marque garde sa
+    /// dénomination en précision (« Nutella, Pâte à tartiner… ») ;
+    /// un nom déjà descriptif et propre est conservé tel quel
+    /// (« Blanc de Poulet Doré au Four »). Le nettoyage a lieu à
+    /// l'ingestion (recherche et scan), jamais par frappe, et le
+    /// nom d'origine reste cherchable via `searchAliases`.
+    static func clearName(_ raw: String, generic: String?,
+                          categories: [String],
+                          brand: String = "") -> String {
+        let rawClean = cleanedProductName(raw, brand: brand)
+        var name = rawClean
+        if let g = generic?.trimmingCharacters(in: .whitespaces),
+           !g.isEmpty {
+            let genClean = cleanedProductName(g, brand: brand)
+            let nRaw = normalizeFoodName(rawClean)
+            let nGen = normalizeFoodName(genClean)
+            let rawTokens = searchTokens(rawClean)
+            let genTokens = searchTokens(genClean)
+            let overlap = Set(rawTokens).intersection(genTokens)
+                .subtracting(["de", "du", "des", "a", "au", "aux", "et",
+                              "la", "le", "les", "en"])
+            let letters = raw.filter { $0.isLetter }
+            let upperRatio = letters.isEmpty ? 0
+                : Double(letters.filter { $0.isUppercase }.count)
+                    / Double(letters.count)
+            let rawDirty = raw.count > 48 || searchTokens(raw).count > 7
+                || upperRatio > 0.5
+            if nGen.contains(nRaw), genClean.count > rawClean.count {
+                name = genClean
+            } else if rawDirty, genTokens.count >= 2,
+                      genClean.count <= rawClean.count + 12, !overlap.isEmpty {
+                // Pavé marketing : le générique propre gagne, le
+                // descripteur bio du nom brut est conservé s'il
+                // n'est ni dans le générique ni dans la marque.
+                name = genClean
+                if searchTokens(raw).contains("bio"),
+                   !genTokens.contains("bio"),
+                   !searchTokens(brand).contains("bio") {
+                    name += " bio"
+                }
+            } else if !nRaw.contains(nGen),
+                      rawClean.contains(where: { $0.isLetter }),
+                      // Seulement derrière un nom court / nom de
+                      // marque (« Nutella ») : coller la dénomination
+                      // derrière un nom déjà descriptif le reléguait
+                      // loin derrière les génériques (capture 18/12).
+                      rawTokens.count <= 2,
+                      genClean.count > rawClean.count + 4 {
+                name = rawClean + ", " + genClean
+            }
+        }
         let map = ["Compotes": "Compote", "Yaourts": "Yaourt", "Fromages blancs": "Fromage blanc",
                    "Biscuits": "Biscuits", "Céréales": "Céréales", "Jus de fruits": "Jus",
                    "Soupes": "Soupe", "Plats préparés": "Plat préparé", "Barres": "Barre",
@@ -79,7 +314,7 @@ extension FoodDB {
                 break
             }
         }
-        return name
+        return name.isEmpty ? raw.trimmingCharacters(in: .whitespaces) : name
     }
 
     static func barcode(_ code: String) async throws -> OFFResult? {
@@ -87,7 +322,7 @@ extension FoodDB {
         if let cached = await FoodResultCache.shared.barcode(cacheKey) {
             return cached
         }
-        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,pnns_groups_2_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nutrition_grades,nova_group,ecoscore_grade,allergens_tags,traces_tags,additives_tags,labels_tags,ingredients_analysis_tags")!)
+        var r = URLRequest(url: URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),generic_name,categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,pnns_groups_2_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nutrition_grades,nova_group,ecoscore_grade,allergens_tags,traces_tags,additives_tags,labels_tags,ingredients_analysis_tags")!)
         r.timeoutInterval = 12
         r.setValue("Assiette/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         let (d, _) = try await URLSession.shared.data(for: r)
@@ -106,14 +341,19 @@ extension FoodDB {
         // Nutriments détaillés (batch 9) : Open Food Facts les donne en g/100 g ;
         // conversion en mg (× 1 000) ou µg (× 1 000 000) selon le champ Macros.
         // Champ absent = inconnu (nil). L'eau n'est pas fournie par OFF.
-        let name = clearName(p["product_name_\(FoodCountry.offLanguage)"] as? String ?? p["product_name"] as? String ?? "Produit", generic: p["generic_name_\(FoodCountry.offLanguage)"] as? String, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [])
+        let rawName = p["product_name_\(FoodCountry.offLanguage)"] as? String ?? p["product_name"] as? String ?? "Produit"
+        let genericName = p["generic_name_\(FoodCountry.offLanguage)"] as? String ?? p["generic_name"] as? String
+        // Marque d'abord : le nettoyage du nom retire la marque
+        // dupliquée en préfixe et préfère « Auchan Bio » à « Auchan »
+        // quand le produit est bio.
+        let brand = displayBrand((p["brands"] as? String ?? "").components(separatedBy: ","), query: rawName, productName: rawName)
+        let name = clearName(rawName, generic: genericName, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [], brand: brand)
         // Valeurs du produit préparé : le dire dans le nom, pour que les
         // grammes saisis soient ceux du plat/boisson préparé, pas du sec.
         let displayName = preparedOnly && !name.lowercased().contains("prépar") ? name + " (préparé)" : name
         let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
             ?? Double(p["serving_quantity"] as? String ?? "")
         let servingUnit = p["serving_quantity_unit"] as? String ?? "g"
-        let brand = displayBrand((p["brands"] as? String ?? "").components(separatedBy: ","), query: name, productName: name)
         // Portion en ml/cl/l convertie (Ciao Energy 250 ml,
         // Celsius 355 ml), pas seulement en grammes.
         let cats = productCategories(p, name: displayName, brand: brand)
@@ -139,7 +379,8 @@ extension FoodDB {
                                         vitaminK: v("vitamin-k_100g").map { $0 * 1_000_000 }),
                          portionGrams: portion,
                          popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0,
-                         categories: cats, info: productInfo(p))
+                         categories: cats, info: productInfo(p),
+                         searchAliases: rawName + " " + (genericName ?? ""))
         await FoodResultCache.shared.storeBarcode(cacheKey, result)
         return result
     }
@@ -355,6 +596,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 
