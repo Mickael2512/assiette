@@ -391,7 +391,8 @@ struct EditEntryView: View {
 
     /// Une décimale à la française (« 45,2 »).
     func fr1(_ v: Double) -> String {
-        String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+        // Une décimale, séparateur de la langue de l'appareil.
+        Macros.decimal1(v)
     }
 
     func save() {

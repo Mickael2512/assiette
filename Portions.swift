@@ -1689,6 +1689,7 @@ private let drinkNameKeywords: [(DrinkKind, [String])] = [
               "apfelsaft", "orangensaft", "fruchtsaft", "汁"]),
     (.smoothie, ["smoothie", "milkshake", "batido", "frullato", "lassi",
                  "ayran", "kefir", "kéfir", "yaourt a boire",
+                 "skyr a boire", "drinking skyr",
                  "yaourt à boire", "drinking yogurt", "protein shake",
                  "meal replacement", "nutrition shake", "bubble tea",
                  "iced coffee", "cafe glace", "café glacé", "cold brew",
@@ -1728,8 +1729,14 @@ private let drinkCategoryKeywords: [(DrinkKind, [String])] = [
     (.canned, ["energy-drink", "carbonated-drink", "soda", "cola",
                "iced-tea", "beer", "cider", "kombucha", "lemonade"]),
     (.juice, ["fruit-juice", "vegetable-juice", "juice", "nectar"]),
-    (.milk, ["milk", "plant-based-beverage", "flavoured-milk",
-             "chocolate-milk"]),
+    // Pas de « milk » nu : la catégorie « fermented-milk-products »
+    // des yaourts et skyrs contient ce mot et les classait boissons
+    // (capture Skyr Danone 19/12 : détail « Pour 100 ml », sucres
+    // jugés aux seuils boisson). Le lait se reconnaît au nom
+    // (« lait », « milk ») et aux catégories de laits à boire.
+    (.milk, ["cow-milks", "flavoured-milks", "chocolate-milks",
+             "plant-based-beverages", "milk-beverages",
+             "oat-milks", "almond-milks", "soy-milks"]),
     (.water, ["water"]),
     (.hot, ["coffee", "tea", "herbal-tea", "hot-chocolate", "cocoa-drink", "hot-drink"]),
     (.wine, ["wine", "champagne", "sparkling-wine", "sake"]),
@@ -1745,6 +1752,7 @@ private let drinkCategoryKeywords: [(DrinkKind, [String])] = [
 /// classés boisson (« chocolat au lait », « lait concentré »,
 /// « café en grains », yaourt à la cuillère, capsules…).
 private let drinkExclusions = ["yaourt", "yogurt", "yoghurt", "joghurt",
+    "skyr", "petit suisse", "faisselle", "cottage cheese",
     "lait fermente", "fromage blanc", "chocolat au lait", "milk chocolate",
     "lait concentre", "condensed milk", "lait en poudre", "milk powder",
     "powdered milk", "cafe en grains", "cafe en grain", "grains de cafe",
@@ -1812,6 +1820,7 @@ private func drinkKindUncached(for foodName: String, brand: String = "",
     let brandWords = FoodNameWords(brand)
     // Boissons qui contiennent un mot d'exclusion mais se boivent.
     let drinkableExceptions = ["yaourt a boire", "yaourt à boire",
+        "skyr a boire", "skyr à boire", "drinking skyr",
         "drinking yogurt", "chocolat chaud", "hot chocolate",
         "lait chocolate", "chocolate milk", "protein shake",
         "the glace", "thé glacé", "cafe glace", "café glacé",

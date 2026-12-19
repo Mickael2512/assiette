@@ -295,6 +295,11 @@ struct OFFResult: Identifiable {
     /// complètes et plausibles sont reconnues par
     /// `FoodDB.isVerified`, ce drapeau ne marque que l'embarqué.
     var verified = false
+    /// Code-barres exact d'une fiche classique embarquée contrôlée
+    /// sur l'emballage (Skyr nature Danone 3033492056641, capture
+    /// 19/12) : au scan, elle prime sur la fiche en ligne du même
+    /// code, dont les valeurs peuvent être périmées. Jamais affiché.
+    var barcode: String = ""
     var isVerified: Bool { FoodDB.isVerified(self) }
 }
 
@@ -725,6 +730,29 @@ enum FoodDB {
         return false
     }
 
+    /// Énergie déclarée cohérente avec les macros, condition de la
+    /// coche sur tous les chemins (recherche, scan, favoris,
+    /// récents) et toutes les provenances. Capture Skyr Danone
+    /// 19/12 : fiche scannée cochée à 41 kcal pour P 9,0 / L 0,1 /
+    /// G 3,4, soit 50,5 kcal recalculées et 51 sur l'emballage —
+    /// l'ancien seuil (écart ≤ max(25 kcal, 30 %)) laissait passer
+    /// 20 % d'erreur, la coche ne promettait plus rien.
+    /// Seuil : écart ≤ max(6 kcal, 12 % de la plus grande des deux
+    /// énergies). Le plancher de 6 kcal absorbe les arrondis
+    /// d'étiquette et les très faibles énergies (vrais zéro/light
+    /// à macros quasi nulles : écart de 1 à 3 kcal, toujours
+    /// cochables ; le faux Coca classique à 1 kcal reste bloqué
+    /// par l'audit 0/1 kcal et, macros du classique présentes,
+    /// par un écart de ~41 kcal). Les 12 % absorbent les facteurs
+    /// d'Atwater spécifiques (fruits, légumes) sans laisser passer
+    /// une fiche périmée. Fibres et alcool comptés quand connus.
+    static func energyCoherent(_ m: Macros) -> Bool {
+        let macroKcal = 4 * m.p + 9 * m.l + 4 * m.g
+            + 2 * (m.fibers ?? 0) + 7 * (m.alcohol ?? 0)
+        return abs(m.kcal - macroKcal)
+            <= max(6, 0.12 * max(m.kcal, macroKcal))
+    }
+
     /// Coche « vérifié » façon Yazio, sans afficher la source :
     /// bases officielles embarquées (drapeau `verified`), portions
     /// du quotidien contrôlées par nos soins, et fiches en ligne
@@ -734,11 +762,13 @@ enum FoodDB {
     /// avec les macros, popularité réelle et portion ou scores
     /// connus. Une fiche invraisemblable (Coca-Cola Cherry à
     /// 469 kcal la canette, classique à 1 kcal) n'a jamais la
-    /// coche, même si elle est complète par ailleurs.
+    /// coche, même si elle est complète par ailleurs, et une fiche
+    /// incohérente en énergie non plus, embarquée ou non.
     static func isVerified(_ r: OFFResult) -> Bool {
         if implausibleValues(name: r.name, brand: r.brand,
                              categories: r.categories,
                              per100: r.per100) { return false }
+        if !energyCoherent(r.per100) { return false }
         if r.verified { return true }
         if r.source == "Simple" || r.source == "Fast-food" { return true }
         let m = r.per100
@@ -748,11 +778,8 @@ enum FoodDB {
         let detailed = [m.sugars, m.fibers, m.saturatedFat, m.salt,
                         m.sodium].compactMap { $0 }.count
         guard detailed >= 3 else { return false }
-        let macroKcal = 4 * m.p + 9 * m.l + 4 * m.g
-            + 2 * (m.fibers ?? 0) + 7 * (m.alcohol ?? 0)
-        if m.kcal < 10 { return macroKcal <= 25 }
-        guard m.p + m.l + m.g > 0 else { return false }
-        return abs(m.kcal - macroKcal) <= max(25, m.kcal * 0.3)
+        guard m.p + m.l + m.g > 0 || m.kcal < 10 else { return false }
+        return true
     }
 
     /// Déduplication des résultats : même produit sous des variantes

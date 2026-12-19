@@ -413,11 +413,16 @@ struct FoodInfoView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Valeur du détail, séparateur décimal de la langue de
+    /// l'appareil (virgule FR, point EN) : deux décimales sous
+    /// 1 g (sel 0,09), une au-delà (sucres 3,4).
     static func fr(_ v: Double) -> String {
-        let s = v < 1
-            ? String(format: "%.2f", v)
-            : String(format: "%.1f", v)
-        return s.replacingOccurrences(of: ".", with: ",")
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = v < 1 ? 2 : 1
+        f.maximumFractionDigits = v < 1 ? 2 : 1
+        f.locale = Locale.current
+        return f.string(from: NSNumber(value: v)) ?? "0"
     }
 }
 

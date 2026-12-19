@@ -217,7 +217,28 @@ struct Macros: Codable, Hashable {
                vitaminE: vitaminE.map { $0 * f },
                vitaminK: vitaminK.map { $0 * f })
     }
+    /// Ligne compacte des listes de résultats : entiers, lisibilité
+    /// d'abord (capture Skyr 19/12 : le détail, lui, a les virgules).
     var line: String { "\(Int(kcal.rounded())) kcal · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
+
+    /// Nombre à une décimale, séparateur de la langue de l'appareil
+    /// (virgule en français, point en anglais) : « 9,0 » / « 9.0 ».
+    static func decimal1(_ v: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 1
+        f.maximumFractionDigits = 1
+        f.locale = Locale.current
+        return f.string(from: NSNumber(value: sane(v))) ?? "0"
+    }
+
+    /// Ligne du détail produit (fiche dépliée, ligne quantité) :
+    /// macros à une décimale comme sur l'emballage, pour que
+    /// « L 0 » ne masque plus un vrai 0,1 g (capture Skyr Danone
+    /// 19/12 : emballage P 9,0 · L 0,1 · G 3,4).
+    var lineDetailed: String {
+        "\(Int(kcal.rounded())) kcal · P \(Self.decimal1(p)) · L \(Self.decimal1(l)) · G \(Self.decimal1(g))"
+    }
 }
 
 /// Sexe de l'utilisateur (formule de Mifflin-St Jeor).

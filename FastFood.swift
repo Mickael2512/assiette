@@ -166,6 +166,14 @@ enum FastFood {
         OFFResult(name: "L'Ours d'Or", brand: "Haribo", per100: Macros(kcal: 343, p: 6.9, l: 0.5, g: 77, sugars: 46, saturatedFat: 0.1, salt: 0.07), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
         OFFResult(name: "Happy Cola", brand: "Haribo", per100: Macros(kcal: 335, p: 6.3, l: 0.5, g: 76, sugars: 45, saturatedFat: 0.1, salt: 0.18), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
         OFFResult(name: "Chamallows", brand: "Haribo", per100: Macros(kcal: 333, p: 3.5, l: 0.5, g: 80, sugars: 68, saturatedFat: 0.1, salt: 0.02), source: "Classiques", portionGrams: 25, categories: ["Bonbons"], verified: true),
+        // Skyr nature Danone, valeurs relevées sur l'emballage de
+        // Mickaël le 19/12/2026 (215 kJ / 51 kcal pour 100 g) : la
+        // fiche en ligne du même code-barres affichait 41 kcal,
+        // incohérents avec ses propres macros (50,5 recalculées),
+        // et portait pourtant la coche. Embarqué et vérifié,
+        // portion pot de 100 g ; au scan de ce code exact, cette
+        // fiche prime sur celle en ligne. Provenance jamais affichée.
+        OFFResult(name: "Skyr nature", brand: "Danone", per100: Macros(kcal: 51, p: 9.0, l: 0.1, g: 3.4, sugars: 3.4, saturatedFat: 0.1, salt: 0.09), source: "Classiques", portionGrams: 100, categories: ["Yaourts", "Skyr"], verified: true, barcode: "3033492056641"),
     ]
 
     /// Même classement que la base générique : exact/simple d'abord,

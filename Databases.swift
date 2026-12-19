@@ -332,7 +332,33 @@ extension FoodDB {
         return name.isEmpty ? raw.trimmingCharacters(in: .whitespaces) : name
     }
 
+    /// Scan code-barres : une fiche classique embarquée contrôlée
+    /// sur l'emballage pour ce code exact prime sur la fiche en
+    /// ligne (Skyr nature Danone, capture 19/12 : 41 kcal en ligne
+    /// contre 51 sur l'emballage). Scores et catégories de la fiche
+    /// en ligne sont conservés quand elle répond ; hors-ligne, la
+    /// fiche embarquée répond seule. Jamais de source affichée.
     static func barcode(_ code: String) async throws -> OFFResult? {
+        let digits = code.filter { $0.isNumber }
+        if let classic = FastFood.rows.first(where: {
+            !$0.barcode.isEmpty && $0.barcode == digits
+        }) {
+            var result = classic
+            result.categories = mergedFoodCategories(
+                result.categories, name: result.name, brand: result.brand)
+            if let online = (try? await barcodeOnline(code)) ?? nil {
+                result.info = online.info
+                result.popularity = online.popularity
+                result.categories = mergedFoodCategories(
+                    result.categories + online.categories,
+                    name: result.name, brand: result.brand)
+            }
+            return result
+        }
+        return try await barcodeOnline(code)
+    }
+
+    private static func barcodeOnline(_ code: String) async throws -> OFFResult? {
         let cacheKey = FoodCountry.offLanguage + "|" + code
         if let cached = await FoodResultCache.shared.barcode(cacheKey) {
             return cached

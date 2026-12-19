@@ -1296,7 +1296,9 @@ struct AddFoodView: View {
             Stepper("", value: $qty, in: unit.range, step: unit.step)
                 .labelsHidden()
         }
-        Text("\(Int(portionGrams(for: p).rounded())) g · \(portionMacros(for: p).line)")
+        // Détail fiche dépliée : macros à une décimale comme sur
+        // l'emballage (capture Skyr 19/12), listes en entiers.
+        Text("\(Int(portionGrams(for: p).rounded())) g · \(portionMacros(for: p).lineDetailed)")
             .font(.inter(.caption)).foregroundStyle(Palette.muted)
         // Zone tactile propre obligatoire : en-tête accordéon et
         // fiche dépliée partagent la même ligne de Form, et un
