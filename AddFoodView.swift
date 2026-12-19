@@ -1188,7 +1188,7 @@ struct AddFoodView: View {
                     .font(.inter(.body))
                     .onSubmit(go)
                 if !text.isEmpty {
-                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }.accessibilityLabel("Effacer la recherche")
+                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }.buttonStyle(.plain).accessibilityLabel("Effacer la recherche")
                 }
             }
             Button(mode == 0 ? "Rechercher" : "Estimer", action: go).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -1298,7 +1298,18 @@ struct AddFoodView: View {
         }
         Text("\(Int(portionGrams(for: p).rounded())) g · \(portionMacros(for: p).line)")
             .font(.inter(.caption)).foregroundStyle(Palette.muted)
-        Button("Ajouter \(splitName(p.name).short)") {
+        // Zone tactile propre obligatoire : en-tête accordéon et
+        // fiche dépliée partagent la même ligne de Form, et un
+        // bouton au style par défaut y rend toute la ligne
+        // tappable — un tap sur « Ajouter » déclenchait aussi
+        // l'en-tête, qui refermait la fiche avant l'ajout, et le
+        // garde ci-dessous bloquait alors l'ajout légitime
+        // (capture Beurre 18/12 23h33 : menu réduit, rien au
+        // journal). Même mécanisme, dans l'autre sens, que le
+        // tap de fermeture qui déclenchait « Ajouter » à zéro
+        // (Coca/lait). En .borderless, chaque bouton de la ligne
+        // ne répond qu'à son propre tap.
+        Button {
             // Fermeture de l'accordéon : le tap qui replie la fiche
             // ne doit pas ajouter (ni déclencher l'alerte valeurs
             // inconnues avec des macros retombées à zéro parce que
@@ -1311,7 +1322,14 @@ struct AddFoodView: View {
                      brand: p.brand, categories: p.categories,
                      portionGrams: p.portionGrams, info: p.info),
                 known: macros)
+        } label: {
+            Text("Ajouter \(splitName(p.name).short)")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Palette.primary)
     }
 
     /// Bouton + d'ajout rapide, façon Yazio.
@@ -1392,13 +1410,18 @@ struct AddFoodView: View {
                     VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Button { pickFavorite(f) } label: {
-                            VStack(alignment: .leading) {
-                                Text(displayName(f.name, brand: f.brand ?? "")).font(.inter(.body, .medium)).foregroundStyle(.primary)
-                                Text(f.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading) {
+                                    Text(displayName(f.name, brand: f.brand ?? "")).font(.inter(.body, .medium)).foregroundStyle(.primary)
+                                    Text(f.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
+                                }
+                                Spacer()
+                                accordionChevron(rowID: "fav:\(f.id)")
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        Spacer()
-                        accordionChevron(rowID: "fav:\(f.id)")
+                        .buttonStyle(.borderless)
                         Text("\(Int(f.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
                         Button {
                             if pickedRowID == "fav:\(f.id)" { picked = nil; pickedRowID = nil }
@@ -1430,6 +1453,7 @@ struct AddFoodView: View {
                                                portionGrams: cf.portionGrams,
                                                categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? "")))
                         } label: {
+                            HStack(spacing: 8) {
                             VStack(alignment: .leading) {
                                 Text(cf.name).font(.inter(.body)).foregroundStyle(.primary)
                                 if let brand = cf.brand, !brand.isEmpty {
@@ -1441,9 +1465,13 @@ struct AddFoodView: View {
                                                            categories: mergedFoodCategories(cf.categories ?? [], name: cf.name, brand: cf.brand ?? ""))))
                                     .font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
+                            Spacer()
+                            accordionChevron(rowID: "custom:\(cf.id)")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        Spacer()
-                        accordionChevron(rowID: "custom:\(cf.id)")
+                        .buttonStyle(.borderless)
                         starButton(name: cf.name, source: "Mes aliments",
                                    fav: FavFood(name: cf.name, detail: "100 g", m: cf.per100, source: "Mes aliments",
                                                 brand: cf.brand,
@@ -1514,6 +1542,7 @@ struct AddFoodView: View {
             HStack {
                 Button { togglePick(rowID: "hit:\(h.id)", result: h) } label: {
                     let parts = splitName(h.name)
+                    HStack(spacing: 8) {
                     VStack(alignment: .leading) {
                         HStack(spacing: 5) {
                             Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
@@ -1527,9 +1556,13 @@ struct AddFoodView: View {
                         }
                         Text(hitSubtitle(h)).font(.inter(.caption)).foregroundStyle(Palette.muted)
                     }
+                    Spacer()
+                    accordionChevron(rowID: "hit:\(h.id)")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                Spacer()
-                accordionChevron(rowID: "hit:\(h.id)")
+                .buttonStyle(.borderless)
                 starButton(name: h.name, source: h.source,
                            fav: favorite(for: h))
                 plusButton { quickAdd(h) }
@@ -1685,6 +1718,7 @@ struct CustomFoodForm: View {
         }
     }
 }
+
 
 
 
