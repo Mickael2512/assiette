@@ -55,6 +55,9 @@ struct AddFoodView: View {
     /// journal jamais réécrit) et fiche en cours de correction.
     @State private var correctionStore = CorrectionStore.shared
     @State private var correctionTarget: OFFResult?
+    /// Aliment personnalisé en cours d'envoi anonyme depuis sa
+    /// fiche « Mes aliments » (confirmation avant tout envoi).
+    @State private var customFoodToSend: CustomFood?
 
     init(meal: Meal, day: Date) {
         self.day = day
@@ -1144,6 +1147,27 @@ struct AddFoodView: View {
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
             .fullScreenCover(isPresented: $scanning) { ScannerSheet { code in scanning = false; lookup(code) } }
             .sheet(isPresented: $showingCreateFood) { CustomFoodForm() }
+            .confirmationDialog(
+                "Envoyer cet aliment de façon anonyme ?",
+                isPresented: Binding(
+                    get: { customFoodToSend != nil },
+                    set: { if !$0 { customFoodToSend = nil } }),
+                titleVisibility: .visible) {
+                Button("Envoyer de façon anonyme") {
+                    if let food = customFoodToSend {
+                        Task { @MainActor in
+                            await correctionStore
+                                .submitCustomFood(food)
+                        }
+                    }
+                    customFoodToSend = nil
+                }
+                Button("Annuler", role: .cancel) {
+                    customFoodToSend = nil
+                }
+            } message: {
+                Text("Seuls le nom, la marque, la catégorie, la portion et les valeurs de cet aliment seront envoyés, sans compte ni identifiant. Nous le vérifierons avant de l'intégrer pour tout le monde.")
+            }
             .sheet(item: $correctionTarget) { target in
                 CorrectionFormView(
                     original: target.restoringPreCorrection(),
@@ -1471,6 +1495,56 @@ struct AddFoodView: View {
         }
     }
 
+    /// Bas de fiche d'un aliment personnalisé : état de l'envoi
+    /// anonyme, ou bouton pour l'envoyer (aussi après un refus).
+    /// Bouton .borderless comme « Ajouter » : tap propre dans
+    /// l'accordéon, sans replier la fiche.
+    @ViewBuilder func customFoodSubmissionRow(
+        _ cf: CustomFood) -> some View {
+        let submission = correctionStore.submission(
+            forCustomFood: cf.id)
+        if let submission, submission.sendState != .rejected {
+            Label(customFoodSubmissionText(submission.sendState),
+                  systemImage: "paperplane.circle.fill")
+                .font(.inter(.footnote))
+                .foregroundStyle(Palette.primary)
+        } else {
+            if submission != nil {
+                Label(customFoodSubmissionText(.rejected),
+                      systemImage: "paperplane.circle")
+                    .font(.inter(.footnote))
+                    .foregroundStyle(Palette.coral)
+            }
+            Button {
+                if pickedRowID != "custom:\(cf.id)" { return }
+                customFoodToSend = cf
+            } label: {
+                Label("Envoyer cet aliment de façon anonyme",
+                      systemImage: "paperplane")
+                    .font(.inter(.footnote))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Palette.muted)
+        }
+    }
+
+    func customFoodSubmissionText(
+        _ state: CorrectionSendState) -> String {
+        switch state {
+        case .localOnly:
+            return String(localized: "Aliment sur ton téléphone, non envoyé")
+        case .pending:
+            return String(localized: "Envoi anonyme en attente")
+        case .sent:
+            return String(localized: "Aliment envoyé de façon anonyme pour vérification")
+        case .rejected:
+            return String(localized: "Envoi refusé, aliment conservé sur ton téléphone")
+        }
+    }
+
     /// Bouton + d'ajout rapide, façon Yazio.
     func plusButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -1627,6 +1701,9 @@ struct AddFoodView: View {
                         }
                     }
                     expandedQuantity(rowID: "custom:\(cf.id)")
+                    if pickedRowID == "custom:\(cf.id)" {
+                        customFoodSubmissionRow(cf)
+                    }
                     }
                 }
                 .onDelete { offsets in
@@ -1634,6 +1711,8 @@ struct AddFoodView: View {
                         if pickedRowID == "custom:\(customMatches[i].id)" {
                             picked = nil; pickedRowID = nil
                         }
+                        correctionStore.removeCustomFoodSubmission(
+                            customMatches[i].id)
                         store.removeCustomFood(customMatches[i].id)
                     }
                 }
@@ -1797,6 +1876,7 @@ struct AddFoodView: View {
 struct CustomFoodForm: View {
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
+    @State private var correctionStore = CorrectionStore.shared
     @State private var name = ""
     @State private var brand = ""
     @State private var categoryTag = ""
@@ -1805,6 +1885,12 @@ struct CustomFoodForm: View {
     @State private var p = ""
     @State private var l = ""
     @State private var g = ""
+    /// Envoi anonyme optionnel, désactivé la première fois,
+    /// dernier choix reproposé visible comme pour les
+    /// corrections. Rien ne part sans activation explicite.
+    @State private var sendAnonymous = false
+    @State private var saving = false
+    @State private var savedState: CorrectionSendState?
     var valid: Bool {
         let k = Double(kcal.replacingOccurrences(of: ",", with: ".")) ?? 0
         return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1818,9 +1904,33 @@ struct CustomFoodForm: View {
         let v = Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0
         return v.isFinite ? min(max(v, 0), 10000) : 0
     }
+    /// Aliment tel qu'il sera enregistré (et, si l'envoi est
+    /// activé, tel qu'il sera transmis : rien d'autre).
+    var candidate: CustomFood {
+        let cleanName = name.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        let cleanBrand = brand.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        let portionGrams = num(portion)
+        return CustomFood(
+            name: cleanName,
+            per100: Macros(kcal: num(kcal), p: num(p),
+                           l: num(l), g: num(g)),
+            brand: cleanBrand.isEmpty ? nil : cleanBrand,
+            categories: mergedFoodCategories(
+                categoryTag.isEmpty ? [] : [categoryTag],
+                name: cleanName, brand: cleanBrand),
+            portionGrams: portionGrams > 0 ? portionGrams : nil)
+    }
+    var canSend: Bool {
+        CorrectionStore.canSubmitCustomFood(candidate)
+    }
     var body: some View {
         NavigationStack {
             Form {
+                if let savedState {
+                    confirmationSection(savedState)
+                } else {
                 Section("Aliment") {
                     TextField("Nom (ex. sauce maison)", text: $name)
                     TextField("Marque (optionnel)", text: $brand)
@@ -1838,57 +1948,82 @@ struct CustomFoodForm: View {
                     TextField("Lipides (g)", text: $l).keyboardType(.decimalPad)
                     TextField("Glucides (g)", text: $g).keyboardType(.decimalPad)
                 }
+                Section {
+                    Toggle("Envoyer aussi cet aliment de façon anonyme",
+                           isOn: $sendAnonymous)
+                    Text("Si tu l'envoies, nous le vérifierons avant de l'intégrer pour tout le monde. L'envoi ne contient que cet aliment et ses valeurs : aucun compte, aucun identifiant, rien qui permette de te reconnaître.")
+                        .font(.inter(.footnote))
+                        .foregroundStyle(Palette.muted)
+                    if sendAnonymous && valid && !canSend {
+                        Text("Ces valeurs ne peuvent pas être envoyées telles quelles (calories et macros pour 100 g à vérifier) : l'aliment restera sur ton téléphone.")
+                            .font(.inter(.footnote))
+                            .foregroundStyle(Palette.coral)
+                    }
+                }
+                }
             }
             .navigationTitle("Nouvel aliment").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer") {
-                        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let cleanBrand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let portionGrams = num(portion)
-                        store.addCustomFood(CustomFood(
-                            name: cleanName,
-                            per100: Macros(kcal: num(kcal), p: num(p), l: num(l), g: num(g)),
-                            brand: cleanBrand.isEmpty ? nil : cleanBrand,
-                            categories: mergedFoodCategories(
-                                categoryTag.isEmpty ? [] : [categoryTag],
-                                name: cleanName, brand: cleanBrand),
-                            portionGrams: portionGrams > 0 ? portionGrams : nil))
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(savedState == nil
+                           ? LocalizedStringKey("Annuler")
+                           : LocalizedStringKey("Terminé")) {
                         dismiss()
-                    }.disabled(!valid)
+                    }
                 }
+                if savedState == nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Enregistrer") { save() }
+                            .disabled(!valid || saving)
+                    }
+                }
+            }
+            .onAppear {
+                sendAnonymous = UserDefaults.standard.bool(
+                    forKey: CorrectionStore.sendChoiceKey)
             }
         }
     }
+
+    @ViewBuilder private func confirmationSection(
+        _ state: CorrectionSendState) -> some View {
+        Section {
+            Label("Merci, ton aliment est enregistré sur ton téléphone.",
+                  systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Palette.primary)
+            switch state {
+            case .sent:
+                Text("Il a été envoyé de façon anonyme pour vérification. S'il est validé, il profitera à tout le monde.")
+                    .font(.inter(.footnote))
+                    .foregroundStyle(Palette.muted)
+            case .pending:
+                Text("L'envoi anonyme est en attente : il partira tout seul dès que la connexion le permettra. Ton aliment est déjà utilisable ici.")
+                    .font(.inter(.footnote))
+                    .foregroundStyle(Palette.muted)
+            case .localOnly, .rejected:
+                Text("L'envoi n'a pas été accepté, mais ton aliment reste enregistré sur ton téléphone.")
+                    .font(.inter(.footnote))
+                    .foregroundStyle(Palette.muted)
+            }
+            Button("Terminé") { dismiss() }
+        }
+    }
+
+    private func save() {
+        saving = true
+        UserDefaults.standard.set(
+            sendAnonymous, forKey: CorrectionStore.sendChoiceKey)
+        let food = candidate
+        store.addCustomFood(food)
+        guard sendAnonymous else {
+            saving = false
+            dismiss()
+            return
+        }
+        Task { @MainActor in
+            savedState = await correctionStore
+                .submitCustomFood(food)
+            saving = false
+        }
+    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -8,6 +8,10 @@ import SwiftUI
 // fréquents), sans jamais réécrire le journal déjà saisi. L'envoi
 // anonyme pour vérification est optionnel et explicite : rien ne
 // part si l'utilisateur ne l'active pas dans le formulaire.
+// Même file et même modération pour un nouvel aliment
+// personnalisé (payload v2 « new_food », 19/12/2026) : l'aliment
+// reste d'abord local, l'envoi anonyme ne part que sur activation
+// explicite à la création ou depuis sa fiche « Mes aliments ».
 //
 // Coche : une correction locale non modérée ne reçoit JAMAIS la
 // coche orange « Produit vérifié » (elle ne promet que des fiches
@@ -114,13 +118,73 @@ struct CorrectionPayload: Codable, Hashable {
     var appVersion: String
 }
 
+/// Payload v2 d'un nouvel aliment personnalisé envoyé de façon
+/// anonyme : aucun code-barres, aucune ancienne valeur, aucun
+/// identifiant. `kind` distingue l'ajout d'une correction dans
+/// la même file de modération du relais.
+struct NewFoodPayload: Codable, Hashable {
+    var v = 2
+    var kind = "new_food"
+    var name: String
+    var brand: String?
+    var base = "100g"
+    var new: CorrectionNutrients
+    var portion: CorrectionPortion?
+    var categories: [String]?
+    var locale: String
+    var country: String?
+    var appVersion: String
+}
+
+/// Envoi anonyme en file : correction v1 ou nouvel aliment v2.
+/// Le décodage accepte aussi l'ancien format de file (payload de
+/// correction seul), pour ne perdre aucun envoi déjà en attente.
+enum AnonymousSubmissionPayload: Codable, Hashable {
+    case correction(CorrectionPayload)
+    case newFood(NewFoodPayload)
+
+    private struct Probe: Decodable {
+        var v: Int
+        var kind: String?
+    }
+
+    init(from decoder: Decoder) throws {
+        let probe = try Probe(from: decoder)
+        if probe.v == 2 {
+            self = .newFood(try NewFoodPayload(from: decoder))
+        } else {
+            self = .correction(try CorrectionPayload(from: decoder))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .correction(let payload): try c.encode(payload)
+        case .newFood(let payload): try c.encode(payload)
+        }
+    }
+}
+
+/// État local d'envoi d'un aliment personnalisé. L'identifiant de
+/// l'aliment ne sert qu'à retrouver son état sur ce téléphone :
+/// il n'est jamais transmis.
+struct CustomFoodSubmission: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var customFoodID: UUID
+    var name: String
+    var brand: String
+    var sendState: CorrectionSendState = .pending
+    var updatedAt = Date()
+}
+
 /// Un envoi en attente dans la file locale persistante. L'`id` et
-/// la clé de correction restent sur l'appareil : seul `payload`
-/// est transmis.
+/// la clé locale restent sur l'appareil : seul `payload` est
+/// transmis.
 private struct QueuedCorrection: Codable {
     var id = UUID()
     var correctionKey: String
-    var payload: CorrectionPayload
+    var payload: AnonymousSubmissionPayload
     var queuedAt = Date()
     var attempts = 0
 }
@@ -132,10 +196,13 @@ private struct QueuedCorrection: Codable {
     static let shared = CorrectionStore()
 
     var corrections: [FoodCorrection] = []
+    var customFoodSubmissions: [CustomFoodSubmission] = []
     private var queue: [QueuedCorrection] = []
     private var flushing = false
 
     private static let correctionsKey = "foodCorrections.v1"
+    private static let customFoodSubmissionsKey =
+        "customFoodSubmissions.v1"
     private static let queueKey = "correctionSendQueue.v1"
     /// Dernier choix d'envoi anonyme, proposé tel quel au prochain
     /// formulaire (désactivé la première fois : rien ne part sans
@@ -153,6 +220,11 @@ private struct QueuedCorrection: Codable {
                [FoodCorrection].self, from: data) {
             corrections = list
         }
+        if let data = d.data(forKey: Self.customFoodSubmissionsKey),
+           let list = try? JSONDecoder().decode(
+               [CustomFoodSubmission].self, from: data) {
+            customFoodSubmissions = list
+        }
         if let data = d.data(forKey: Self.queueKey),
            let list = try? JSONDecoder().decode(
                [QueuedCorrection].self, from: data) {
@@ -164,6 +236,10 @@ private struct QueuedCorrection: Codable {
         let d = UserDefaults.standard
         if let data = try? JSONEncoder().encode(corrections) {
             d.set(data, forKey: Self.correctionsKey)
+        }
+        if let data = try? JSONEncoder().encode(
+            customFoodSubmissions) {
+            d.set(data, forKey: Self.customFoodSubmissionsKey)
         }
         if let data = try? JSONEncoder().encode(queue) {
             d.set(data, forKey: Self.queueKey)
@@ -254,7 +330,8 @@ private struct QueuedCorrection: Codable {
         if send {
             c.sendState = .pending
             let item = QueuedCorrection(
-                correctionKey: c.key, payload: Self.payload(for: c))
+                correctionKey: c.key,
+                payload: .correction(Self.payload(for: c)))
             // Un nouvel envoi pour la même fiche remplace l'ancien
             // encore en file : seule la dernière version part.
             queue.removeAll { $0.correctionKey == c.key }
@@ -278,6 +355,113 @@ private struct QueuedCorrection: Codable {
     func remove(_ correction: FoodCorrection) {
         corrections.removeAll { $0.key == correction.key }
         queue.removeAll { $0.correctionKey == correction.key }
+        persist()
+    }
+
+    // MARK: Nouvel aliment personnalisé
+
+    private static func customFoodKey(_ id: UUID) -> String {
+        "custom:" + id.uuidString
+    }
+
+    func submission(forCustomFood id: UUID)
+        -> CustomFoodSubmission? {
+        customFoodSubmissions.first { $0.customFoodID == id }
+    }
+
+    /// Bornes du contrat relais v2. Hors bornes, l'aliment reste
+    /// local : on n'envoie jamais une valeur tronquée ou fausse.
+    static func canSubmitCustomFood(_ food: CustomFood) -> Bool {
+        let name = food.name.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        let brand = (food.brand ?? "").trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        let m = food.per100
+        guard (1...120).contains(name.count), brand.count <= 80,
+              m.kcal.isFinite, m.kcal > 0, m.kcal <= 1000,
+              [m.p, m.l, m.g].allSatisfy({
+                  $0.isFinite && $0 >= 0 && $0 <= 100
+              }) else { return false }
+        if let grams = food.portionGrams {
+            guard grams.isFinite, grams >= 1, grams <= 5000
+            else { return false }
+        }
+        return true
+    }
+
+    static func payload(for food: CustomFood) -> NewFoodPayload {
+        let short = Bundle.main.infoDictionary?[
+            "CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?[
+            "CFBundleVersion"] as? String ?? "1"
+        let brand = (food.brand ?? "").trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        // Seules nos catégories internes partent, bornées : pas de
+        // texte libre supplémentaire dans l'envoi.
+        var seen = Set<String>()
+        let categories = (food.categories ?? []).filter {
+            $0.hasPrefix("assiette:") && $0.count <= 80
+                && seen.insert($0).inserted
+        }.prefix(8)
+        return NewFoodPayload(
+            name: food.name.trimmingCharacters(
+                in: .whitespacesAndNewlines),
+            brand: brand.isEmpty ? nil : brand,
+            new: CorrectionNutrients(food.per100),
+            portion: food.portionGrams.flatMap { grams in
+                grams >= 1 && grams <= 5000
+                    ? CorrectionPortion(
+                        label: "1 portion", grams: grams) : nil
+            },
+            categories: categories.isEmpty
+                ? nil : Array(categories),
+            locale: Locale.current.identifier,
+            country: Locale.current.region?.identifier,
+            appVersion: "\(short) (\(build))")
+    }
+
+    /// Met l'aliment en file d'envoi anonyme et tente l'envoi.
+    /// L'aliment personnalisé lui-même est déjà enregistré en
+    /// local par l'appelant et le reste dans tous les cas.
+    @discardableResult
+    func submitCustomFood(_ food: CustomFood) async
+        -> CorrectionSendState {
+        let key = Self.customFoodKey(food.id)
+        let eligible = Self.canSubmitCustomFood(food)
+        var record = submission(forCustomFood: food.id)
+            ?? CustomFoodSubmission(
+                customFoodID: food.id, name: food.name,
+                brand: food.brand ?? "")
+        record.name = food.name
+        record.brand = food.brand ?? ""
+        record.updatedAt = Date()
+        record.sendState = eligible ? .pending : .rejected
+        if let i = customFoodSubmissions.firstIndex(
+            where: { $0.customFoodID == food.id }) {
+            customFoodSubmissions[i] = record
+        } else {
+            customFoodSubmissions.append(record)
+        }
+        queue.removeAll { $0.correctionKey == key }
+        if eligible {
+            queue.append(QueuedCorrection(
+                correctionKey: key,
+                payload: .newFood(Self.payload(for: food))))
+        }
+        persist()
+        if eligible { await flushQueue() }
+        return submission(forCustomFood: food.id)?.sendState
+            ?? record.sendState
+    }
+
+    /// Suppression de l'aliment : l'envoi encore en file part
+    /// avec lui. Un envoi déjà transmis, anonyme, ne peut pas
+    /// être retiré ; seul son état local disparaît.
+    func removeCustomFoodSubmission(_ id: UUID) {
+        customFoodSubmissions.removeAll { $0.customFoodID == id }
+        queue.removeAll {
+            $0.correctionKey == Self.customFoodKey(id)
+        }
         persist()
     }
 
@@ -333,17 +517,11 @@ private struct QueuedCorrection: Codable {
             switch await Self.post(item.payload) {
             case .accepted:
                 queue.removeAll { $0.id == item.id }
-                if let i = corrections.firstIndex(
-                    where: { $0.key == item.correctionKey }) {
-                    corrections[i].sendState = .sent
-                }
+                setSendState(.sent, forKey: item.correctionKey)
                 persist()
             case .rejected:
                 queue.removeAll { $0.id == item.id }
-                if let i = corrections.firstIndex(
-                    where: { $0.key == item.correctionKey }) {
-                    corrections[i].sendState = .rejected
-                }
+                setSendState(.rejected, forKey: item.correctionKey)
                 persist()
             case .retryLater:
                 if let i = queue.firstIndex(where: { $0.id == item.id }) {
@@ -355,9 +533,25 @@ private struct QueuedCorrection: Codable {
         }
     }
 
+    private func setSendState(_ state: CorrectionSendState,
+                              forKey key: String) {
+        if let i = corrections.firstIndex(
+            where: { $0.key == key }) {
+            corrections[i].sendState = state
+        }
+        if key.hasPrefix("custom:"),
+           let id = UUID(uuidString: String(key.dropFirst(7))),
+           let i = customFoodSubmissions.firstIndex(
+               where: { $0.customFoodID == id }) {
+            customFoodSubmissions[i].sendState = state
+            customFoodSubmissions[i].updatedAt = Date()
+        }
+    }
+
     private enum PostOutcome { case accepted, rejected, retryLater }
 
-    private static func post(_ payload: CorrectionPayload) async
+    private static func post(
+        _ payload: AnonymousSubmissionPayload) async
         -> PostOutcome {
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
@@ -675,20 +869,23 @@ struct CorrectionFormView: View {
 
 // MARK: - Réglages : mes corrections
 
-/// Liste des corrections locales, leur état d'envoi, suppression
-/// au swipe. Trouvable aussi depuis chaque fiche corrigée.
+/// Liste des corrections locales et des aliments personnalisés
+/// envoyés, leur état d'envoi, suppression au swipe. Trouvable
+/// aussi depuis chaque fiche corrigée ou « Mes aliments ».
 struct CorrectionsSettingsView: View {
     @State private var correctionStore = CorrectionStore.shared
 
     var body: some View {
         Form {
-            if correctionStore.corrections.isEmpty {
+            if correctionStore.corrections.isEmpty
+                && correctionStore.customFoodSubmissions.isEmpty {
                 Section {
                     Text("Aucune correction pour l'instant. Si une fiche produit est fausse, ouvre-la et touche « Suggérer une correction » en bas de la fiche.")
                         .font(.inter(.footnote))
                         .foregroundStyle(Palette.muted)
                 }
-            } else {
+            }
+            if !correctionStore.corrections.isEmpty {
                 Section {
                     ForEach(correctionStore.corrections
                         .sorted { $0.updatedAt > $1.updatedAt }) { c in
@@ -711,10 +908,39 @@ struct CorrectionsSettingsView: View {
                     Text("Ces corrections s'appliquent sur ton téléphone. Glisse une ligne pour la supprimer et revenir aux valeurs d'origine.")
                 }
             }
+            if !correctionStore.customFoodSubmissions.isEmpty {
+                Section("Aliments envoyés") {
+                    ForEach(correctionStore.customFoodSubmissions
+                        .sorted { $0.updatedAt > $1.updatedAt }) { s in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(s.brand.isEmpty
+                                 ? s.name : "\(s.name) · \(s.brand)")
+                                .font(.inter(.body, .medium))
+                            Text(customFoodStateText(s.sendState))
+                                .font(.inter(.caption))
+                                .foregroundStyle(Palette.muted)
+                        }
+                    }
+                }
+            }
         }
         .scrollContentBackground(.hidden).background(Palette.cream)
-        .navigationTitle("Mes corrections")
+        .navigationTitle("Corrections et envois")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func customFoodStateText(
+        _ state: CorrectionSendState) -> String {
+        switch state {
+        case .localOnly:
+            return String(localized: "sur ton téléphone")
+        case .pending:
+            return String(localized: "envoi anonyme en attente")
+        case .sent:
+            return String(localized: "envoyé de façon anonyme pour vérification")
+        case .rejected:
+            return String(localized: "envoi refusé, aliment conservé sur ton téléphone")
+        }
     }
 
     private func stateText(_ state: CorrectionSendState) -> String {

@@ -470,10 +470,11 @@ struct SettingsView: View {
                 }
                 Section("Autre") {
                     NavigationLink { CorrectionsSettingsView() } label: {
-                        settingsRow("Mes corrections", icon: "pencil",
-                                    value: CorrectionStore.shared
-                                        .corrections.isEmpty
-                                        ? "" : "\(CorrectionStore.shared.corrections.count)")
+                        settingsRow("Corrections et envois", icon: "pencil",
+                                    value: (CorrectionStore.shared.corrections.count
+                                            + CorrectionStore.shared
+                                                .customFoodSubmissions.count) == 0
+                                        ? "" : "\(CorrectionStore.shared.corrections.count + CorrectionStore.shared.customFoodSubmissions.count)")
                     }
                     NavigationLink { basesPage } label: {
                         settingsRow("Bases alimentaires", icon: "book.fill",
