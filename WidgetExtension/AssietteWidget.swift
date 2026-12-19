@@ -226,40 +226,51 @@ struct MealShortcutsWidgetView: View {
 
     var body: some View {
         if let s = entry.snap {
-            HStack(spacing: 0) {
-                mealColumn("sunrise.fill", "breakfast", s.breakfastKcal ?? 0,
-                           s.kcalGoal * 0.25, WPalette.amber)
-                mealColumn("sun.max.fill", "lunch", s.lunchKcal ?? 0,
-                           s.kcalGoal * 0.35, WPalette.primary)
-                mealColumn("moon.fill", "dinner", s.dinnerKcal ?? 0,
-                           s.kcalGoal * 0.30, WPalette.lavender)
-                mealColumn("carrot.fill", "snack", s.snackKcal ?? 0,
-                           s.kcalGoal * 0.10, WPalette.coral)
+            GeometryReader { geo in
+                // Contenu dimensionné sur la hauteur réelle du widget :
+                // il remplit la surface sur iPhone 15 comme sur les
+                // modèles plus petits, sans déborder.
+                let ring = min(68, max(48, (geo.size.height - 16) * 0.47))
+                HStack(spacing: 0) {
+                    mealColumn("sunrise.fill", "breakfast", s.breakfastKcal ?? 0,
+                               s.kcalGoal * 0.25, WPalette.amber, ring: ring)
+                    mealColumn("sun.max.fill", "lunch", s.lunchKcal ?? 0,
+                               s.kcalGoal * 0.35, WPalette.primary, ring: ring)
+                    mealColumn("moon.fill", "dinner", s.dinnerKcal ?? 0,
+                               s.kcalGoal * 0.30, WPalette.lavender, ring: ring)
+                    mealColumn("carrot.fill", "snack", s.snackKcal ?? 0,
+                               s.kcalGoal * 0.10, WPalette.coral, ring: ring)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(width: geo.size.width, height: geo.size.height)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             EmptyWidgetView()
         }
     }
 
     func mealColumn(_ icon: String, _ meal: String, _ kcal: Double,
-                    _ suggested: Double, _ color: Color) -> some View {
+                    _ suggested: Double, _ color: Color, ring: CGFloat) -> some View {
         Link(destination: URL(string: "assiette://add?meal=\(meal)")!) {
-            VStack(spacing: 5) {
+            VStack(spacing: 7) {
                 ZStack {
-                    Circle().stroke(WPalette.ink.opacity(0.10), lineWidth: 5)
+                    Circle().stroke(WPalette.ink.opacity(0.10), lineWidth: 7)
                     Circle()
                         .trim(from: 0, to: suggested > 0 ? min(1, kcal / suggested) : 0)
-                        .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Image(systemName: icon)
-                        .font(.footnote).foregroundStyle(color)
+                        .font(.system(size: ring * 0.33, weight: .semibold)).foregroundStyle(color)
                 }
-                .frame(width: 44, height: 44)
+                .frame(width: ring, height: ring)
                 Text("\(Int(kcal)) kcal")
-                    .font(.caption2).monospacedDigit().foregroundStyle(WPalette.ink)
+                    .font(.footnote.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(WPalette.ink)
+                    .lineLimit(1).minimumScaleFactor(0.8)
                 Image(systemName: "plus.circle.fill")
-                    .font(.title3).foregroundStyle(WPalette.primary)
+                    .font(.system(size: ring * 0.52)).foregroundStyle(WPalette.primary)
+                    .frame(height: ring * 0.54)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -373,6 +384,7 @@ struct AssietteMealShortcutsWidget: Widget {
         .configurationDisplayName("Ajouter un repas")
         .description("Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation.")
         .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
@@ -409,4 +421,5 @@ struct AssietteWidgetBundle: WidgetBundle {
         AssietteWaterStepsWidget()
     }
 }
+
 
