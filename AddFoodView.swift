@@ -51,6 +51,10 @@ struct AddFoodView: View {
     @State private var pendingBulk = false
     @State private var pendingBulkZero = false
     @State private var browsingRecipes = false
+    /// Corrections locales de fiches (appliquées à l'affichage,
+    /// journal jamais réécrit) et fiche en cours de correction.
+    @State private var correctionStore = CorrectionStore.shared
+    @State private var correctionTarget: OFFResult?
 
     init(meal: Meal, day: Date) {
         self.day = day
@@ -336,7 +340,8 @@ struct AddFoodView: View {
                 if explicit && generation == searchGeneration { busy = false }
                 return
             }
-            hits = merged; cands = []; picked = nil; pickedRowID = nil
+            hits = correctionStore.applying(to: merged)
+            cands = []; picked = nil; pickedRowID = nil
             if explicit { busy = false }
             if let offError {
                 let cause = Self.isNetworkError(offError)
@@ -377,7 +382,12 @@ struct AddFoodView: View {
     func lookup(_ code: String) {
         run {
             do {
-                if let r = try await FoodDB.barcode(code) { hits = [r]; picked = r; pickedRowID = "hit:\(r.id)"; cands = []; resetQuantity() }
+                if let r = try await FoodDB.barcode(code) {
+                    let shown = correctionStore.applying(to: r)
+                    hits = [shown]; picked = shown
+                    pickedRowID = "hit:\(shown.id)"; cands = []
+                    resetQuantity()
+                }
                 else { err = "Produit introuvable." }
             } catch {
                 err = Self.isNetworkError(error)
@@ -491,6 +501,18 @@ struct AddFoodView: View {
         return p.brand.isEmpty ? d : "\(p.brand) · \(d)"
     }
 
+    /// Marqueur d'une correction locale : crayon vert, distinct
+    /// de la coche orange réservée aux fiches vérifiées par nos
+    /// soins. Jamais les deux à la fois (isVerified l'interdit).
+    @ViewBuilder func correctedBadge(_ h: OFFResult) -> some View {
+        if h.isUserCorrected {
+            Image(systemName: "pencil.circle.fill")
+                .font(.inter(.footnote, .semibold))
+                .foregroundStyle(Palette.primary)
+                .accessibilityLabel(String(localized: "Valeurs corrigées par toi"))
+        }
+    }
+
     /// Coche « vérifié » à côté du nom (bases officielles
     /// embarquées et fiches complètes plausibles contrôlées),
     /// sans afficher la source. Orange corail de la charte
@@ -530,10 +552,11 @@ struct AddFoodView: View {
         let cats = mergedFoodCategories(f.categories ?? [], name: f.name, brand: brand)
         if let g = gramsIn(f.detail), g > 0 {
             withAnimation(.easeInOut(duration: 0.25)) {
-                picked = OFFResult(name: displayName(f.name, brand: brand),
+                picked = correctionStore.applying(to: OFFResult(
+                                   name: displayName(f.name, brand: brand),
                                    brand: brand,
                                    per100: f.m.scaled(100 / g), source: f.source,
-                                   portionGrams: f.portionGrams, categories: cats, info: f.info)
+                                   portionGrams: f.portionGrams, categories: cats, info: f.info))
                 pickedRowID = "fav:\(f.id)"
             }
             resetQuantity()
@@ -543,6 +566,48 @@ struct AddFoodView: View {
                      brand: brand, categories: cats,
                      portionGrams: f.portionGrams, info: f.info),
                 known: f.m)
+        }
+    }
+
+    /// Macros d'un favori après correction locale éventuelle
+    /// (même portion en grammes, valeurs corrigées pour 100).
+    func favoriteMacros(_ f: FavFood) -> Macros {
+        guard let g = gramsIn(f.detail), g > 0,
+              let c = correctionStore.correction(
+                  name: displayName(f.name, brand: f.brand ?? ""),
+                  brand: f.brand ?? "") else { return f.m }
+        return c.per100.scaled(g / 100)
+    }
+
+    /// Nom affiché d'un favori après correction locale éventuelle.
+    func favoriteName(_ f: FavFood) -> String {
+        correctionStore.correction(
+            name: displayName(f.name, brand: f.brand ?? ""),
+            brand: f.brand ?? "")?.name
+            ?? displayName(f.name, brand: f.brand ?? "")
+    }
+
+    /// Fréquent après correction locale éventuelle : mêmes
+    /// grammes, valeurs corrigées. L'entrée d'origine du journal
+    /// n'est jamais réécrite.
+    func correctedRecent(_ c: Cand) -> Cand {
+        guard let g = gramsIn(c.detail), g > 0,
+              let corr = correctionStore.correction(
+                  name: c.name, brand: c.brand) else { return c }
+        var out = c
+        out.name = corr.name
+        out.brand = corr.brand
+        out.m = corr.per100.scaled(g / 100)
+        if let pg = corr.portionGrams, pg > 0 { out.portionGrams = pg }
+        return out
+    }
+
+    /// Après enregistrement/suppression d'une correction :
+    /// réafficher la fiche à jour, en place dans la liste.
+    func refreshAfterCorrection(_ shown: OFFResult) {
+        if picked?.id == shown.id { picked = shown }
+        if let i = hits.firstIndex(where: { $0.id == shown.id }) {
+            hits[i] = shown
         }
     }
 
@@ -1079,6 +1144,20 @@ struct AddFoodView: View {
             .fullScreenCover(isPresented: $cam) { CameraView { analyze($0) }.ignoresSafeArea() }
             .fullScreenCover(isPresented: $scanning) { ScannerSheet { code in scanning = false; lookup(code) } }
             .sheet(isPresented: $showingCreateFood) { CustomFoodForm() }
+            .sheet(item: $correctionTarget) { target in
+                CorrectionFormView(
+                    original: target.restoringPreCorrection(),
+                    existing: correctionStore.correction(for: target),
+                    onChange: refreshAfterCorrection)
+            }
+            .onAppear {
+                // Une correction supprimée dans Réglages pendant
+                // que cet écran vivait : fiches restaurées.
+                hits = correctionStore.applying(to: hits)
+                if let p = picked {
+                    picked = correctionStore.applying(to: p)
+                }
+            }
             .alert("Valeurs inconnues", isPresented: $showZeroAlert) {
                 Button("Ajouter quand même") {
                     if pendingBulkZero { doAddAll() }
@@ -1256,6 +1335,7 @@ struct AddFoodView: View {
             HStack(spacing: 5) {
                 Text(parts.short).font(.inter(.body))
                 verifiedBadge(p)
+                correctedBadge(p)
             }
             if let qualifier = parts.qualifier {
                 Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)
@@ -1332,6 +1412,63 @@ struct AddFoodView: View {
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Palette.primary)
+        correctionRow(p, rowID: rowID)
+    }
+
+    /// Bas de fiche : « Suggérer une correction », ou l'état de
+    /// ma correction si elle existe déjà (modification et
+    /// suppression dans le formulaire). Bouton .borderless comme
+    /// « Ajouter » : même ligne d'accordéon, tap propre.
+    @ViewBuilder func correctionRow(_ p: OFFResult,
+                                     rowID: String?) -> some View {
+        if p.source != "Mes aliments" {
+            if p.isUserCorrected,
+               let c = correctionStore.correction(for: p) {
+                Label(correctionStateText(c.sendState),
+                      systemImage: "pencil.circle.fill")
+                    .font(.inter(.footnote))
+                    .foregroundStyle(Palette.primary)
+                Button {
+                    if let rowID, pickedRowID != rowID { return }
+                    correctionTarget = p
+                } label: {
+                    Text("Modifier ma correction")
+                        .font(.inter(.footnote, .semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Palette.muted)
+            } else {
+                Button {
+                    if let rowID, pickedRowID != rowID { return }
+                    correctionTarget = p
+                } label: {
+                    Label("Suggérer une correction",
+                          systemImage: "pencil")
+                        .font(.inter(.footnote))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Palette.muted)
+            }
+        }
+    }
+
+    func correctionStateText(_ state: CorrectionSendState) -> String {
+        switch state {
+        case .localOnly:
+            return String(localized: "Valeurs corrigées par toi, appliquées sur ton téléphone")
+        case .pending:
+            return String(localized: "Valeurs corrigées par toi, envoi en attente")
+        case .sent:
+            return String(localized: "Valeurs corrigées par toi, envoyées pour vérification")
+        case .rejected:
+            return String(localized: "Valeurs corrigées par toi, envoi refusé")
+        }
     }
 
     /// Bouton + d'ajout rapide, façon Yazio.
@@ -1414,7 +1551,7 @@ struct AddFoodView: View {
                         Button { pickFavorite(f) } label: {
                             HStack(spacing: 8) {
                                 VStack(alignment: .leading) {
-                                    Text(displayName(f.name, brand: f.brand ?? "")).font(.inter(.body, .medium)).foregroundStyle(.primary)
+                                    Text(favoriteName(f)).font(.inter(.body, .medium)).foregroundStyle(.primary)
                                     Text(f.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()
@@ -1424,7 +1561,7 @@ struct AddFoodView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        Text("\(Int(f.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
+                        Text("\(Int(favoriteMacros(f).kcal.rounded())) kcal").foregroundStyle(Palette.muted)
                         Button {
                             if pickedRowID == "fav:\(f.id)" { picked = nil; pickedRowID = nil }
                             store.removeFavorite(f.id)
@@ -1432,7 +1569,10 @@ struct AddFoodView: View {
                             Image(systemName: "star.fill").foregroundStyle(Palette.amber).frame(minWidth: 44, minHeight: 44)
                         }.buttonStyle(.plain)
                         .accessibilityLabel(String(format: String(localized: "Retirer %@ des favoris"), f.name))
-                        plusButton { add(Cand(name: displayName(f.name, brand: f.brand ?? ""), detail: f.detail, m: f.m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams, info: f.info), known: f.m) }
+                        plusButton {
+                            let m = favoriteMacros(f)
+                            add(Cand(name: favoriteName(f), detail: f.detail, m: m, source: f.source, brand: f.brand ?? "", categories: mergedFoodCategories(f.categories ?? [], name: f.name, brand: f.brand ?? ""), portionGrams: f.portionGrams, info: f.info), known: m)
+                        }
                     }
                     expandedQuantity(rowID: "fav:\(f.id)")
                     }
@@ -1513,7 +1653,8 @@ struct AddFoodView: View {
     @ViewBuilder private var recentsSection: some View {
         if mode == 0 && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !recents.isEmpty {
             Section("Fréquents") {
-                ForEach(recents) { c in
+                ForEach(recents) { raw in
+                    let c = correctedRecent(raw)
                     HStack {
                         VStack(alignment: .leading) {
                             Text(c.name).font(.inter(.body, .medium))
@@ -1549,6 +1690,7 @@ struct AddFoodView: View {
                         HStack(spacing: 5) {
                             Text(parts.short).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
                             verifiedBadge(h)
+                            correctedBadge(h)
                         }
                         if let qualifier = parts.qualifier {
                             Text(qualifier).font(.inter(.footnote)).foregroundStyle(Palette.muted)

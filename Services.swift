@@ -91,6 +91,10 @@ enum AIQuota {
 }
 
 enum AI {
+    /// En-tête d'app du relais, partagé par tous ses appels
+    /// (analyses et envoi anonyme de corrections).
+    static let appToken = "f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f"
+
     static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
         // IA = Premium dès le premier usage (pas d'essai gratuit).
         if !PremiumAccess.effective {
@@ -137,7 +141,7 @@ enum AI {
         guard let url = URL(string: "https://assiette-relais.mickael-civet440.workers.dev") else { throw AIError.bad(String(localized: "L'estimation n'a pas abouti, réessayez.")) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
-            req.setValue("f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f", forHTTPHeaderField: "x-app-token")
+            req.setValue(Self.appToken, forHTTPHeaderField: "x-app-token")
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let d: Data
@@ -300,7 +304,33 @@ struct OFFResult: Identifiable {
     /// 19/12) : au scan, elle prime sur la fiche en ligne du même
     /// code, dont les valeurs peuvent être périmées. Jamais affiché.
     var barcode: String = ""
+    /// Valeurs corrigées par l'utilisateur sur cet appareil
+    /// (non modérées) : marqueur crayon distinct, et jamais la
+    /// coche orange « Produit vérifié » (voir FoodDB.isVerified).
+    var isUserCorrected = false
+    /// Fiche d'origine avant correction locale, pour restaurer
+    /// les valeurs à la suppression de la correction.
+    var preCorrection: PreCorrection? = nil
     var isVerified: Bool { FoodDB.isVerified(self) }
+
+    /// La fiche telle qu'elle était avant correction locale.
+    func restoringPreCorrection() -> OFFResult {
+        guard let pre = preCorrection else { return self }
+        var r = self
+        r.name = pre.name; r.brand = pre.brand; r.per100 = pre.per100
+        r.portionGrams = pre.portionGrams; r.verified = pre.verified
+        r.isUserCorrected = false; r.preCorrection = nil
+        return r
+    }
+}
+
+/// Snapshot d'une fiche avant correction locale de l'utilisateur.
+struct PreCorrection {
+    var name: String
+    var brand: String
+    var per100: Macros
+    var portionGrams: Double?
+    var verified: Bool
 }
 
 /// Cache mémoire des résultats en ligne, local à l'appareil : une même
@@ -765,6 +795,9 @@ enum FoodDB {
     /// coche, même si elle est complète par ailleurs, et une fiche
     /// incohérente en énergie non plus, embarquée ou non.
     static func isVerified(_ r: OFFResult) -> Bool {
+        // Correction locale non modérée : jamais la coche, même si
+        // les valeurs corrigées sont cohérentes.
+        if r.isUserCorrected { return false }
         if implausibleValues(name: r.name, brand: r.brand,
                              categories: r.categories,
                              per100: r.per100) { return false }
@@ -1045,6 +1078,7 @@ enum FoodDB {
                 if winner.brand.isEmpty { winner.brand = other.brand }
                 winner.popularity = max(winner.popularity, other.popularity)
                 winner.verified = winner.verified || other.verified
+                if winner.barcode.isEmpty { winner.barcode = other.barcode }
                 winner.info = (winner.info ?? FoodInfo()).merged(with: other.info)
                 if winner.info?.isEmpty == true { winner.info = nil }
                 kept[i] = winner
@@ -1079,7 +1113,7 @@ enum FoodDB {
             var c = URLComponents(string: "https://search.openfoodfacts.org/search")!
             var items: [(String, String)] = [("q", q), ("page_size", "50"),
                 ("langs", FoodCountry.offLanguage),
-                ("fields", "product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),generic_name,categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nova_group,environmental_score_grade,allergens,traces,additives,labels,ingredients_analysis_tags")]
+                ("fields", "code,product_name,product_name_\(FoodCountry.offLanguage),generic_name_\(FoodCountry.offLanguage),generic_name,categories_tags_\(FoodCountry.offLanguage),categories_tags,categories,food_groups_tags,brands,nutriments,unique_scans_n,serving_quantity,serving_quantity_unit,nutriscore_grade,nova_group,environmental_score_grade,allergens,traces,additives,labels,ingredients_analysis_tags")]
             if popular { items.append(("sort_by", "-unique_scans_n")) }
             c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
             var r = URLRequest(url: c.url!); r.timeoutInterval = 12
@@ -1147,11 +1181,18 @@ enum FoodDB {
                 let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
                                                      foodName: n, brand: brands,
                                                      categories: cats)
-                return OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
+                var result = OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
                                  brand: brands, per100: m, portionGrams: portion,
                                  popularity: popularity,
                                  categories: cats, info: productInfo(p),
                                  searchAliases: raw + " " + (genericName ?? ""))
+                // Code-barres de la fiche, jamais affiché : identité
+                // stable pour appliquer une correction locale
+                // retrouvée aussi bien en recherche qu'au scan.
+                result.barcode = ((p["code"] as? String)
+                    ?? (p["code"] as? NSNumber)?.stringValue ?? "")
+                    .filter { $0.isNumber }
+                return result
             }
         }
         async let relevant = fetch(popular: false)

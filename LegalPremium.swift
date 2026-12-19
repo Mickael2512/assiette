@@ -55,7 +55,7 @@ struct LegalTextView: View {
 enum LegalTexts {
     static let privacyFR = """
     Politique de confidentialité — assiette
-    Dernière mise à jour : 16 décembre 2026
+    Dernière mise à jour : 19 décembre 2026
 
     1. Qui sommes-nous
     assiette est une application de suivi alimentaire éditée par affranchi, micro-entreprise de Mickaël Civet (ci-après « nous »). Contact : contact.affranchi.app@gmail.com.
@@ -71,6 +71,8 @@ enum LegalTexts {
 
     5. Bases alimentaires en ligne
     La recherche de produits de marque et le scan de code-barres interrogent Open Food Facts : seuls le terme recherché ou le code-barres sont transmis, sans identifiant de compte. Les bases génériques sont embarquées dans l'app et fonctionnent hors ligne (attributions et licences dans Réglages → Bases alimentaires).
+
+    Corrections de fiches produits : si vous corrigez les valeurs d'un produit, votre correction s'applique sur votre appareil. Vous pouvez en plus choisir, dans le formulaire de correction, de l'envoyer de façon anonyme pour vérification : seuls le code-barres éventuel, le nom et la marque du produit, ses anciennes et nouvelles valeurs nutritionnelles, la portion éventuelle, votre langue et votre pays, et la version de l'app sont transmis à notre serveur relais hébergé chez Cloudflare. Aucun compte, aucun identifiant d'appareil et aucune donnée de votre journal ne sont envoyés. Sans votre activation explicite dans le formulaire, rien n'est transmis.
 
     6. Recettes du web
     Le navigateur intégré affiche des sites de recettes tiers, soumis à leurs propres politiques de confidentialité et cookies. Les recettes que vous importez sont conservées localement, pour votre usage personnel.
@@ -122,7 +124,7 @@ enum LegalTexts {
 
     static let privacyEN = """
     Privacy Policy — assiette
-    Last updated: December 16, 2026
+    Last updated: December 19, 2026
 
     1. About Us
     assiette is a food tracking app published by affranchi, the sole proprietorship (micro-entreprise) of Mickaël Civet (hereinafter “we”). Contact: contact.affranchi.app@gmail.com.
@@ -138,6 +140,8 @@ enum LegalTexts {
 
     5. Online Food Databases
     Searching for brand-name products and scanning barcodes query Open Food Facts: only the search term or the barcode is transmitted, without any account ID. Generic databases are built into the app and work offline (attributions and licenses in Settings → Food Databases).
+
+    Product Listing Corrections: If you correct a product’s values, your correction will take effect on your device. You can also choose, in the correction form, to submit it anonymously for verification: only the product’s barcode (if applicable), name, and brand; its old and new nutritional values; serving size (if applicable); your language and country; and the app version are transmitted to our relay server hosted by Cloudflare. No account information, device IDs, or log data are sent. Unless you explicitly enable this option in the form, nothing is transmitted.
 
     6. Recipes from the Web
     The built-in browser displays third-party recipe sites, which are subject to their own privacy and cookie policies. The recipes you import are stored locally for your personal use.
@@ -189,7 +193,7 @@ enum LegalTexts {
 
     static let privacyES = """
     Política de privacidad — assiette
-    Última actualización: 16 de diciembre de 2026
+    Última actualización: 19 de diciembre de 2026
 
     1. Quiénes somos
     assiette es una aplicación de seguimiento alimentario publicada por affranchi, microempresa de Mickaël Civet (en adelante, «nosotros»). Contacto: contact.affranchi.app@gmail.com.
@@ -205,6 +209,8 @@ enum LegalTexts {
 
     5. Bases de datos alimentarias en línea
     La búsqueda de productos de marca y el escaneo de códigos de barras consultan Open Food Facts: solo se transmiten el término buscado o el código de barras, sin ningún identificador de cuenta. Las bases de datos genéricas están integradas en la aplicación y funcionan sin conexión (atribuciones y licencias en Ajustes → Bases de datos alimentarias).
+
+    Correcciones en las fichas de productos: si corriges los valores de un producto, tu corrección se aplicará en tu dispositivo. Además, en el formulario de corrección puedes elegir enviarla de forma anónima para su verificación: solo se transmiten a nuestro servidor intermediario alojado en Cloudflare el código de barras (si lo hay), el nombre y la marca del producto, sus valores nutricionales antiguos y nuevos, la ración (si la hay), tu idioma y tu país, y la versión de la aplicación. No se envía ninguna cuenta, ningún identificador de dispositivo ni ningún dato de tu historial. Sin tu activación explícita en el formulario, no se transmite nada.
 
     6. Recetas de la web
     El navegador integrado muestra sitios web de recetas de terceros, sujetos a sus propias políticas de privacidad y de cookies. Las recetas que importes se guardan localmente, para tu uso personal.
@@ -256,7 +262,7 @@ enum LegalTexts {
 
     static let privacyIT = """
     Informativa sulla privacy — assiette
-    Ultimo aggiornamento: 16 dicembre 2026
+    Ultimo aggiornamento: 19 dicembre 2026
 
     1. Chi siamo
     assiette è un’applicazione per il monitoraggio alimentare pubblicata da affranchi, microimpresa di Mickaël Civet (di seguito “noi”). Contatto: contact.affranchi.app@gmail.com.
@@ -272,6 +278,8 @@ enum LegalTexts {
 
     5. Banche dati alimentari online
     La ricerca di prodotti di marca e la scansione dei codici a barre interrogano Open Food Facts: vengono trasmessi solo il termine cercato o il codice a barre, senza alcun identificativo dell’account. Le banche dati generiche sono integrate nell’app e funzionano offline (attribuzioni e licenze in Impostazioni → Banche dati alimentari).
+
+    Modifiche alle schede prodotto: se modifichi i valori di un prodotto, la modifica verrà applicata sul tuo dispositivo. Nel modulo di modifica puoi inoltre scegliere di inviarla in forma anonima per la verifica: al nostro server di inoltro ospitato su Cloudflare vengono trasmessi solo l’eventuale codice a barre, il nome e la marca del prodotto, i valori nutrizionali precedenti e attuali, l’eventuale porzione, la lingua e il Paese dell’utente, nonché la versione dell’app. Non vengono inviati né account, né identificativi del dispositivo, né dati del registro. Senza la tua esplicita attivazione nel modulo, non viene trasmesso nulla.
 
     6. Ricette dal web
     Il browser integrato mostra siti di ricette di terze parti, soggetti alle rispettive politiche sulla privacy e sui cookie. Le ricette che importi vengono conservate localmente, per tuo uso personale.
@@ -323,7 +331,7 @@ enum LegalTexts {
 
     static let privacyDE = """
     Datenschutzerklärung – assiette
-    Letzte Aktualisierung: 16. Dezember 2026
+    Letzte Aktualisierung: 19. Dezember 2026
 
     1. Über uns
     assiette ist eine App zur Ernährungsüberwachung, die von affranchi, dem Kleinstunternehmen (micro-entreprise) von Mickaël Civet (im Folgenden „wir“), herausgegeben wird. Kontakt: contact.affranchi.app@gmail.com.
@@ -339,6 +347,8 @@ enum LegalTexts {
 
     5. Online-Lebensmitteldatenbanken
     Bei der Suche nach Markenprodukten und beim Scannen von Barcodes wird Open Food Facts abgefragt: Es werden lediglich der Suchbegriff oder der Barcode übermittelt, ohne dass eine Konto-ID weitergegeben wird. Die allgemeinen Datenbanken sind in der App integriert und funktionieren offline (Quellenangaben und Lizenzen unter „Einstellungen“ → „Lebensmitteldatenbanken“).
+
+    Korrekturen an Produktdatenblättern: Wenn Sie die Werte eines Produkts korrigieren, wird Ihre Korrektur auf Ihrem Gerät übernommen. Außerdem können Sie im Korrekturformular auswählen, ob Sie die Korrektur anonym zur Überprüfung senden möchten: Es werden lediglich der eventuelle Barcode, der Name und die Marke des Produkts, die alten und neuen Nährwertangaben, die eventuelle Portionsgröße, Ihre Sprache und Ihr Land sowie die App-Version an unseren bei Cloudflare gehosteten Relay-Server übermittelt. Es werden weder Konten noch Gerätekennungen noch Daten aus Ihrem Protokoll gesendet. Ohne Ihre ausdrückliche Aktivierung im Formular wird nichts übermittelt.
 
     6. Rezepte aus dem Internet
     Der integrierte Browser zeigt Rezeptseiten von Drittanbietern an, für die deren eigene Datenschutz- und Cookie-Richtlinien gelten. Die von Ihnen importierten Rezepte werden lokal für Ihren persönlichen Gebrauch gespeichert.
@@ -390,7 +400,7 @@ enum LegalTexts {
 
     static let privacyRU = """
     Политика конфиденциальности — assiette
-    Последнее обновление: 16 декабря 2026 г.
+    Последнее обновление: 19 декабря 2026 г.
 
     1. О нас
     assiette — это приложение для отслеживания питания, опубликованное affranchi, микропредприятием Mickaël Civet (далее «мы»). Контакты: contact.affranchi.app@gmail.com.
@@ -406,6 +416,8 @@ enum LegalTexts {
 
     5. Онлайн-базы данных о продуктах питания
     При поиске брендовых продуктов и сканировании штрих-кодов запрашивается база данных Open Food Facts: передаются только искомый термин или штрих-код, без идентификатора учетной записи. Общие базы данных встроены в приложение и работают в автономном режиме (указания об авторских правах и лицензии см. в разделе «Настройки» → «Базы данных о продуктах питания»).
+
+    Исправления в описаниях товаров: если вы исправляете значения для какого-либо товара, ваши изменения вступают в силу на вашем устройстве. Кроме того, в форме исправлений вы можете выбрать анонимную отправку данных на проверку: на наш промежуточный сервер, размещённый на Cloudflare, передаются только штрих-код (если есть), название и марка продукта, его прежние и новые пищевые ценности, размер порции (если указан), ваш язык и страна, а также версия приложения. Никакие учётные записи, идентификаторы устройств и данные из вашего журнала не отправляются. Без вашего явного подтверждения в форме никакие данные не передаются.
 
     6. Рецепты из Интернета
     Встроенный браузер отображает сторонние сайты с рецептами, на которые распространяются их собственные политики конфиденциальности и правила использования файлов cookie. Импортированные вами рецепты хранятся локально для личного использования.
@@ -457,7 +469,7 @@ enum LegalTexts {
 
     static let privacyZH = """
     隐私政策 — assiette
-    最后更新：2026年12月16日
+    最后更新：2026年12月19日
 
     1. 关于我们
     assiette 是一款由 affranchi（Mickaël Civet 的微型企业，以下简称“我们”）发布的饮食追踪应用。联系方式：contact.affranchi.app@gmail.com。
@@ -473,6 +485,8 @@ enum LegalTexts {
 
     5. 在线食品数据库
     搜索品牌产品和扫描条形码时会查询 Open Food Facts：仅传输搜索词或条形码，不包含账户标识符。通用数据库已内置于应用中，支持离线使用（归属信息和许可协议请参见“设置”→“食品数据库”）。
+
+    产品信息更正：如果您更正了某款产品的数值，该更正仅在您的设备上生效。此外，您还可以在更正表单中选择以匿名方式提交信息供审核： 仅会将（如有）条形码、产品名称和品牌、其原营养值与新营养值、（如有）份量、您的语言和国家/地区以及应用版本信息传输至托管在 Cloudflare 上的中继服务器。不会发送任何账户信息、设备标识符或日志数据。除非您在表单中明确勾选，否则不会传输任何信息。
 
     6. 网络食谱
     内置浏览器会显示第三方食谱网站，这些网站受其自身的隐私政策和 Cookie 政策约束。您导入的食谱将保存在本地，仅供您个人使用。
@@ -524,7 +538,7 @@ enum LegalTexts {
 
     static let privacyJA = """
     プライバシーポリシー — assiette
-    最終更新日：2026年12月16日
+    最終更新日：2026年12月19日
 
     1. 当社について
     assietteは、affranchi（Mickaël Civetの個人事業、以下「当社」）が提供する食事記録アプリです。連絡先：contact.affranchi.app@gmail.com。
@@ -540,6 +554,8 @@ enum LegalTexts {
 
     5. オンライン食品データベース
     ブランド商品の検索やバーコードのスキャンでは、「Open Food Facts」に問い合わせが行われます。送信されるのは検索語またはバーコードのみであり、アカウントIDは送信されません。汎用データベースはアプリ内に組み込まれており、オフラインでも機能します（帰属表示およびライセンスについては、「設定」→「食品データベース」をご確認ください）。
+
+    商品情報の修正：商品の数値を修正した場合、その修正内容は端末に反映されます。また、修正フォームでは、確認のために匿名で送信することを選択することもできます： バーコード（ある場合）、商品の名称とブランド、旧栄養成分値と新栄養成分値、1回分の摂取量（ある場合）、お使いの言語と国、およびアプリのバージョンだけが、Cloudflareでホストされている当社の中継サーバーに送信されます。アカウント情報、デバイスID、およびログデータは一切送信されません。フォームで明示的に有効化しない限り、何も送信されません。
 
     6. ウェブ上のレシピ
     内蔵ブラウザはサードパーティのレシピサイトを表示しますが、これらは各サイトのプライバシーポリシーおよびクッキーポリシーの対象となります。インポートしたレシピは、個人利用のためにローカルに保存されます。

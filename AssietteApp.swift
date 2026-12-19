@@ -68,12 +68,15 @@ struct RootView: View {
         }
         .onAppear {
             checkPendingShare()
+            // Corrections anonymes en attente : envoi opportuniste.
+            Task { await CorrectionStore.shared.flushQueue() }
             // Poids Santé : lu à l'ouverture (si synchro activée).
             store.syncHealthWeights()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 checkPendingShare()
+                Task { await CorrectionStore.shared.flushQueue() }
                 // Et à chaque retour dans l'app : une pesée faite entre-temps
                 // dans Santé (balance connectée, autre app) met à jour
                 // la courbe et le profil si elle est plus récente.

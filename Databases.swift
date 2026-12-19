@@ -401,7 +401,7 @@ extension FoodDB {
         let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
                                              foodName: displayName, brand: brand,
                                              categories: cats)
-        let result = OFFResult(name: displayName, brand: brand,
+        var result = OFFResult(name: displayName, brand: brand,
                          per100: Macros(kcal: kcal, p: v("proteins_100g") ?? 0, l: v("fat_100g") ?? 0, g: v("carbohydrates_100g") ?? 0,
                                         water: nil, sugars: v("sugars_100g"), fibers: v("fiber_100g"),
                                         alcohol: v("alcohol_100g"), saturatedFat: v("saturated-fat_100g"),
@@ -422,6 +422,9 @@ extension FoodDB {
                          popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0,
                          categories: cats, info: productInfo(p),
                          searchAliases: rawName + " " + (genericName ?? ""))
+        // Code scanné, jamais affiché : identité stable de la
+        // fiche pour les corrections locales.
+        result.barcode = code.filter { $0.isNumber }
         await FoodResultCache.shared.storeBarcode(cacheKey, result)
         return result
     }

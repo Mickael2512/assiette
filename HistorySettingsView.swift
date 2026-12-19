@@ -469,6 +469,12 @@ struct SettingsView: View {
                     }
                 }
                 Section("Autre") {
+                    NavigationLink { CorrectionsSettingsView() } label: {
+                        settingsRow("Mes corrections", icon: "pencil",
+                                    value: CorrectionStore.shared
+                                        .corrections.isEmpty
+                                        ? "" : "\(CorrectionStore.shared.corrections.count)")
+                    }
                     NavigationLink { basesPage } label: {
                         settingsRow("Bases alimentaires", icon: "book.fill",
                                     value: "CIQUAL · \(nCiqual) aliments")
