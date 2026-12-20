@@ -311,13 +311,18 @@ private let foodCategoryKeywords: [(FoodCategoryKind, [String])] = [
              "poulet", "poultry", "volaille", "turkey", "dinde", "lamb",
              "agneau", "veal", "veau", "duck", "canard", "steak", "filet",
              "escalope", "viande hachee", "ground meat"]),
+    (.vegetable, ["green bean", "wax bean", "runner bean", "haricot vert",
+                  "haricot beurre", "haricot plat", "mange tout",
+                  "snow pea", "sugar snap pea"]),
     (.legume, ["legume", "lentil", "lentille", "chickpea", "pois chiche",
                "bean", "haricot sec", "flageolet", "fava", "soja", "tofu",
                "legumineuse", "leguminous", "pulses",
                "tempeh", "edamame"]),
     (.pastaRice, ["pasta", "pates", "spaghetti", "penne", "noodle",
-                  "nouille", "rice", "riz", "couscous", "quinoa",
-                  "semoule", "semolina", "bulgur", "boulgour"]),
+                  "nouille", "macaroni", "coquillettes", "fusilli",
+                  "tagliatelle", "linguine", "farfalle", "rigatoni",
+                  "vermicelle", "orzo", "rice", "riz", "couscous",
+                  "quinoa", "semoule", "semolina", "bulgur", "boulgour"]),
     (.grainFlour, ["flour", "farine", "grain", "cereale", "oat", "avoine",
                    "wheat", "ble", "barley", "orge", "cornmeal", "polenta",
                    "starch", "fecule", "levure", "yeast", "cacao", "cocoa",
@@ -439,7 +444,8 @@ private let inferredCategoryKeywords: [(FoodCategoryKind, [String])] = [
                   "zucchini", "poivron", "concombre", "cucumber",
                   "betterave", "navet", "poireau", "endive", "champignon",
                   "mushroom", "brocoli", "broccoli", "chou fleur",
-                  "epinard", "spinach", "haricot vert", "petit pois",
+                  "epinard", "spinach", "haricot vert", "haricot beurre",
+                  "haricot plat", "mange tout", "petit pois",
                   "mais", "corn", "aubergine", "eggplant", "avocat",
                   "avocado", "gousse d ail", "ail", "salade verte",
                   "laitue", "legume", "vegetable"]),
@@ -553,6 +559,13 @@ func foodCategoryKind(fromCategories categories: [String]) -> FoodCategoryKind? 
 func inferredFoodCategoryKind(name: String, brand: String = "",
                               sourceHint: String = "") -> FoodCategoryKind? {
     if drinkKind(for: name, brand: brand) != nil { return .drink }
+    // « Haricot beurre » est un légume, pas du beurre : ces noms
+    // composés priment sur le mot « beurre » de la famille huiles
+    // (capture 20/12 : 1 c. à soupe par défaut).
+    if ["haricot beurre", "haricot plat", "haricot vert",
+        "mange tout", "pois mange tout"].contains(where: {
+        foodNameMatches(name, $0)
+    }) { return .vegetable }
     let nameWords = FoodNameWords(name)
     if let order = inferredCategoryIndex.firstMatchingOrder(
         words: nameWords, rawText: name) {
@@ -1511,12 +1524,11 @@ func unitWeight(for foodName: String, brand: String = "", categories: [String] =
     switch kind {
     case .fruit: return 120
     case .vegetable:
-        // Légumes découpés/surgelés/en conserve : pas de pièce.
-        for bad in ["surgele", "conserve", "coupe", "emince", "rape",
-                    "frozen", "canned", "chopped", "sliced"] {
-            if foodNameMatches(foodName, bad) { return nil }
-        }
-        return 100
+        // Pas de pièce générique pour un légume : seuls les légumes
+        // comptables nommés ci-dessus (tomate, carotte, courgette…)
+        // se comptent. « 1 unité » de haricot vert ou de brocoli
+        // n'a aucun sens (capture 20/12) : grammes, 100 g par défaut.
+        return nil
     case .yogurt: return 125
     case .compote: return 100
     case .babyFood: return 200
@@ -1888,6 +1900,29 @@ private func drinkKindUncached(for foodName: String, brand: String = "",
             return nil
         }
     }
+    // Aliment solide nommé comme tel (pâtes, riz, légume, viande…)
+    // sans mot de boisson dans le nom : jamais une boisson, même si
+    // une catégorie produit erronée dit beverage/drink (capture
+    // Macaroni Bio 20/12 : 250 ml, « Pour 100 ml »). Les marques
+    // boissons ci-dessus ont déjà gagné, et « jus de pomme » garde
+    // son mot de boisson. Famille lue dans l'index des noms
+    // directement : inferredFoodCategoryKind rappelle drinkKind.
+    if let order = inferredCategoryIndex.firstMatchingOrder(
+        words: nameWords, rawText: name) {
+        let family = inferredCategoryKeywords[order].0
+        let solidFamilies: Set<FoodCategoryKind> = [
+            .pastaRice, .legume, .vegetable, .grainFlour, .fruit,
+            .bread, .meat, .fish, .cheese, .charcuterie, .egg,
+            .biscuit, .pastry, .candy, .chocolate, .chips,
+            .nutsSeeds, .driedFruit, .breakfastCereal, .pizza,
+            .sandwichBurger, .preparedMeal]
+        if solidFamilies.contains(family),
+           drinkNameIndex.firstMatchingOrder(
+               words: nameWords, rawText: name) == nil,
+           !name.lowercased().contains("thé") {
+            return nil
+        }
+    }
     // 2. Catégorie produit canonique, sauf préparations/poudres.
     let cats = categories.map { $0.lowercased() }
     let preparation = cats.contains {
@@ -2025,7 +2060,11 @@ func offServingPortionGrams(quantity: Double?, unit: String,
              .egg, .bread, .pastry, .biscuit, .candy, .chocolate,
              .chips, .nutsSeeds, .driedFruit, .pizza, .sandwichBurger,
              .preparedMeal, .yogurt, .compote, .dessert, .dairy,
-             .iceCream, .babyFood:
+             .iceCream, .babyFood, .pastaRice, .legume, .grainFlour,
+             .breakfastCereal, .spread, .jamHoneySugar, .supplement:
+            // Pâtes/riz/semoule/légumineuses secs en « 250 ml »
+            // (capture Macaroni Bio 20/12) : même erreur d'unité,
+            // portion ignorée, grammes de la famille ensuite.
             return nil
         default:
             break
@@ -2223,7 +2262,9 @@ func foodDefaultPortion(name: String, brand: String = "",
         let g = gramsPerUnit(.cuillereCafe, foodName: name, brand: brand,
                              categories: categories) ?? 5
         return (1, .cuillereCafe, g)
-    case .pastaRice, .legume:
+    case .pastaRice:
+        return (100, .gramme, 100)
+    case .legume:
         return (150, .gramme, 150)
     case .breakfastCereal:
         return (40, .gramme, 40)
@@ -2280,6 +2321,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
     guard let g else { return "\(q) \(label)" }
     return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
 }
+
 
 
 
