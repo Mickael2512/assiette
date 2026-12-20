@@ -11,6 +11,14 @@ enum FastFood {
         OFFResult(name: "Orange", brand: "", per100: Macros(kcal: 47, p: 0.9, l: 0.1, g: 12), source: "Simple", portionGrams: 150),
         OFFResult(name: "Œuf", brand: "", per100: Macros(kcal: 143, p: 13, l: 10, g: 1), source: "Simple", portionGrams: 60),
         OFFResult(name: "Yaourt nature", brand: "", per100: Macros(kcal: 61, p: 3.5, l: 3.3, g: 4.7), source: "Simple", portionGrams: 125),
+        // Sauce tomate maison générique : absente de CIQUAL en
+        // nature, valeurs de la « Sauce tomate cuisinée pour
+        // pizza » CIQUAL 2025 (41,5 kcal, P 2,04, L 0,75, G 4,71),
+        // la fiche générique la plus proche. Sans portionGrams :
+        // défaut famille sauce = 1 c. à soupe (15 g), grammes
+        // toujours proposés. Pas de coche : ce n'est pas un
+        // emballage vérifié. Capture Yazio 20/12.
+        OFFResult(name: "Sauce tomate, faite maison", brand: "", per100: Macros(kcal: 41.5, p: 2.04, l: 0.75, g: 4.71), source: "Simple", categories: ["Sauces"]),
         OFFResult(name: "Big Mac", brand: "McDonald's", per100: Macros(kcal: 228.4, p: 11.64, l: 11.64, g: 18.10), source: "Fast-food", portionGrams: 232),
         OFFResult(name: "McChicken", brand: "McDonald's", per100: Macros(kcal: 230.9, p: 10.11, l: 10.11, g: 23.94), source: "Fast-food", portionGrams: 188),
         OFFResult(name: "Cheeseburger", brand: "McDonald's", per100: Macros(kcal: 252.1, p: 13.45, l: 10.92, g: 25.21), source: "Fast-food", portionGrams: 119),
@@ -205,5 +213,6 @@ enum FastFood {
             }
     }
 }
+
 
 

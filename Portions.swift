@@ -916,7 +916,13 @@ private func queryTokenAlternatives(_ token: String, queryTokens: [String]) -> [
 }
 
 private func rewrittenQueryTokens(_ query: String) -> [String] {
-    let tokens = searchTokens(query)
+    var tokens = searchTokens(query)
+    // « maison / fait maison » est un qualifiant, pas un mot exigé :
+    // « sauce tomate maison » ne matchait que les plats de la marque
+    // Maison, le générique sans « maison » était exclu (20/12).
+    if tokens.count > 1 {
+        tokens = tokens.filter { !["maison", "faite", "fait"].contains($0) }
+    }
     if tokens == ["patate"] || tokens == ["patates"] { return ["pomme", "terre"] }
     if tokens == ["jambon", "blanc"] { return ["jambon", "cuit"] }
     if tokens == ["lait", "vegetal"] || tokens == ["lait", "vegetale"] {
@@ -1041,6 +1047,14 @@ func foodRelevanceScore(name: String, query: String) -> Double {
     if queryTokens == ["jambon"], n.hasPrefix(" jambon cuit ") { score -= 8 }
     if queryTokens == ["poulet"], n.contains(" viande crue ") { score -= 2 }
     if queryTokens == ["salade"], n.contains(" salade de fruits ") { score += 6 }
+    // Requête « sauce X / soupe X / purée X » : l'aliment générique
+    // en tête de nom d'abord, les plats composés qui contiennent
+    // l'aliment ensuite (« Cannellonis … sauce tomate Maison »
+    // devant « Sauce tomate, faite maison », capture 20/12).
+    if ["sauce", "soupe", "puree", "veloute"].contains(queryTokens.first ?? ""),
+       let first = nameWords.first, first != queryTokens.first {
+        score += 10
+    }
     // Batterie 18/12, aliments courants remontés : thon en boîte
     // avant les espèces crues, salade verte, compote de pomme,
     // café prêt à boire avant le café sec ; fromage blanc et
