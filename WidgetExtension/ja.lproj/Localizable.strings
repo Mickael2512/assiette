@@ -29,3 +29,5 @@
 
 "Ajouter un repas" = "食事を追加";
 "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "食事ごとに+ボタンがあり、朝食・昼食・夕食・間食をすぐに記録できます。";
+"%@ restantes" = "%@ 残り";
+"%@ en trop" = "%@ 超過";

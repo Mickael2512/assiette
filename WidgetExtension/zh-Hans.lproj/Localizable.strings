@@ -29,3 +29,5 @@
 
 "Ajouter un repas" = "添加一餐";
 "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "每餐都有 + 按钮，可直接记录早餐、午餐、晚餐或加餐。";
+"%@ restantes" = "%@ 剩余";
+"%@ en trop" = "%@ 超出";

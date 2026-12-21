@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Per fotografare piatti, ricette e codici a barre.";
+"NSHealthShareUsageDescription" = "assiette legge peso e attività (passi, distanza, calorie bruciate, allenamenti) da Apple Salute per aggiornare grafico, profilo e schermata iniziale. Questi dati non sono mai usati per pubblicità, venduti o condivisi con terzi.";
+"NSHealthUpdateUsageDescription" = "assiette registra i pasti in dettaglio (calorie, macro, fibre, vitamine e minerali noti), acqua, pesate e altezza in Apple Salute per centralizzare il monitoraggio. Questi dati non sono mai usati per pubblicità, venduti o condivisi con terzi.";
+"NSPhotoLibraryUsageDescription" = "Per scegliere una foto di un piatto o di una pagina di libro.";
+"NSRemindersUsageDescription" = "Per salvare la lista della spesa nell’app Promemoria.";

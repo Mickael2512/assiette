@@ -30,20 +30,20 @@ enum MacroProfile: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .standard: return "Par défaut"
-        case .equilibre: return "Équilibré affranchi"
-        case .lowCarb: return "Pauvre en glucides"
-        case .hyperProteine: return "Hyper protéiné"
-        case .sansGraisse: return "Sans graisse"
+        case .standard: return String(localized: "Par défaut")
+        case .equilibre: return String(localized: "Équilibré affranchi")
+        case .lowCarb: return String(localized: "Pauvre en glucides")
+        case .hyperProteine: return String(localized: "Hyper protéiné")
+        case .sansGraisse: return String(localized: "Sans graisse")
         }
     }
     var detail: String {
         switch self {
-        case .standard: return "Protéines selon le poids (1,8 g/kg), lipides 25 % des calories, glucides le reste."
-        case .equilibre: return "Protéines 25 %, lipides 30 %, glucides 45 % des calories."
-        case .lowCarb: return "Protéines 30 %, lipides 55 %, glucides 15 % des calories."
-        case .hyperProteine: return "Protéines 40 %, lipides 25 %, glucides 35 % des calories."
-        case .sansGraisse: return "Protéines 30 %, lipides 10 %, glucides 60 % des calories."
+        case .standard: return String(localized: "Protéines selon le poids (1,8 g/kg), lipides 25 % des calories, glucides le reste.")
+        case .equilibre: return String(localized: "Protéines 25 %, lipides 30 %, glucides 45 % des calories.")
+        case .lowCarb: return String(localized: "Protéines 30 %, lipides 55 %, glucides 15 % des calories.")
+        case .hyperProteine: return String(localized: "Protéines 40 %, lipides 25 %, glucides 35 % des calories.")
+        case .sansGraisse: return String(localized: "Protéines 30 %, lipides 10 %, glucides 60 % des calories.")
         }
     }
     /// Applique le profil à un objectif calorique donné (kcal inchangées).
@@ -70,22 +70,99 @@ enum MacroProfile: String, CaseIterable, Identifiable {
 /// Unités de mesure choisies (affichage seulement ; les données restent
 /// en kg, cm, kcal et grammes en interne).
 enum Units {
-    static var weight: String { UserDefaults.standard.string(forKey: "unitWeight") ?? "kg" }
-    static var height: String { UserDefaults.standard.string(forKey: "unitHeight") ?? "cm" }
-    static var energy: String { UserDefaults.standard.string(forKey: "unitEnergy") ?? "kcal" }
-    static var portion: String { UserDefaults.standard.string(forKey: "unitPortion") ?? "g" }
+    /// Région de l'iPhone (réglage iOS), pas la langue : un iPhone en
+    /// anglais en France garde les unités françaises, un iPhone aux
+    /// États-Unis démarre en lb, ft/in et oz.
+    static var region: String { Locale.current.region?.identifier ?? "" }
+    static var defaultWeight: String {
+        ["US", "GB", "LR", "MM"].contains(region) ? "lb" : "kg"
+    }
+    static var defaultHeight: String {
+        ["US", "GB", "LR", "MM"].contains(region) ? "in" : "cm"
+    }
+    static var defaultEnergy: String {
+        ["AU", "NZ"].contains(region) ? "kJ" : "kcal"
+    }
+    static var defaultPortion: String {
+        ["US", "LR", "MM"].contains(region) ? "oz" : "g"
+    }
+    static var weight: String { UserDefaults.standard.string(forKey: "unitWeight") ?? defaultWeight }
+    static var height: String { UserDefaults.standard.string(forKey: "unitHeight") ?? defaultHeight }
+    static var energy: String { UserDefaults.standard.string(forKey: "unitEnergy") ?? defaultEnergy }
+    static var portion: String { UserDefaults.standard.string(forKey: "unitPortion") ?? defaultPortion }
+    static var heightLabel: String { height == "in" ? "ft/in" : "cm" }
+
+    /// Nombre dans la locale de l'appareil (virgule ou point), zéros
+    /// superflus enlevés jusqu'à `digits` décimales.
+    static func decimal(_ v: Double, digits: Int = 2) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale.current
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = digits
+        f.usesGroupingSeparator = false
+        return f.string(from: NSNumber(value: v.isFinite ? v : 0)) ?? "\(v)"
+    }
+    static func decimal1(_ v: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale.current
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 1
+        f.maximumFractionDigits = 1
+        f.usesGroupingSeparator = false
+        return f.string(from: NSNumber(value: v.isFinite ? v : 0)) ?? "\(v)"
+    }
+    /// Saisie tolérante : virgule ou point, espaces ignorés.
+    static func parseDecimal(_ s: String) -> Double? {
+        Double(s.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: ",", with: "."))
+    }
 
     static func energyValue(_ kcal: Double) -> Double { energy == "kJ" ? kcal * 4.184 : kcal }
     static func energyText(_ kcal: Double) -> String { "\(Int(energyValue(kcal).rounded())) \(energy)" }
-    static func weightText(_ kg: Double) -> String {
-        let v = weight == "lb" ? kg * 2.20462 : kg
-        return "\(v.formatted(.number.precision(.fractionLength(1)))) \(weight)"
+    static func weightValue(_ kg: Double) -> Double { weight == "lb" ? kg * 2.20462 : kg }
+    static func weightKg(fromDisplay v: Double) -> Double { weight == "lb" ? v / 2.20462 : v }
+    static func weightText(_ kg: Double) -> String { "\(decimal1(weightValue(kg))) \(weight)" }
+    static func paceText(_ kgPerWeek: Double) -> String {
+        String(format: String(localized: "%@ %@ par semaine"),
+               decimal(weightValue(kgPerWeek), digits: 2), weight)
     }
+    /// Taille : cm, ou ft/in aux États-Unis et au Royaume-Uni
+    /// (« 5′ 11″ » à l'affichage, saisie « 5'11 », « 5 11 » ou pouces).
     static func heightText(_ cm: Double) -> String {
-        height == "in" ? String(format: "%.0f in", cm / 2.54) : "\(Int(cm.rounded())) cm"
+        guard height == "in" else { return "\(Int(cm.rounded())) cm" }
+        let totalIn = Int((cm / 2.54).rounded())
+        return "\(totalIn / 12)′ \(totalIn % 12)″"
+    }
+    static func heightInputText(_ cm: Double) -> String {
+        guard height == "in" else { return decimal(cm, digits: 0) }
+        let totalIn = Int((cm / 2.54).rounded())
+        return "\(totalIn / 12)'\(totalIn % 12)"
+    }
+    static func heightCm(fromInput s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard height == "in" else { return parseDecimal(t) }
+        let parts = t.replacingOccurrences(of: "′", with: "'")
+            .replacingOccurrences(of: "″", with: "")
+            .replacingOccurrences(of: "\"", with: "")
+            .split(whereSeparator: { $0 == "'" || $0 == " " })
+        if parts.count == 2, let ft = Double(parts[0]),
+           let inch = parseDecimal(String(parts[1])) {
+            return (ft * 12 + inch) * 2.54
+        }
+        return parseDecimal(t).map { $0 * 2.54 }
     }
     static func portionText(_ grams: Double) -> String {
-        portion == "oz" ? String(format: "%.1f oz", grams / 28.3495) : "\(Int(grams.rounded())) g"
+        portion == "oz" ? "\(decimal1(grams / 28.3495)) oz" : "\(Int(grams.rounded())) g"
+    }
+    static func volumeText(_ ml: Double) -> String {
+        portion == "oz" ? "\(decimal1(ml / 29.5735)) fl oz" : "\(Int(ml.rounded())) ml"
+    }
+    static func waterText(_ ml: Int) -> String { volumeText(Double(ml)) }
+    static func distanceText(_ km: Double) -> String {
+        ["US", "GB", "LR", "MM"].contains(region)
+            ? "\(decimal1(km * 0.621371)) mi" : "\(decimal1(km)) km"
     }
 }
 

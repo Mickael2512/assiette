@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Para fotografiar tus platos, recetas y códigos de barras.";
+"NSHealthShareUsageDescription" = "assiette lee tu peso y tu actividad (pasos, distancia, calorías quemadas, ejercicios) en Apple Salud para actualizar tu curva, tu perfil y la pantalla de inicio. Estos datos nunca se usan para publicidad, ni se venden ni se comparten con terceros.";
+"NSHealthUpdateUsageDescription" = "assiette registra tus comidas en detalle (calorías, macros, fibra, vitaminas y minerales conocidos), tu agua, tus pesajes y tu altura en Apple Salud para centralizar tu seguimiento. Estos datos nunca se usan para publicidad, ni se venden ni se comparten con terceros.";
+"NSPhotoLibraryUsageDescription" = "Para elegir una foto de un plato o de una página de un libro.";
+"NSRemindersUsageDescription" = "Para guardar tu lista de la compra en la app Recordatorios.";

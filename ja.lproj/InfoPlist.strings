@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "食事、レシピ、バーコードを撮影するため。";
+"NSHealthShareUsageDescription" = "assiette は Apple ヘルスケアから体重とアクティビティ（歩数、距離、消費カロリー、ワークアウト）を読み取り、グラフ、プロフィール、ホーム表示を更新します。これらのデータが広告に使われたり、販売されたり、第三者と共有されたりすることはありません。";
+"NSHealthUpdateUsageDescription" = "assiette は食事の詳細（カロリー、マクロ、食物繊維、判明しているビタミン・ミネラル）、水分、体重、身長を Apple ヘルスケアに記録し、記録を一か所にまとめます。これらのデータが広告に使われたり、販売されたり、第三者と共有されたりすることはありません。";
+"NSPhotoLibraryUsageDescription" = "食事や本のページの写真を選ぶため。";
+"NSRemindersUsageDescription" = "買い物リストをリマインダーアプリに保存するため。";

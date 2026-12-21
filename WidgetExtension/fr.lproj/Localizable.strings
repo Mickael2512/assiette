@@ -28,3 +28,5 @@
 "Ouvrez l'app pour afficher vos calories du jour." = "Ouvrez l'app pour afficher vos calories du jour.";
 "Ajouter un repas" = "Ajouter un repas";
 "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation.";
+"%@ restantes" = "%@ restantes";
+"%@ en trop" = "%@ en trop";

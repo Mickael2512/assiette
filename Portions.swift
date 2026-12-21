@@ -14,14 +14,14 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         switch self {
         case .gramme: return "g"
         case .millilitre: return "ml"
-        case .cuillereCafe: return "c. à café"
-        case .cuillereSoupe: return "c. à soupe"
-        case .tasse: return "tasse"
-        case .verre: return "verre"
-        case .canette: return "canette"
-        case .bouteille: return "bouteille"
-        case .portion: return "portion"
-        case .unite: return "unité"
+        case .cuillereCafe: return String(localized: "c. à café")
+        case .cuillereSoupe: return String(localized: "c. à soupe")
+        case .tasse: return String(localized: "tasse")
+        case .verre: return String(localized: "verre")
+        case .canette: return String(localized: "canette")
+        case .bouteille: return String(localized: "bouteille")
+        case .portion: return String(localized: "portion")
+        case .unite: return String(localized: "unité")
         }
     }
 
@@ -30,10 +30,10 @@ enum PortionUnit: String, CaseIterable, Identifiable {
         switch self {
         case .millilitre: return 1
         case .cuillereCafe: return 5
-        case .cuillereSoupe: return 15
-        case .tasse: return 240
+        case .cuillereSoupe: return Units.region == "AU" ? 20 : 15
+        case .tasse: return Units.region == "JP" ? 200 : (Units.region == "AU" ? 250 : 240)
         case .verre: return 200
-        case .canette: return 330
+        case .canette: return Units.region == "US" ? 355 : 330
         case .bouteille: return 500
         case .gramme, .portion, .unite: return nil
         }
@@ -1420,66 +1420,66 @@ func pieceLabel(for foodName: String, qty: Double = 1,
     // fromage « Orange » n'est pas un fruit, une pizza une part.
     switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
     case .yogurt, .compote, .babyFood:
-        return qty > 1 ? "pots" : "pot"
+        return qty > 1 ? String(localized: "pots") : String(localized: "pot")
     case .soup:
-        return qty > 1 ? "bols" : "bol"
+        return qty > 1 ? String(localized: "bols") : String(localized: "bol")
     case .pizza:
-        return qty > 1 ? "parts" : "part"
+        return qty > 1 ? String(localized: "parts") : String(localized: "part")
     case .bread:
-        return qty > 1 ? "tranches" : "tranche"
+        return qty > 1 ? String(localized: "tranches") : String(localized: "tranche")
     case .charcuterie:
         if ["saucisse", "merguez", "chipolata"].contains(where: {
             foodNameMatches(foodName, $0)
         }) {
-            return qty > 1 ? "pièces" : "pièce"
+            return qty > 1 ? String(localized: "pièces") : String(localized: "pièce")
         }
-        return qty > 1 ? "tranches" : "tranche"
+        return qty > 1 ? String(localized: "tranches") : String(localized: "tranche")
     case .cheese:
         if foodNameMatches(foodName, "part")
             || ["camembert", "brie", "comte", "roquefort", "reblochon",
                 "morbier", "cantal", "beaufort", "raclette"].contains(where: {
                 foodNameMatches(foodName, $0)
             }) {
-            return qty > 1 ? "parts" : "part"
+            return qty > 1 ? String(localized: "parts") : String(localized: "part")
         }
-        return qty > 1 ? "tranches" : "tranche"
+        return qty > 1 ? String(localized: "tranches") : String(localized: "tranche")
     case .meat, .fish:
-        return qty > 1 ? "pièces" : "pièce"
+        return qty > 1 ? String(localized: "pièces") : String(localized: "pièce")
     case .egg:
-        return qty > 1 ? "œufs" : "œuf"
+        return qty > 1 ? String(localized: "œufs") : String(localized: "œuf")
     case .iceCream:
-        return qty > 1 ? "boules" : "boule"
+        return qty > 1 ? String(localized: "boules") : String(localized: "boule")
     case .dessert, .dairy:
-        return qty > 1 ? "pots" : "pot"
+        return qty > 1 ? String(localized: "pots") : String(localized: "pot")
     case .preparedMeal:
-        return qty > 1 ? "plats" : "plat"
+        return qty > 1 ? String(localized: "plats") : String(localized: "plat")
     case .chips:
-        return qty > 1 ? "poignées" : "poignée"
+        return qty > 1 ? String(localized: "poignées") : String(localized: "poignée")
     case .biscuit:
-        return qty > 1 ? "biscuits" : "biscuit"
+        return qty > 1 ? String(localized: "biscuits") : String(localized: "biscuit")
     case .fruit:
-        return qty > 1 ? "fruits" : "fruit"
+        return qty > 1 ? String(localized: "fruits") : String(localized: "fruit")
     case .pastry, .candy, .sandwichBurger:
-        return qty > 1 ? "pièces" : "pièce"
+        return qty > 1 ? String(localized: "pièces") : String(localized: "pièce")
     case .chocolate:
         if foodNameMatches(foodName, "tablette") {
-            return qty > 1 ? "tablettes" : "tablette"
+            return qty > 1 ? String(localized: "tablettes") : String(localized: "tablette")
         }
         if foodNameMatches(foodName, "barre") {
-            return qty > 1 ? "barres" : "barre"
+            return qty > 1 ? String(localized: "barres") : String(localized: "barre")
         }
-        return qty > 1 ? "carrés" : "carré"
+        return qty > 1 ? String(localized: "carrés") : String(localized: "carré")
     case .supplement:
         if foodNameMatches(foodName, "barre") {
-            return qty > 1 ? "barres" : "barre"
+            return qty > 1 ? String(localized: "barres") : String(localized: "barre")
         }
-        return qty > 1 ? "doses" : "dose"
+        return qty > 1 ? String(localized: "doses") : String(localized: "dose")
     default:
         break
     }
     if ["part de tarte", "tarte", "part de gateau", "gateau", "quiche", "pizza", "cake"]
         .contains(where: { foodNameMatches(foodName, $0) }) {
-        return qty > 1 ? "parts" : "part"
+        return qty > 1 ? String(localized: "parts") : String(localized: "part")
     }
     if ["chouquette", "pain au chocolat", "chocolatine", "croissant", "pain suisse",
         "chausson aux pommes", "brioche", "madeleine", "financier", "muffin",
@@ -1488,27 +1488,27 @@ func pieceLabel(for foodName: String, qty: Double = 1,
         "bonbon", "dragee", "sucette", "guimauve", "chamallow", "nougat",
         "praline", "barre chocolatee"]
         .contains(where: { foodNameMatches(foodName, $0) }) {
-        return qty > 1 ? "pièces" : "pièce"
+        return qty > 1 ? String(localized: "pièces") : String(localized: "pièce")
     }
     if ["pain", "baguette", "tranche de jambon", "tranche de fromage",
         "saucisson", "salami", "mortadelle", "bacon", "pain d'epices"]
         .contains(where: { foodNameMatches(foodName, $0) }) {
-        return qty > 1 ? "tranches" : "tranche"
+        return qty > 1 ? String(localized: "tranches") : String(localized: "tranche")
     }
     if foodNameMatches(foodName, "tablette de chocolat") || foodNameMatches(foodName, "chocolat tablette") {
-        return qty > 1 ? "tablettes" : "tablette"
+        return qty > 1 ? String(localized: "tablettes") : String(localized: "tablette")
     }
-    if foodNameMatches(foodName, "chocolat") { return qty > 1 ? "carrés" : "carré" }
+    if foodNameMatches(foodName, "chocolat") { return qty > 1 ? String(localized: "carrés") : String(localized: "carré") }
     if ["soupe", "soup", "veloute", "bouillon"].contains(where: { foodNameMatches(foodName, $0) }) {
-        return qty > 1 ? "bols" : "bol"
+        return qty > 1 ? String(localized: "bols") : String(localized: "bol")
     }
     if ["yaourt", "lait fermente", "yogurt", "yoghurt", "compote"].contains(where: { foodNameMatches(foodName, $0) }) {
-        return qty > 1 ? "pots" : "pot"
+        return qty > 1 ? String(localized: "pots") : String(localized: "pot")
     }
-    if foodNameMatches(foodName, "gousse d'ail") { return qty > 1 ? "gousses" : "gousse" }
-    if foodNameMatches(foodName, "biscuit") { return qty > 1 ? "biscuits" : "biscuit" }
-    if isFruit(foodName) { return qty > 1 ? "fruits" : "fruit" }
-    return qty > 1 ? "unités" : "unité"
+    if foodNameMatches(foodName, "gousse d'ail") { return qty > 1 ? String(localized: "gousses") : String(localized: "gousse") }
+    if foodNameMatches(foodName, "biscuit") { return qty > 1 ? String(localized: "biscuits") : String(localized: "biscuit") }
+    if isFruit(foodName) { return qty > 1 ? String(localized: "fruits") : String(localized: "fruit") }
+    return qty > 1 ? String(localized: "unités") : String(localized: "unité")
 }
 
 /// Poids d'une pièce en grammes pour cet aliment (nil si inconnu :
@@ -2388,11 +2388,11 @@ func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1,
     case .unite:
         return pieceLabel(for: foodName, qty: qty, brand: brand,
                           categories: categories)
-    case .tasse: return qty > 1 ? "tasses" : "tasse"
-    case .verre: return qty > 1 ? "verres" : "verre"
-    case .canette: return qty > 1 ? "canettes" : "canette"
-    case .bouteille: return qty > 1 ? "bouteilles" : "bouteille"
-    case .portion: return qty > 1 ? "portions" : "portion"
+    case .tasse: return qty > 1 ? String(localized: "tasses") : String(localized: "tasse")
+    case .verre: return qty > 1 ? String(localized: "verres") : String(localized: "verre")
+    case .canette: return qty > 1 ? String(localized: "canettes") : String(localized: "canette")
+    case .bouteille: return qty > 1 ? String(localized: "bouteilles") : String(localized: "bouteille")
+    case .portion: return qty > 1 ? String(localized: "portions") : String(localized: "portion")
     default: return unit.label
     }
 }
@@ -2402,25 +2402,32 @@ func unitDisplayLabel(_ unit: PortionUnit, foodName: String, qty: Double = 1,
 /// Quantité affichée à la française, zéros superflus enlevés
 /// (« 2,5 », « 0,25 », « 100 »).
 func formatQty(_ q: Double) -> String {
-    let q = q.isFinite ? min(max(q, 0), 100000) : 0
-    if q == q.rounded() { return "\(Int(q))" }
-    var s = String(format: "%.2f", q).replacingOccurrences(of: ".", with: ",")
-    while s.hasSuffix("0") { s.removeLast() }
-    if s.hasSuffix(",") { s.removeLast() }
-    return s
+    Units.decimal(q.isFinite ? min(max(q, 0), 100000) : 0, digits: 2)
 }
 
 /// Détail de la portion affichée et enregistrée, ex. « 2 c. à soupe (27 g) »,
-/// « 1 unité (60 g) », « 100 g ».
+/// « 1 unité (60 g) », « 100 g ». En oz, l'once s'ajoute sans jamais
+/// retirer les grammes (règle produit : grammes toujours visibles).
 func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
                    portionGrams: Double? = nil, customLabel: String? = nil,
                    brand: String = "", categories: [String] = []) -> String {
     let q = formatQty(qty)
-    if unit == .gramme { return "\(q) g" }
+    if unit == .gramme {
+        return Units.portion == "oz"
+            ? "\(Units.portionText(qty)) (\(q) g)" : "\(q) g"
+    }
+    if unit == .millilitre {
+        return Units.portion == "oz"
+            ? "\(Units.volumeText(qty)) (\(q) ml)" : "\(q) ml"
+    }
     let label = customLabel ?? unitDisplayLabel(unit, foodName: foodName, qty: qty, brand: brand, categories: categories)
     let g = unit == .portion ? portionGrams : gramsPerUnit(unit, foodName: foodName, brand: brand, categories: categories)
     guard let g else { return "\(q) \(label)" }
-    return "\(q) \(label) (\(Int(min(max(qty * g, 0), 100000).rounded())) g)"
+    let grams = qty * g
+    let gramsText = "\(Int(min(max(grams, 0), 100000).rounded())) g"
+    return Units.portion == "oz"
+        ? "\(q) \(label) (\(Units.portionText(grams)) · \(gramsText))"
+        : "\(q) \(label) (\(gramsText))"
 }
 
 

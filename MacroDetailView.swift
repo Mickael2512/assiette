@@ -27,21 +27,21 @@ struct MacroDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    row(name: "Calories", value: "\(Int(macros.kcal.rounded())) kcal",
+                    row(name: String(localized: "Calories"), value: Units.energyText(macros.kcal),
                         detail: kcalDetail, goalValue: kcalGoal, consumed: macros.kcal,
                         color: .green, bold: true)
                     Divider().padding(.vertical, 4)
-                    row(name: "Protéines", value: "\(fr1(macros.p)) g",
+                    row(name: String(localized: "Protéines"), value: "\(fr1(macros.p)) g",
                         detail: macroDetail(macros.p, kcalPerGram: 4, goalValue: goal?.p),
                         goalValue: goal?.p, consumed: macros.p, color: .pink)
                     Divider().padding(.vertical, 4)
-                    row(name: "Glucides", value: "\(fr1(macros.g)) g",
+                    row(name: String(localized: "Glucides"), value: "\(fr1(macros.g)) g",
                         detail: macroDetail(macros.g, kcalPerGram: 4, goalValue: goal?.g),
                         goalValue: goal?.g, consumed: macros.g, color: .blue)
                     subRow(name: "Fibres alimentaires", value: fmt(macros.fibers, unit: "g", decimals: 1))
                     subRow(name: "Sucre", value: fmt(macros.sugars, unit: "g", decimals: 1))
                     Divider().padding(.vertical, 4)
-                    row(name: "Lipides", value: "\(fr1(macros.l)) g",
+                    row(name: String(localized: "Lipides"), value: "\(fr1(macros.l)) g",
                         detail: macroDetail(macros.l, kcalPerGram: 9, goalValue: goal?.l),
                         goalValue: goal?.l, consumed: macros.l, color: .orange)
                     subRow(name: "Graisses saturées", value: fmt(macros.saturatedFat, unit: "g", decimals: 1))
@@ -88,13 +88,13 @@ struct MacroDetailView: View {
     var kcalDetail: String? {
         guard let g = kcalGoal else { return nil }
         let diff = Int((g - macros.kcal).rounded())
-        if diff >= 0 { return String(format: String(localized: "Objectif %lld kcal · il vous reste %lld kcal"), Int(g.rounded()), diff) }
-        return String(format: String(localized: "Objectif %lld kcal · %lld kcal en trop"), Int(g.rounded()), abs(diff))
+        if diff >= 0 { return String(format: String(localized: "Objectif %@ · il vous reste %@"), Units.energyText(g), Units.energyText(Double(diff))) }
+        return String(format: String(localized: "Objectif %@ · %@ en trop"), Units.energyText(g), Units.energyText(Double(abs(diff))))
     }
 
     /// « 28 % des calories », plus « · objectif 144 g » si objectif fourni.
     func macroDetail(_ value: Double, kcalPerGram: Double, goalValue: Double?) -> String {
-        var s = "\(Int(percent(value * kcalPerGram).rounded())) % des calories"
+        var s = String(format: String(localized: "%lld %% des calories"), Int(percent(value * kcalPerGram).rounded()))
         if let goalValue { s += String(format: String(localized: " · objectif %lld g"), Int(goalValue.rounded())) }
         return s
     }
@@ -153,7 +153,7 @@ struct MacroDetailView: View {
     /// Valeur détaillée formatée à la française, ou « - » si inconnue.
     func fmt(_ v: Double?, unit: String, decimals: Int) -> String {
         guard let v else { return "-" }
-        let s = String(format: "%.\(decimals)f", v).replacingOccurrences(of: ".", with: ",")
+        let s = Units.decimal(v, digits: decimals)
         return "\(s) \(unit)"
     }
 
@@ -165,7 +165,7 @@ struct MacroDetailView: View {
 
     /// Une décimale à la française (« 45,2 »).
     func fr1(_ v: Double) -> String {
-        String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+        Units.decimal1(v)
     }
 }
 

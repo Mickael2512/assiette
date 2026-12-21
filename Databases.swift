@@ -7,18 +7,26 @@ enum FoodCountry: String, CaseIterable {
     case auto, fr, us, de, it, jp, es
     var title: String {
         switch self {
-        case .auto: return "Automatique"
-        case .fr: return "France"
-        case .us: return "États-Unis"
-        case .de: return "Allemagne"
-        case .it: return "Italie"
-        case .jp: return "Japon"
-        case .es: return "Espagne"
+        case .auto: return String(localized: "Automatique")
+        case .fr: return String(localized: "France")
+        case .us: return String(localized: "États-Unis")
+        case .de: return String(localized: "Allemagne")
+        case .it: return String(localized: "Italie")
+        case .jp: return String(localized: "Japon")
+        case .es: return String(localized: "Espagne")
         }
     }
-    /// Base effective : fr, en ou de (repli fr).
+    private static var saved: String {
+        UserDefaults.standard.string(forKey: "foodCountry") ?? "auto"
+    }
+    private static var preferredLanguage: String {
+        String(Locale.preferredLanguages.first?.prefix(2) ?? "fr")
+    }
+    /// Base embarquée effective : fr, en, de, it, ja ou es.
+    /// Automatique suit d'abord le pays de l'iPhone (région iOS),
+    /// puis la langue. Russe et chinois n'ont pas de base embarquée :
+    /// repli anglais (base internationale), plus jamais français.
     static var effective: String {
-        let saved = UserDefaults.standard.string(forKey: "foodCountry") ?? "auto"
         switch saved {
         case "fr": return "fr"
         case "us": return "en"
@@ -27,11 +35,32 @@ enum FoodCountry: String, CaseIterable {
         case "jp": return "ja"
         case "es": return "es"
         default:
-            let lang = Locale.preferredLanguages.first?.prefix(2) ?? "fr"
-            return ["fr", "en", "de", "it", "ja", "es"].contains(String(lang)) ? String(lang) : "fr"
+            switch Locale.current.region?.identifier ?? "" {
+            case "FR", "MC", "LU": return "fr"
+            case "US", "GB", "IE", "AU", "NZ": return "en"
+            case "DE", "AT": return "de"
+            case "IT": return "it"
+            case "JP": return "ja"
+            case "ES", "MX", "AR", "CL", "CO", "PE", "VE", "EC", "GT",
+                 "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA",
+                 "UY", "PR": return "es"
+            case "BE", "CH", "CA":
+                return ["fr", "en", "de", "it"].contains(preferredLanguage)
+                    ? preferredLanguage : "en"
+            default:
+                return ["fr", "en", "de", "it", "ja", "es"].contains(preferredLanguage)
+                    ? preferredLanguage : "en"
+            }
         }
     }
-    static var offLanguage: String { effective }
+    /// Langue Open Food Facts : celle de l'utilisateur quand elle est
+    /// parlée par l'app (russe et chinois compris), sinon celle de la
+    /// base choisie manuellement.
+    static var offLanguage: String {
+        if saved != "auto" { return effective }
+        return ["fr", "en", "de", "it", "ja", "es", "ru", "zh"].contains(preferredLanguage)
+            ? preferredLanguage : effective
+    }
 }
 
 extension FoodDB {

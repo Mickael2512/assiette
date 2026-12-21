@@ -104,6 +104,9 @@ struct RecipeBrowserView: View {
         case "fr": return "fr"
         case "us": return "en"
         case "de": return "de"
+        case "it": return "it"
+        case "jp": return "ja"
+        case "es": return "es"
         default:
             let lang = String(Locale.preferredLanguages.first?.prefix(2) ?? "fr")
             return ["fr", "en", "de", "es", "it", "ja", "ru", "zh"].contains(lang) ? lang : "fr"

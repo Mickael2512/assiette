@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "用于拍摄餐食、食谱和条形码。";
+"NSHealthShareUsageDescription" = "assiette 从 Apple 健康读取你的体重和活动（步数、距离、消耗热量、锻炼），以更新趋势、资料和首页显示。这些数据绝不用于广告、出售或与第三方共享。";
+"NSHealthUpdateUsageDescription" = "assiette 将详细饮食（热量、宏量营养素、膳食纤维、已知维生素和矿物质）、饮水、称重和身高记录到 Apple 健康，以便集中跟踪。这些数据绝不用于广告、出售或与第三方共享。";
+"NSPhotoLibraryUsageDescription" = "用于选择餐食或书页照片。";
+"NSRemindersUsageDescription" = "用于将购物清单保存到“提醒事项”应用。";

@@ -40,6 +40,8 @@ struct WidgetSnapshot: Codable {
     var fastingIsEating: Bool?
     var steps: Double?
     var stepsGoal: Int?
+    var unitEnergy: String?
+    var unitPortion: String?
 
     static func load() -> WidgetSnapshot? {
         guard let dir = FileManager.default.containerURL(
@@ -47,6 +49,17 @@ struct WidgetSnapshot: Codable {
               let d = try? Data(contentsOf: dir.appending(path: "widget-snapshot.json"))
         else { return nil }
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: d)
+    }
+    var energyUnit: String {
+        unitEnergy ?? (["AU", "NZ"].contains(Locale.current.region?.identifier ?? "") ? "kJ" : "kcal")
+    }
+    func energyText(_ kcal: Double) -> String {
+        "\(Int((energyUnit == "kJ" ? kcal * 4.184 : kcal).rounded())) \(energyUnit)"
+    }
+    var waterText: String {
+        unitPortion == "oz"
+            ? String(format: "%.1f / %.1f fl oz", Double(waterMl) / 29.5735, Double(waterGoalMl) / 29.5735)
+            : "\(waterMl) / \(waterGoalMl) ml"
     }
     static var placeholder: WidgetSnapshot {
         WidgetSnapshot(dayKey: "", kcalEaten: 850, kcalGoal: 1690,
@@ -132,12 +145,12 @@ struct CaloriesWidgetView: View {
                     }
                     .frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(abs(remaining))")
+                        Text("\(Int((s.energyUnit == "kJ" ? Double(abs(remaining)) * 4.184 : Double(abs(remaining))).rounded()))")
                             .font(.title2.bold()).monospacedDigit()
                             .foregroundStyle(WPalette.ink)
-                        Text(NSLocalizedString(remaining >= 0 ? "kcal restantes" : "kcal en trop", comment: ""))
+                        Text(String(format: NSLocalizedString(remaining >= 0 ? "%@ restantes" : "%@ en trop", comment: ""), s.energyUnit))
                             .font(.caption2).foregroundStyle(WPalette.secondary)
-                        Text("\(Int(s.kcalEaten)) / \(Int(s.kcalGoal)) kcal")
+                        Text("\(s.energyText(s.kcalEaten)) / \(s.energyText(s.kcalGoal))")
                             .font(.caption2).monospacedDigit().foregroundStyle(WPalette.secondary)
                     }
                 }
@@ -208,7 +221,7 @@ struct MealsWidgetView: View {
             Image(systemName: icon).foregroundStyle(color).frame(width: 20)
             Text(name).font(.subheadline).foregroundStyle(WPalette.ink)
             Spacer()
-            Text("\(Int(kcal)) / \(Int(suggested)) kcal")
+            Text("\(s.energyText(kcal)) / \(s.energyText(suggested))")
                 .font(.caption).monospacedDigit().foregroundStyle(WPalette.secondary)
         }
     }
@@ -264,7 +277,7 @@ struct MealShortcutsWidgetView: View {
                         .font(.system(size: ring * 0.33, weight: .semibold)).foregroundStyle(color)
                 }
                 .frame(width: ring, height: ring)
-                Text("\(Int(kcal)) kcal")
+                Text(s.energyText(kcal))
                     .font(.footnote.weight(.semibold)).monospacedDigit()
                     .foregroundStyle(WPalette.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -319,7 +332,7 @@ struct WaterStepsWidgetView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label(NSLocalizedString("Eau", comment: ""), systemImage: "drop.fill")
                     .font(.headline).foregroundStyle(WPalette.teal)
-                Text("\(s.waterMl) / \(s.waterGoalMl) ml")
+                Text(s.waterText)
                     .font(.title3.bold()).monospacedDigit().foregroundStyle(WPalette.ink)
                 ProgressView(value: Double(min(s.waterMl, s.waterGoalMl)),
                              total: Double(max(s.waterGoalMl, 1))).tint(WPalette.teal)

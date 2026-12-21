@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Um deine Mahlzeiten, Rezepte und Barcodes zu fotografieren.";
+"NSHealthShareUsageDescription" = "assiette liest dein Gewicht und deine Aktivität (Schritte, Distanz, verbrannte Kalorien, Trainings) aus Apple Health, um Verlauf, Profil und Startanzeige zu aktualisieren. Diese Daten werden nie für Werbung genutzt, verkauft oder an Dritte weitergegeben.";
+"NSHealthUpdateUsageDescription" = "assiette speichert deine Mahlzeiten im Detail (Kalorien, Makros, Ballaststoffe, bekannte Vitamine und Mineralstoffe), Wasser, Wiegen und Körpergröße in Apple Health, um dein Tracking an einem Ort zu bündeln. Diese Daten werden nie für Werbung genutzt, verkauft oder an Dritte weitergegeben.";
+"NSPhotoLibraryUsageDescription" = "Um ein Foto einer Mahlzeit oder Buchseite auszuwählen.";
+"NSRemindersUsageDescription" = "Um deine Einkaufsliste in der Erinnerungen-App zu speichern.";

@@ -431,7 +431,7 @@ struct RecipePickerSheet: View {
                             HStack {
                                 Text(r.title).foregroundStyle(.primary)
                                 Spacer()
-                                Text("\(r.servings) pers. · \(Int(r.m.kcal)) kcal").font(.inter(.caption)).foregroundStyle(Palette.muted)
+                                Text(String(format: String(localized: "%lld pers. · %@"), r.servings, Units.energyText(r.m.kcal))).font(.inter(.caption)).foregroundStyle(Palette.muted)
                             }
                         }
                     }

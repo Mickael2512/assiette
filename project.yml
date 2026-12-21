@@ -16,6 +16,22 @@ targets:
     sources:
       - path: .
         excludes: ["fr.lproj", "en.lproj", "es.lproj", "it.lproj", "de.lproj", "ru.lproj", "zh-Hans.lproj", "ja.lproj", "project.yml", "build.yml", "ExportOptions.plist", "README.md", "LICENSE", ".github", ".git", "Config", "ciqual-compact-1.csv", "ciqual-compact-2.csv", "Assiette.entitlements", "ShareExtension", "ShareExtension.entitlements", "WidgetExtension", "WidgetExtension.entitlements"]
+      - path: fr.lproj
+        excludes: ["Localizable.strings"]
+      - path: en.lproj
+        excludes: ["Localizable.strings"]
+      - path: es.lproj
+        excludes: ["Localizable.strings"]
+      - path: it.lproj
+        excludes: ["Localizable.strings"]
+      - path: de.lproj
+        excludes: ["Localizable.strings"]
+      - path: ru.lproj
+        excludes: ["Localizable.strings"]
+      - path: zh-Hans.lproj
+        excludes: ["Localizable.strings"]
+      - path: ja.lproj
+        excludes: ["Localizable.strings"]
     info:
       path: Config/Info.plist
       properties:

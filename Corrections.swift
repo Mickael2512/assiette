@@ -893,7 +893,7 @@ struct CorrectionsSettingsView: View {
                             Text(c.brand.isEmpty
                                  ? c.name : "\(c.name) · \(c.brand)")
                                 .font(.inter(.body, .medium))
-                            Text("\(Int(c.per100.kcal.rounded())) kcal · \(stateText(c.sendState))")
+                            Text("\(Units.energyText(c.per100.kcal)) · \(stateText(c.sendState))")
                                 .font(.inter(.caption))
                                 .foregroundStyle(Palette.muted)
                         }

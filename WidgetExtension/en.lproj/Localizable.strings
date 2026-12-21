@@ -29,3 +29,5 @@
 
 "Ajouter un repas" = "Add a meal";
 "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "A + button for each meal to log breakfast, lunch, dinner or a snack right away.";
+"%@ restantes" = "%@ left";
+"%@ en trop" = "%@ over";

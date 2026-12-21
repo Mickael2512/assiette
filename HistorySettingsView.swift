@@ -20,7 +20,7 @@ struct HistoryView: View {
     }
     var split: [MacroSlice] {
         let t = week.reduce(Macros()) { $0 + store.total($1.id) }
-        return [MacroSlice(id: "Protéines", v: t.p), MacroSlice(id: "Lipides", v: t.l), MacroSlice(id: "Glucides", v: t.g)]
+        return [MacroSlice(id: String(localized: "Protéines"), v: t.p), MacroSlice(id: String(localized: "Lipides"), v: t.l), MacroSlice(id: String(localized: "Glucides"), v: t.g)]
     }
 
     /// Jours des 7 derniers jours (aujourd'hui inclus) avec au moins une entrée.
@@ -119,10 +119,10 @@ struct HistoryView: View {
                     Section("Calories, 7 derniers jours") {
                         Chart {
                             ForEach(week) { w in
-                                BarMark(x: .value("Jour", w.id, unit: .day), y: .value("kcal", w.kcal))
+                                BarMark(x: .value(String(localized: "Jour"), w.id, unit: .day), y: .value(Units.energy, Units.energyValue(w.kcal)))
                                     .foregroundStyle(w.kcal > store.goal.kcal ? Palette.amber : Palette.primary).cornerRadius(5)
                             }
-                            RuleMark(y: .value("Objectif", store.goal.kcal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Palette.muted)
+                            RuleMark(y: .value(String(localized: "Objectif"), Units.energyValue(store.goal.kcal))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Palette.muted)
                         }
                         .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow).locale(Locale.current)) } }
                         .frame(height: 160)
@@ -131,7 +131,7 @@ struct HistoryView: View {
                         Chart(split) { s in
                             SectorMark(angle: .value("g", s.v), innerRadius: .ratio(0.62), angularInset: 2).foregroundStyle(by: .value("Macro", s.id)).cornerRadius(4)
                         }
-                        .chartForegroundStyleScale(["Protéines": Palette.coral, "Lipides": Palette.amber, "Glucides": Palette.teal])
+                        .chartForegroundStyleScale([String(localized: "Protéines"): Palette.coral, String(localized: "Lipides"): Palette.amber, String(localized: "Glucides"): Palette.teal])
                         .frame(height: 170)
                     }
                 }
@@ -146,7 +146,7 @@ struct HistoryView: View {
                                     Text(Units.weightText(latest.kg))
                                         .font(.inter(size: 22, weight: .bold).monospacedDigit())
                                     if let change = weightChange, let first = firstWeight {
-                                        Text("\(change >= 0 ? "+" : "−")\(Units.weightText(abs(change))) depuis le \(frDate(first.date, "d MMM"))")
+                                        Text(String(format: String(localized: "%@ depuis le %@"), "\(change >= 0 ? "+" : "−")\(Units.weightText(abs(change)))", frDate(first.date, "d MMM")))
                                             .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                     }
                                 }
@@ -155,10 +155,10 @@ struct HistoryView: View {
                             }
                         }
                         Chart(recentWeights) { w in
-                            LineMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
+                            LineMark(x: .value(String(localized: "Jour"), w.date, unit: .day), y: .value(Units.weight, Units.weightValue(w.kg)))
                                 .interpolationMethod(.catmullRom)
                                 .foregroundStyle(Palette.teal)
-                            PointMark(x: .value("Jour", w.date, unit: .day), y: .value("kg", w.kg))
+                            PointMark(x: .value(String(localized: "Jour"), w.date, unit: .day), y: .value(Units.weight, Units.weightValue(w.kg)))
                                 .foregroundStyle(Palette.teal)
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
@@ -177,12 +177,12 @@ struct HistoryView: View {
                                         Text(items.map(\.name).joined(separator: ", ")).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                                     }
                                     Spacer()
-                                    Text("\(Int(store.total(d, m).kcal))").font(.inter(.footnote).monospacedDigit())
+                                    Text("\(Int(Units.energyValue(store.total(d, m).kcal).rounded()))").font(.inter(.footnote).monospacedDigit())
                                 }
                             }
                         }
                     } header: {
-                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text("\(Int(store.total(d).kcal)) kcal").font(.inter(.body).monospacedDigit()) }.textCase(nil)
+                        HStack { Text(frDate(d, "EEEE d MMMM")); Spacer(); Text(Units.energyText(store.total(d).kcal)).font(.inter(.body).monospacedDigit()) }.textCase(nil)
                     }
                 }
             }.scrollContentBackground(.hidden).background(Palette.cream).navigationTitle("Historique").navigationBarTitleDisplayMode(.large)
@@ -207,26 +207,29 @@ struct MlStepperRow: View {
         HStack {
             Text(title)
             Spacer()
-            TextField("ml", text: $text)
-                .keyboardType(.numberPad)
+            TextField(Units.portion == "oz" ? "fl oz" : "ml", text: $text)
+                .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 64)
                 .focused($focused)
                 .onSubmit { commit() }
-            Text("ml").foregroundStyle(Palette.muted)
-            Stepper("", value: $value, in: range, step: step).labelsHidden()
+            Text(Units.portion == "oz" ? "fl oz" : "ml").foregroundStyle(Palette.muted)
+            Stepper("", value: $value, in: range, step: Units.portion == "oz" ? 30 : step).labelsHidden()
         }
-        .onAppear { text = "\(value)" }
-        .onChange(of: value) { _, v in if !focused { text = "\(v)" } }
+        .onAppear { text = displayText }
+        .onChange(of: value) { _, _ in if !focused { text = displayText } }
         .onChange(of: focused) { _, f in if !f { commit() } }
     }
 
+    var displayText: String {
+        Units.portion == "oz" ? Units.decimal(Double(value) / 29.5735, digits: 1) : "\(value)"
+    }
     func commit() {
-        let digits = text.filter(\.isNumber)
-        if let v = Int(digits) {
-            value = min(range.upperBound, max(range.lowerBound, v))
+        if let v = Units.parseDecimal(text) {
+            let ml = Units.portion == "oz" ? v * 29.5735 : v
+            value = min(range.upperBound, max(range.lowerBound, Int(ml.rounded())))
         }
-        text = "\(value)"
+        text = displayText
     }
 }
 
@@ -250,10 +253,10 @@ struct SettingsView: View {
     @AppStorage("glassMl") private var glassMl = 250
     @AppStorage("glassLabel") private var glassLabel = "Verre"
     @AppStorage("macroProfile") private var macroProfileRaw = "standard"
-    @AppStorage("unitWeight") private var unitWeight = "kg"
-    @AppStorage("unitHeight") private var unitHeight = "cm"
-    @AppStorage("unitEnergy") private var unitEnergy = "kcal"
-    @AppStorage("unitPortion") private var unitPortion = "g"
+    @AppStorage("unitWeight") private var unitWeight = Units.defaultWeight
+    @AppStorage("unitHeight") private var unitHeight = Units.defaultHeight
+    @AppStorage("unitEnergy") private var unitEnergy = Units.defaultEnergy
+    @AppStorage("unitPortion") private var unitPortion = Units.defaultPortion
     @State private var nCiqual = Ciqual.rows.count
     @AppStorage(ShoppingList.chosenTitleKey) private var remindersListTitle = ""
     @State private var remindersLists: [(id: String, title: String)] = []
@@ -279,19 +282,15 @@ struct SettingsView: View {
     @State private var customFastingHours = 16
     @State private var fastingLoaded = false
 
-    var parsedHeight: Double? {
-        guard let v = Double(heightText.replacingOccurrences(of: ",", with: ".")) else { return nil }
-        return unitHeight == "in" ? v * 2.54 : v
-    }
+    var parsedHeight: Double? { Units.heightCm(fromInput: heightText) }
     var parsedWeight: Double? {
-        guard let v = Double(weightText.replacingOccurrences(of: ",", with: ".")) else { return nil }
-        return unitWeight == "lb" ? v / 2.20462 : v
+        Units.parseDecimal(weightText).map { Units.weightKg(fromDisplay: $0) }
     }
     /// Poids cible saisi (nil si le champ est vide).
     var parsedTargetWeight: Double? {
         let t = targetWeightText.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }
-        return Double(t.replacingOccurrences(of: ",", with: "."))
+        return Units.parseDecimal(t).map { Units.weightKg(fromDisplay: $0) }
     }
     /// Vrai quand le champ poids cible est vide ou contient un poids valide.
     var targetWeightFieldValid: Bool {
@@ -308,11 +307,11 @@ struct SettingsView: View {
         store.profile.map { Calendar.current.isDate($0.birthDate, inSameDayAs: birthDate) } ?? false
     }
     var profileValidationMessage: String? {
-        if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Indiquez votre prénom." }
+        if firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return String(localized: "Indiquez votre prénom.") }
         if birthDate > Date() || profileAge > 100 || (profileAge < 16 && !birthDateUnchanged) { return String(localized: "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans).") }
-        guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
-        guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
-        guard targetWeightFieldValid else { return "Indiquez un poids cible entre 30 et 250 kg (ou laissez vide)." }
+        guard let h = parsedHeight, (120...230).contains(h) else { return String(format: String(localized: "Indiquez une taille entre %@ et %@."), Units.heightText(120), Units.heightText(230)) }
+        guard let w = parsedWeight, (30...250).contains(w) else { return String(format: String(localized: "Indiquez un poids entre %@ et %@."), Units.weightText(30), Units.weightText(250)) }
+        guard targetWeightFieldValid else { return String(format: String(localized: "Indiquez un poids cible entre %@ et %@ (ou laissez vide)."), Units.weightText(30), Units.weightText(250)) }
         return nil
     }
     var profileValid: Bool { profileValidationMessage == nil }
@@ -328,11 +327,11 @@ struct SettingsView: View {
         guard !profileLoaded, let p = store.profile else { return }
         profileLoaded = true
         firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
-        heightText = unitHeight == "in" ? String(format: "%.1f", p.heightCm / 2.54) : String(format: "%g", p.heightCm)
-        weightText = unitWeight == "lb" ? String(format: "%.1f", p.weightKg * 2.20462) : String(format: "%g", p.weightKg)
+        heightText = Units.heightInputText(p.heightCm)
+        weightText = Units.decimal(Units.weightValue(p.weightKg), digits: 1)
         activity = p.activity; goal = p.goal
         pace = p.paceKgPerWeek
-        targetWeightText = p.targetWeightKg.map { String(format: "%g", $0) } ?? ""
+        targetWeightText = p.targetWeightKg.map { Units.decimal(Units.weightValue($0), digits: 1) } ?? ""
     }
     /// Enregistre le profil quand il est valide (sans toucher aux objectifs).
     func syncProfileIfValid() {
@@ -399,10 +398,10 @@ struct SettingsView: View {
     }
     var healthStatusText: String {
         switch healthStatus {
-        case .unknown: return "Autorisation non demandée."
-        case .unavailable: return "Apple Santé n'est pas disponible sur cet appareil."
+        case .unknown: return String(localized: "Autorisation non demandée.")
+        case .unavailable: return String(localized: "Apple Santé n'est pas disponible sur cet appareil.")
         case .authorized: return String(localized: "Autorisé : repas détaillés, eau, pesées et taille sont envoyés vers Santé ; votre poids et votre activité Santé sont lus.")
-        case .denied: return "Refusé : autorisez assiette dans Réglages > Santé > Accès aux données."
+        case .denied: return String(localized: "Refusé : autorisez assiette dans Réglages > Santé > Accès aux données.")
         }
     }
     /// Relit le statut Santé et garde le toggle cohérent avec l'autorisation.
@@ -426,41 +425,41 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { profilPage } label: {
                         settingsRow("Profil", icon: "person.fill",
-                                    value: store.profile?.firstName ?? "À compléter")
+                                    value: store.profile?.firstName ?? String(localized: "À compléter"))
                     }
                     NavigationLink { objectifsPage } label: {
                         settingsRow("Mes objectifs", icon: "target",
-                                    value: "\(Int(store.goal.kcal)) kcal · P \(Int(store.goal.p)) · L \(Int(store.goal.l)) · G \(Int(store.goal.g))")
+                                    value: "\(Units.energyText(store.goal.kcal)) · P \(Int(store.goal.p)) · L \(Int(store.goal.l)) · G \(Int(store.goal.g))")
                     }
                 }
                 Section("Préférences") {
                     NavigationLink { jeunePage } label: {
                         settingsRow("Jeûne intermittent", icon: "timer",
-                                    value: fastingMode == .off ? "Désactivé" : fastingMode.title)
+                                    value: fastingMode == .off ? String(localized: "Désactivé") : fastingMode.title)
                     }
                     NavigationLink { repartitionPage } label: {
                         settingsRow("Répartition des calories", icon: "chart.pie.fill",
-                                    value: "\(MealPlan.activeMeals(fasting: store.fasting).count) repas")
+                                    value: String(format: String(localized: "%lld repas"), MealPlan.activeMeals(fasting: store.fasting).count))
                     }
                     NavigationLink { journalEauPage } label: {
                         settingsRow("Journal et suivi de l'eau", icon: "drop.fill",
-                                    value: waterVisible ? "\(store.waterGoalMl) ml" : "Masqué")
+                                    value: waterVisible ? Units.waterText(store.waterGoalMl) : String(localized: "Masqué"))
                     }
                     NavigationLink { listeCoursesPage } label: {
                         settingsRow("Liste de courses", icon: "cart.fill",
-                                    value: remindersListTitle.isEmpty ? "Courses" : remindersListTitle)
+                                    value: remindersListTitle.isEmpty ? String(localized: "Courses") : remindersListTitle)
                     }
                     NavigationLink { unitesPage } label: {
                         settingsRow("Unités de mesure", icon: "ruler.fill",
-                                    value: "\(unitWeight) · \(unitHeight) · \(unitEnergy)")
+                                    value: "\(unitWeight) · \(Units.heightLabel) · \(unitEnergy) · \(unitPortion)")
                     }
                     NavigationLink { santePage } label: {
                         settingsRow("Apple Santé", icon: "heart.fill",
-                                    value: healthSync ? "Activée" : "Désactivée")
+                                    value: healthSync ? String(localized: "Activée") : String(localized: "Désactivée"))
                     }
                     NavigationLink { iaPage } label: {
                         settingsRow("Intelligence artificielle", icon: "sparkles",
-                                    value: "Intégrée")
+                                    value: String(localized: "Intégrée"))
                     }
                 }
                 Section("Premium") {
@@ -703,13 +702,13 @@ struct SettingsView: View {
                     .onChange(of: sex) { _, _ in syncProfileIfValid() }
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Taille (\(unitHeight))").font(.inter(.footnote)).foregroundStyle(Palette.muted)
-                        TextField("180", text: $heightText).keyboardType(.decimalPad)
+                        Text(String(format: String(localized: "Taille (%@)"), Units.heightLabel)).font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                        TextField(Units.height == "in" ? "5'11" : "180", text: $heightText).keyboardType(Units.height == "in" ? .numbersAndPunctuation : .decimalPad)
                             .onChange(of: heightText) { _, _ in syncProfileIfValid() }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Poids (\(unitWeight))").font(.inter(.footnote)).foregroundStyle(Palette.muted)
-                        TextField("80", text: $weightText).keyboardType(.decimalPad)
+                        Text(String(format: String(localized: "Poids (%@)"), unitWeight)).font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                        TextField(Units.weight == "lb" ? "176" : "80", text: $weightText).keyboardType(.decimalPad)
                             .onChange(of: weightText) { _, _ in syncProfileIfValid() }
                     }
                 }
@@ -732,6 +731,12 @@ struct SettingsView: View {
         Binding(get: { store.goal[keyPath: keyPath] },
                 set: { store.goal[keyPath: keyPath] = $0; store.save() })
     }
+    /// Objectif énergétique saisi dans l'unité affichée (kcal ou kJ),
+    /// enregistré en kcal comme toutes les données.
+    var energyGoalBinding: Binding<Double> {
+        Binding(get: { Units.energyValue(store.goal.kcal) },
+                set: { store.goal.kcal = Units.energy == "kJ" ? $0 / 4.184 : $0; store.save() })
+    }
     /// Part d'un macro dans l'objectif calorique, en pourcentage entier.
     func macroPercent(_ macroKcal: Double) -> Int {
         store.goal.kcal > 0 ? Int((macroKcal / store.goal.kcal * 100).rounded()) : 0
@@ -750,7 +755,7 @@ struct SettingsView: View {
                 .font(.inter(.subheadline)).foregroundStyle(Palette.muted)
             TextField("g", value: goalBinding(keyPath), format: .number.precision(.fractionLength(0)))
                 .id("\(title)-\(goalRevision)")
-                .keyboardType(.numberPad)
+                .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 52)
             Text("g").foregroundStyle(Palette.muted)
@@ -778,12 +783,12 @@ struct SettingsView: View {
                     .onChange(of: goal) { _, _ in syncProfileIfValid() }
                 if goal.needsPace {
                     Picker("Rythme", selection: $pace) {
-                        Text("0,25 kg / sem.").tag(0.25)
-                        Text("0,5 kg / sem.").tag(0.5)
-                        Text("0,75 kg / sem.").tag(0.75)
+                        Text(Units.paceText(0.25)).tag(0.25)
+                        Text(Units.paceText(0.5)).tag(0.5)
+                        Text(Units.paceText(0.75)).tag(0.75)
                     }.pickerStyle(.segmented)
                         .onChange(of: pace) { _, _ in syncProfileIfValid() }
-                    TextField("Poids cible (kg, facultatif)", text: $targetWeightText)
+                    TextField(String(format: String(localized: "Poids cible (%@, facultatif)"), unitWeight), text: $targetWeightText)
                         .keyboardType(.decimalPad)
                         .onChange(of: targetWeightText) { _, _ in syncProfileIfValid() }
                 }
@@ -798,16 +803,16 @@ struct SettingsView: View {
                 HStack {
                     Text("Calories")
                     Spacer()
-                    TextField("kcal", value: goalBinding(\.kcal), format: .number.precision(.fractionLength(0)))
+                    TextField(unitEnergy, value: energyGoalBinding, format: .number.precision(.fractionLength(0)))
                         .id("kcal-\(goalRevision)")
-                        .keyboardType(.numberPad)
+                        .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 70)
-                    Text("kcal").foregroundStyle(Palette.muted)
-                    Stepper("", value: goalBinding(\.kcal), in: 1000...5000, step: 10).labelsHidden()
+                    Text(unitEnergy).foregroundStyle(Palette.muted)
+                    Stepper("", value: energyGoalBinding, in: Units.energyValue(1000)...Units.energyValue(5000), step: unitEnergy == "kJ" ? 40 : 10).labelsHidden()
                 }
             } header: { Text("Objectif calorique") } footer: {
-                Text("Saisissez le nombre exact au clavier, ou ajustez par pas de 10 kcal.")
+                Text(String(format: String(localized: "Saisissez le nombre exact au clavier, ou ajustez par pas de %@."), unitEnergy == "kJ" ? "40 kJ" : "10 kcal"))
             }
             Section {
                 VStack(spacing: 12) {
@@ -824,17 +829,17 @@ struct SettingsView: View {
                 Text("Choisir un profil recalcule protéines, lipides et glucides pour vos calories actuelles, sans changer les calories. Vous pouvez ensuite ajuster les grammes à la main ci-dessous.")
             }
             Section {
-                macroGoalRow("Protéines", \.p, kcalPerGram: 4, range: 0...400)
-                macroGoalRow("Lipides", \.l, kcalPerGram: 9, range: 0...300)
-                macroGoalRow("Glucides", \.g, kcalPerGram: 4, range: 0...600)
+                macroGoalRow(String(localized: "Protéines"), \.p, kcalPerGram: 4, range: 0...400)
+                macroGoalRow(String(localized: "Lipides"), \.l, kcalPerGram: 9, range: 0...300)
+                macroGoalRow(String(localized: "Glucides"), \.g, kcalPerGram: 4, range: 0...600)
                 HStack {
                     Text("Total des macros")
                     Spacer()
-                    Text("\(Int(macrosKcal)) kcal · \(macroPercent(macrosKcal)) %")
+                    Text("\(Units.energyText(macrosKcal)) · \(macroPercent(macrosKcal)) %")
                         .foregroundStyle(Palette.muted)
                 }
                 if abs(macrosKcal - store.goal.kcal) > max(50, store.goal.kcal * 0.05) {
-                    Text("Écart de \(Int(abs(macrosKcal - store.goal.kcal))) kcal avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre.")
+                    Text(String(format: String(localized: "Écart de %@ avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre."), Units.energyText(abs(macrosKcal - store.goal.kcal))))
                         .font(.inter(.footnote)).foregroundStyle(Palette.amber)
                 }
             } header: { Text("Objectifs nutritionnels") } footer: {
@@ -847,11 +852,11 @@ struct SettingsView: View {
                 Button("Recalculer mes objectifs") { recalculateGoals() }
                     .disabled(!profileValid)
                 if let r = recalcResult {
-                    Text("Derniers objectifs calculés : \(Int(r.kcal)) kcal · P \(Int(r.p)) g · L \(Int(r.l)) g · G \(Int(r.g)) g")
+                    Text(String(format: String(localized: "Derniers objectifs calculés : %@ · P %lld g · L %lld g · G %lld g"), Units.energyText(r.kcal), Int(r.p), Int(r.l), Int(r.g)))
                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
                 if recalcResult != nil, let p = builtProfile, let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
-                    Text(String(localized: "À ce rythme, environ \(weeks) semaine pour atteindre \(String(format: "%.0f", target)) kg."))
+                    Text(String(format: String(localized: "À ce rythme, environ %lld semaine pour atteindre %@."), weeks, Units.weightText(target)))
                         .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 }
             } footer: {
@@ -875,7 +880,7 @@ struct SettingsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             if let r = recalcResult {
-                Text(String(format: String(localized: "%lld kcal · P %lld g · L %lld g · G %lld g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus."), Int(r.kcal), Int(r.p), Int(r.l), Int(r.g)))
+                Text(String(format: String(localized: "%@ · P %lld g · L %lld g · G %lld g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus."), Units.energyText(r.kcal), Int(r.p), Int(r.l), Int(r.g)))
             }
         }
     }
@@ -944,7 +949,7 @@ struct SettingsView: View {
                     Text("Objectif de pas")
                     Spacer()
                     TextField("pas", value: $healthStepsGoal, format: .number)
-                        .keyboardType(.numberPad)
+                        .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 72)
                         .onSubmit { healthStepsGoal = min(max(healthStepsGoal, 1000), 20000) }
@@ -1001,7 +1006,7 @@ struct SettingsView: View {
                                 get: { MealPlan.percent(m) },
                                 set: { MealPlan.setPercent(m, $0) }),
                                 in: 0...100, step: 5) {
-                                Text(String(format: String(localized: "%lld %% réglés · %lld %% effectifs · %lld kcal"), MealPlan.percent(m), Int((m.share(among: active) * 100).rounded()), m.suggestedKcal(dailyGoal: store.goal.kcal, among: active)))
+                                Text(String(format: String(localized: "%lld %% réglés · %lld %% effectifs · %@"), MealPlan.percent(m), Int((m.share(among: active) * 100).rounded()), Units.energyText(Double(m.suggestedKcal(dailyGoal: store.goal.kcal, among: active)))))
                                     .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                         }
@@ -1035,7 +1040,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Objectif")
                         Spacer()
-                        Text(waterGoalOverrideMl > 0 ? "\(waterGoalOverrideMl) ml" : "\(store.waterGoalAutoMl) ml (automatique)")
+                        Text(waterGoalOverrideMl > 0 ? Units.waterText(waterGoalOverrideMl) : String(format: String(localized: "%@ (automatique)"), Units.waterText(store.waterGoalAutoMl)))
                             .foregroundStyle(Palette.muted)
                     }
                     MlStepperRow(title: "Objectif manuel",
@@ -1046,7 +1051,7 @@ struct SettingsView: View {
                         Button("Revenir au calcul automatique") { waterGoalOverrideMl = 0 }
                     }
                 } header: { Text("Objectif d'eau") } footer: {
-                    Text("Automatique : 35 ml par kilo de poids\(store.profile.map { " (\(Int($0.weightKg.rounded())) kg → \(store.waterGoalAutoMl) ml)" } ?? ""). Modifiez-le manuellement comme les calories si vous buvez plus ou moins.")
+                    Text(String(format: String(localized: "Automatique : %@ par %@ de poids%@. Modifiez-le manuellement comme les calories si vous buvez plus ou moins."), Units.volumeText(Units.weight == "lb" ? 35 / 2.20462 : 35), Units.weight == "lb" ? "lb" : String(localized: "kilo"), store.profile.map { " (\(Units.weightText($0.weightKg)) → \(Units.waterText(store.waterGoalAutoMl)))" } ?? ""))
                 }
                 Section {
                     Picker("Taille", selection: $glassLabel) {
@@ -1065,7 +1070,7 @@ struct SettingsView: View {
                     }
                     MlStepperRow(title: "Volume", value: $glassMl, range: 50...2000, step: 50)
                 } header: { Text("Verre") } footer: {
-                    Text(String(format: String(localized: "Chaque goutte de la carte Eau vaut un %@ de %lld ml."), NSLocalizedString(glassLabel, comment: "").lowercased(), glassMl))
+                    Text(String(format: String(localized: "Chaque goutte de la carte Eau vaut un %@ de %@."), NSLocalizedString(glassLabel, comment: "").lowercased(), Units.waterText(glassMl)))
                 }
             }
         }
@@ -1081,16 +1086,16 @@ struct SettingsView: View {
                     Text("kg").tag("kg"); Text("lb").tag("lb")
                 }
                 Picker("Taille", selection: $unitHeight) {
-                    Text("cm").tag("cm"); Text("in").tag("in")
+                    Text("cm").tag("cm"); Text("ft/in").tag("in")
                 }
                 Picker("Valeur énergétique", selection: $unitEnergy) {
                     Text("kcal").tag("kcal"); Text("kJ").tag("kJ")
                 }
                 Picker("Portions", selection: $unitPortion) {
-                    Text("g, ml").tag("g"); Text("oz").tag("oz")
+                    Text("g, ml").tag("g"); Text("oz, fl oz").tag("oz")
                 }
             } footer: {
-                Text("Les unités changent l'affichage (accueil, profil, pesées). Vos données restent enregistrées en kg, cm, kcal et grammes.")
+                Text("Par défaut, les unités suivent le pays de l'iPhone. Vous pouvez les changer ici : l'affichage suit partout (accueil, profil, pesées, portions, eau, widgets). Vos données restent enregistrées en kg, cm, kcal et grammes, et les grammes restent toujours affichés à côté des onces.")
             }
         }
         .navigationTitle("Unités de mesure")
@@ -1108,7 +1113,7 @@ struct SettingsView: View {
                     }
                 }
             } footer: {
-                Text("Automatique suit la langue de l'iPhone. Le pays choisi pilote la base embarquée et la recherche de produits de marque.")
+                Text("Automatique suit le pays de l'iPhone, puis sa langue. Le pays choisi pilote la base embarquée et la recherche de produits de marque.")
             }
             .onChange(of: foodCountry) { _, _ in Ciqual.load() }
             Section {
@@ -1129,7 +1134,7 @@ struct SettingsView: View {
 /// Feuille de saisie d'une pesée.
 struct WeightEntryForm: View {
     @Environment(Store.self) var store
-    @AppStorage("unitWeight") private var unitWeight = "kg"
+    @AppStorage("unitWeight") private var unitWeight = Units.defaultWeight
     @Environment(\.dismiss) var dismiss
     @State private var kg = 80.0
     @State private var date = Date()

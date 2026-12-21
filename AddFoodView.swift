@@ -651,9 +651,9 @@ struct AddFoodView: View {
             guard let first = head.split(separator: " ").first,
                   let qty = Double(String(first).replacingOccurrences(of: ",", with: ".")) else { return detail }
             let rest = String(head.dropFirst(first.count))
-            return "\(prefix)\(formatQty(qty * f))\(rest) (\(newGrams) g)"
+            return Units.portion == "oz" ? "\(prefix)\(formatQty(qty * f))\(rest) (\(Units.portionText(Double(newGrams))) · \(newGrams) g)" : "\(prefix)\(formatQty(qty * f))\(rest) (\(newGrams) g)"
         }
-        return "\(prefix)\(newGrams) g"
+        return Units.portion == "oz" ? "\(prefix)\(Units.portionText(Double(newGrams))) (\(newGrams) g)" : "\(prefix)\(newGrams) g"
     }
 
     /// Normalisation pour la recherche : minuscules, sans accents, œ/æ dépliés.
@@ -1402,7 +1402,7 @@ struct AddFoodView: View {
         }
         // Détail fiche dépliée : macros à une décimale comme sur
         // l'emballage (capture Skyr 19/12), listes en entiers.
-        Text("\(Int(portionGrams(for: p).rounded())) g · \(portionMacros(for: p).lineDetailed)")
+        Text("\(Units.portion == "oz" ? "\(Units.portionText(portionGrams(for: p))) · \(Int(portionGrams(for: p).rounded())) g" : "\(Int(portionGrams(for: p).rounded())) g") · \(portionMacros(for: p).lineDetailed)")
             .font(.inter(.caption)).foregroundStyle(Palette.muted)
         // Zone tactile propre obligatoire : en-tête accordéon et
         // fiche dépliée partagent la même ligne de Form, et un
@@ -1562,7 +1562,7 @@ struct AddFoodView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(meal.name).font(.inter(.body, .medium))
-                            Text(String(localized: "\(meal.items.count) aliment") + " · \(Int(meal.totalKcal)) kcal")
+                            Text(String(localized: "\(meal.items.count) aliment") + " · \(Units.energyText(meal.totalKcal))")
                                 .font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
@@ -1592,7 +1592,7 @@ struct AddFoodView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading) {
                             Text(r.title).font(.inter(.body, .medium)).lineLimit(2)
-                            Text("\(Int(r.m.kcal)) kcal · 1 portion").font(.inter(.caption)).foregroundStyle(Palette.muted)
+                            Text("\(Units.energyText(r.m.kcal)) · 1 \(String(localized: "portion"))").font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
                         plusButton {
@@ -1635,7 +1635,7 @@ struct AddFoodView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        Text("\(Int(favoriteMacros(f).kcal.rounded())) kcal").foregroundStyle(Palette.muted)
+                        Text(Units.energyText(favoriteMacros(f).kcal)).foregroundStyle(Palette.muted)
                         Button {
                             if pickedRowID == "fav:\(f.id)" { picked = nil; pickedRowID = nil }
                             store.removeFavorite(f.id)
@@ -1740,7 +1740,7 @@ struct AddFoodView: View {
                             Text(c.detail).font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
-                        Text("\(Int(c.m.kcal.rounded())) kcal").foregroundStyle(Palette.muted)
+                        Text(Units.energyText(c.m.kcal)).foregroundStyle(Palette.muted)
                         starButton(name: c.name, source: c.source,
                                    fav: FavFood(name: c.name, detail: c.detail, m: c.m, source: c.source,
                                                 brand: c.brand.isEmpty ? nil : c.brand,
@@ -1828,7 +1828,7 @@ struct AddFoodView: View {
                 Button {
                     addAll()
                 } label: {
-                    Text("Tout ajouter · \(remainingKcal) kcal")
+                    Text(String(format: String(localized: "Tout ajouter · %@"), Units.energyText(Double(remainingKcal))))
                         .font(.inter(.body, .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)

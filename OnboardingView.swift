@@ -47,12 +47,12 @@ struct OnboardingView: View {
     var isLastPage: Bool { page >= steps.count - 1 }
 
     // MARK: - Validation
-    var parsedHeight: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
-    var parsedWeight: Double? { Double(weightText.replacingOccurrences(of: ",", with: ".")) }
+    var parsedHeight: Double? { Units.heightCm(fromInput: heightText) }
+    var parsedWeight: Double? { Units.parseDecimal(weightText).map { Units.weightKg(fromDisplay: $0) } }
     var parsedTargetWeight: Double? {
         let t = targetWeightText.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }
-        return Double(t.replacingOccurrences(of: ",", with: "."))
+        return Units.parseDecimal(t).map { Units.weightKg(fromDisplay: $0) }
     }
     var targetWeightFieldValid: Bool {
         let t = targetWeightText.trimmingCharacters(in: .whitespaces)
@@ -67,20 +67,20 @@ struct OnboardingView: View {
     func stepError(_ step: Step) -> String? {
         switch step {
         case .firstName:
-            return nameTrimmed.isEmpty && !firstName.isEmpty ? "Indiquez votre prénom." : nil
+            return nameTrimmed.isEmpty && !firstName.isEmpty ? String(localized: "Indiquez votre prénom.") : nil
         case .birth:
             return (birthDate > Date() || profileAge < 16 || profileAge > 100)
                 ? String(localized: "assiette est réservée aux 16 ans et plus. Vérifiez la date de naissance (âge entre 16 et 100 ans).") : nil
         case .height:
             if heightText.isEmpty { return nil }
-            guard let h = parsedHeight, (120...230).contains(h) else { return "Indiquez une taille entre 120 et 230 cm." }
+            guard let h = parsedHeight, (120...230).contains(h) else { return String(format: String(localized: "Indiquez une taille entre %@ et %@."), Units.heightText(120), Units.heightText(230)) }
             return nil
         case .weight:
             if weightText.isEmpty { return nil }
-            guard let w = parsedWeight, (30...250).contains(w) else { return "Indiquez un poids entre 30 et 250 kg." }
+            guard let w = parsedWeight, (30...250).contains(w) else { return String(format: String(localized: "Indiquez un poids entre %@ et %@."), Units.weightText(30), Units.weightText(250)) }
             return nil
         case .pace:
-            return targetWeightFieldValid ? nil : "Indiquez un poids cible entre 30 et 250 kg (ou laissez vide)."
+            return targetWeightFieldValid ? nil : String(format: String(localized: "Indiquez un poids cible entre %@ et %@ (ou laissez vide)."), Units.weightText(30), Units.weightText(250))
         default:
             return nil
         }
@@ -169,10 +169,10 @@ struct OnboardingView: View {
             guard !prefilled, let p = store.profile else { return }
             prefilled = true
             firstName = p.firstName; birthDate = p.birthDate; sex = p.sex
-            heightText = "\(Int(p.heightCm))"; weightText = "\(Int(p.weightKg))"
+            heightText = Units.heightInputText(p.heightCm); weightText = Units.decimal(Units.weightValue(p.weightKg), digits: 1)
             activity = p.activity; goal = p.goal
             pace = p.paceKgPerWeek
-            targetWeightText = p.targetWeightKg.map { String(format: "%g", $0) } ?? ""
+            targetWeightText = p.targetWeightKg.map { Units.decimal(Units.weightValue($0), digits: 1) } ?? ""
         }
     }
 
@@ -355,17 +355,17 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder var heightPage: some View {
-        question(title: "Quelle est votre taille ?", subtitle: "Entre 120 et 230 cm.",
+        question(title: "Quelle est votre taille ?", subtitle: String(format: String(localized: "Entre %@ et %@."), Units.heightText(120), Units.heightText(230)),
                  error: stepError(.height)) {
-            bigField("180", text: $heightText, unit: "cm", keyboard: .decimalPad)
+            bigField(Units.height == "in" ? "5'11" : "180", text: $heightText, unit: Units.heightLabel, keyboard: Units.height == "in" ? .numbersAndPunctuation : .decimalPad)
         }
     }
 
     @ViewBuilder var weightPage: some View {
         question(title: "Quel est votre poids ?",
-                 subtitle: "Entre 30 et 250 kg. Vous pourrez le mettre à jour à chaque pesée.",
+                 subtitle: String(format: String(localized: "Entre %@ et %@. Vous pourrez le mettre à jour à chaque pesée."), Units.weightText(30), Units.weightText(250)),
                  error: stepError(.weight)) {
-            bigField("80", text: $weightText, unit: "kg", keyboard: .decimalPad)
+            bigField(Units.weight == "lb" ? "176" : "80", text: $weightText, unit: Units.weight, keyboard: .decimalPad)
         }
     }
 
@@ -390,24 +390,24 @@ struct OnboardingView: View {
                  error: stepError(.pace)) {
             VStack(spacing: 12) {
                 ForEach([0.25, 0.5, 0.75], id: \.self) { value in
-                    ChoiceCard(title: "\(String(format: "%g", value).replacingOccurrences(of: ".", with: ",")) kg par semaine",
+                    ChoiceCard(title: Units.paceText(value),
                                detail: value == 0.5 ? String(localized: "Le rythme le plus courant") : nil,
                                selected: pace == value) { pace = value }
                 }
             }
             bigField(String(localized: "Poids cible (facultatif)"), text: $targetWeightText,
-                     unit: "kg", keyboard: .decimalPad)
+                     unit: Units.weight, keyboard: .decimalPad)
         }
     }
 
     @ViewBuilder var countryPage: some View {
         question(title: String(localized: "Dans quel pays mangez-vous ?"),
-                 subtitle: String(localized: "Les aliments proposés en premier seront ceux de ce pays. Automatique suit la langue de votre iPhone."),
+                 subtitle: String(localized: "Les aliments proposés en premier seront ceux de ce pays. Automatique suit le pays de votre iPhone, puis sa langue."),
                  error: nil) {
             VStack(spacing: 12) {
                 ForEach(FoodCountry.allCases, id: \.rawValue) { country in
                     ChoiceCard(title: country.title,
-                               detail: country == .auto ? String(localized: "Selon la langue de l'iPhone") : nil,
+                               detail: country == .auto ? String(localized: "Selon le pays de l'iPhone") : nil,
                                selected: foodCountry == country.rawValue) {
                         foodCountry = country.rawValue
                         Ciqual.load()
@@ -423,19 +423,19 @@ struct OnboardingView: View {
                  error: nil) {
             if let r = recommendation, let p = builtProfile {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("\(Int(r.kcal)) kcal par jour")
+                    Text(String(format: String(localized: "%@ par jour"), Units.energyText(r.kcal)))
                         .font(.inter(size: 34, weight: .heavy).monospacedDigit())
                         .foregroundStyle(Palette.ink)
                     HStack(spacing: 10) {
-                        macroChip("Protéines", Int(r.p), Palette.coral)
-                        macroChip("Lipides", Int(r.l), Palette.amber)
-                        macroChip("Glucides", Int(r.g), Palette.teal)
+                        macroChip(String(localized: "Protéines"), Int(r.p), Palette.coral)
+                        macroChip(String(localized: "Lipides"), Int(r.l), Palette.amber)
+                        macroChip(String(localized: "Glucides"), Int(r.g), Palette.teal)
                     }
-                    Text("Dépense estimée : \(Int(NutritionCalc.tdee(p))) kcal par jour.")
+                    Text(String(format: String(localized: "Dépense estimée : %@ par jour."), Units.energyText(NutritionCalc.tdee(p))))
                         .font(.inter(.footnote))
                         .foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                     if let weeks = p.estimatedWeeksToTarget, let target = p.targetWeightKg {
-                        Text(String(localized: "À ce rythme, environ \(weeks) semaine pour atteindre \(String(format: "%.0f", target)) kg."))
+                        Text(String(format: String(localized: "À ce rythme, environ %lld semaine pour atteindre %@."), weeks, Units.weightText(target)))
                             .font(.inter(.footnote))
                             .foregroundStyle(Color(red: 0.37, green: 0.35, blue: 0.32))
                     }

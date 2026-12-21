@@ -219,7 +219,7 @@ struct Macros: Codable, Hashable {
     }
     /// Ligne compacte des listes de résultats : entiers, lisibilité
     /// d'abord (capture Skyr 19/12 : le détail, lui, a les virgules).
-    var line: String { "\(Int(kcal.rounded())) kcal · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
+    var line: String { "\(Units.energyText(kcal)) · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
 
     /// Nombre à une décimale, séparateur de la langue de l'appareil
     /// (virgule en français, point en anglais) : « 9,0 » / « 9.0 ».
@@ -237,7 +237,7 @@ struct Macros: Codable, Hashable {
     /// « L 0 » ne masque plus un vrai 0,1 g (capture Skyr Danone
     /// 19/12 : emballage P 9,0 · L 0,1 · G 3,4).
     var lineDetailed: String {
-        "\(Int(kcal.rounded())) kcal · P \(Self.decimal1(p)) · L \(Self.decimal1(l)) · G \(Self.decimal1(g))"
+        "\(Units.energyText(kcal)) · P \(Self.decimal1(p)) · L \(Self.decimal1(l)) · G \(Self.decimal1(g))"
     }
 }
 
@@ -1017,6 +1017,7 @@ private struct LossyArray<Element: Decodable>: Decodable {
             "lunchKcal": total(Date(), .lunch).kcal,
             "dinnerKcal": total(Date(), .dinner).kcal,
             "snackKcal": total(Date(), .snack).kcal,
+            "unitEnergy": Units.energy, "unitPortion": Units.portion,
             "stepsGoal": max(1000, UserDefaults.standard.integer(forKey: "healthStepsGoal") == 0
                              ? 8000 : UserDefaults.standard.integer(forKey: "healthStepsGoal")),
         ]

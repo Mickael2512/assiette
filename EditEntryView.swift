@@ -307,7 +307,7 @@ struct EditEntryView: View {
                             .labelsHidden()
                     }
                     if unit != .gramme, let g = currentGrams {
-                        Text("soit \(Int(g.rounded())) g")
+                        Text(String(format: String(localized: "soit %@"), Units.portion == "oz" ? "\(Units.portionText(g)) · \(Int(g.rounded())) g" : "\(Int(g.rounded())) g"))
                             .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     }
                     HStack(spacing: 10) {
@@ -328,10 +328,10 @@ struct EditEntryView: View {
                     }
                 }
                 Section("Valeurs") {
-                    macroLine("Calories", "\(Int(newMacros.kcal.rounded())) kcal")
-                    macroLine("Protéines", "\(fr1(newMacros.p)) g")
-                    macroLine("Glucides", "\(fr1(newMacros.g)) g")
-                    macroLine("Lipides", "\(fr1(newMacros.l)) g")
+                    macroLine(String(localized: "Calories"), Units.energyText(newMacros.kcal))
+                    macroLine(String(localized: "Protéines"), "\(fr1(newMacros.p)) g")
+                    macroLine(String(localized: "Glucides"), "\(fr1(newMacros.g)) g")
+                    macroLine(String(localized: "Lipides"), "\(fr1(newMacros.l)) g")
                 }
             }
             .scrollDismissesKeyboard(.interactively)

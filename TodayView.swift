@@ -74,7 +74,7 @@ struct TodayView: View {
     @AppStorage(MealPlan.versionKey) private var mealPlanVersion = 0
     @AppStorage("waterVisible") private var waterVisible = true
     @AppStorage("glassMl") private var glassMlPref = 250
-    @AppStorage("unitEnergy") private var unitEnergy = "kcal"
+    @AppStorage("unitEnergy") private var unitEnergy = Units.defaultEnergy
     @AppStorage("healthSyncEnabled") private var healthSync = false
     /// Déduire les calories brûlées du budget : désactivé par défaut,
     /// le niveau d'activité du profil les compte déjà en partie
@@ -279,7 +279,7 @@ struct TodayView: View {
                 HStack {
                     Label(m.title, systemImage: m.icon).foregroundStyle(m.color)
                     Spacer()
-                    Text("\(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)) kcal · \(Int((m.share(among: visibleMeals) * 100).rounded())) %")
+                    Text("\(Units.energyText(Double(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)))) · \(Int((m.share(among: visibleMeals) * 100).rounded())) %")
                         .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
                 .font(.inter(.subheadline))
@@ -302,7 +302,7 @@ struct TodayView: View {
                 // un vrai 0 kcal. Historique non réécrit, à corriger
                 // par l'utilisateur (tap sur la ligne) ou à supprimer.
                 if e.m.kcal == 0, e.m.p == 0, e.m.l == 0, e.m.g == 0 {
-                    Text(e.detail + "  valeurs inconnues")
+                    Text(e.detail + "  " + String(localized: "valeurs inconnues"))
                         .font(.inter(.footnote)).foregroundStyle(Palette.amber)
                 } else {
                     Text(e.detail + "  " + e.m.line).font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
@@ -310,7 +310,7 @@ struct TodayView: View {
             }
             Spacer()
             Text(e.m.kcal == 0 && e.m.p == 0 && e.m.l == 0 && e.m.g == 0
-                 ? "—" : "\(Int(e.m.kcal)) kcal")
+                 ? "—" : Units.energyText(e.m.kcal))
                 .font(.inter(.subheadline).monospacedDigit().weight(.semibold))
                 .layoutPriority(1)
         }
@@ -427,7 +427,7 @@ struct TodayView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.title).font(.inter(.body, .medium))
-                                Text("\(Int(r.m.kcal)) kcal").font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
+                                Text(Units.energyText(r.m.kcal)).font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
@@ -462,7 +462,7 @@ struct TodayView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(meal.name).font(.inter(.body, .medium))
-                                Text(String(localized: "\(meal.items.count) aliment") + " · \(Int(meal.totalKcal)) kcal")
+                                Text(String(localized: "\(meal.items.count) aliment") + " · \(Units.energyText(meal.totalKcal))")
                                     .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                             }
                             Spacer()
@@ -560,12 +560,11 @@ struct TodayView: View {
                 Label(String(format: String(localized: "%lld %@ brûlées"), Int(Units.energyValue(activity.activeKcal).rounded()), unitEnergy),
                       systemImage: "flame.fill")
                 if activity.distanceKm > 0 {
-                    Label(String(format: "%.1f km", activity.distanceKm)
-                            .replacingOccurrences(of: ".", with: ","),
+                    Label(Units.distanceText(activity.distanceKm),
                           systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
                 }
                 if activity.workouts > 0 {
-                    Label("\(activity.workouts) exercice\(activity.workouts > 1 ? "s" : "")",
+                    Label(String(format: String(localized: "%lld exercice"), activity.workouts),
                           systemImage: "figure.run")
                 }
             }
@@ -594,7 +593,7 @@ struct TodayView: View {
             HStack {
                 Label("Eau", systemImage: "drop.fill").font(.inter(.headline))
                 Spacer()
-                Text("\(total) / \(goal) ml").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
+                Text("\(Units.waterText(total)) / \(Units.waterText(goal))").font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
             }
             // Grille qui passe à la ligne : à ~100 kg (objectif 3 500 ml =
             // 14 verres), un HStack débordait de l'écran.
@@ -647,7 +646,7 @@ struct TodayView: View {
                                     .font(.inter(.title2)).foregroundStyle(Palette.primary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Reprendre les repas d'hier").font(.inter(.body, .semibold))
-                                    Text(String(localized: "\(yesterdayEntries.count) aliment") + " · \(Int(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal)) kcal")
+                                    Text(String(localized: "\(yesterdayEntries.count) aliment") + " · \(Units.energyText(yesterdayEntries.reduce(Macros()) { $0 + $1.m }.kcal))")
                                         .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()

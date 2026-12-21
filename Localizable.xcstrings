@@ -4365,52 +4365,52 @@
     },
     "Aliment sur ton téléphone, non envoyé": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nachricht auf deinem Handy, nicht gesendet"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Message on your phone, not sent"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Mensaje en tu móvil, no enviado"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Aliment sur ton téléphone, non envoyé"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Messaggio sul tuo telefono, non inviato"
+            "state": "translated",
+            "value": "Food saved on your phone, not sent"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "スマホに表示された「Aliment」、送信されなかった"
+            "state": "translated",
+            "value": "Alimento guardado en tu móvil, no enviado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alimento salvato sul telefono, non inviato"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lebensmittel auf deinem Handy gespeichert, nicht gesendet"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Сообщение на твой телефон, не отправлено"
+            "state": "translated",
+            "value": "Продукт сохранён на телефоне, не отправлен"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "手机上的消息，未发送"
+            "state": "translated",
+            "value": "食物已保存在手机上，未发送"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "食品はスマホに保存され、送信されていません"
           }
         }
       }
@@ -6289,52 +6289,52 @@
     },
     "Automatique (d'après le nom)": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Automatisch (nach Name)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Automatic (based on the name)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Automático (según el nombre)"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Automatique (d'après le nom)"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Automatico (in base al nome)"
+            "state": "translated",
+            "value": "Automatic (from the name)"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "自動（名前から）"
+            "state": "translated",
+            "value": "Automático (según el nombre)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatico (dal nome)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch (nach dem Namen)"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Автоматически (по названию)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "自动（根据名称）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動（名前から）"
           }
         }
       }
@@ -6634,7 +6634,7 @@
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "許可済み：食事の詳細、水分摂取量、体重測定値、身長が「Santé」に送信されます。また、体重と「Santé」の活動データが読み取られます。"
+            "value": "許可済み：食事の詳細、水分摂取量、体重測定値、身長が「ヘルスケア」に送信されます。また、体重と「ヘルスケア」の活動データが読み取られます。"
           }
         },
         "ru": {
@@ -6913,156 +6913,156 @@
     },
     "Biscuit": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Keks"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Cookie"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Galleta"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Biscuit"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biscuit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Galleta"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Biscotto"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ビスケット"
+            "state": "translated",
+            "value": "Keks"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Печенье"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "饼干"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビスケット"
           }
         }
       }
     },
     "Boisson": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Getränk"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Beverage"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Bebida"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Boisson"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drink"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bebida"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Bevanda"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "飲み物"
+            "state": "translated",
+            "value": "Getränk"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Напиток"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "饮料"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "飲み物"
           }
         }
       }
     },
     "Bonbon / confiserie": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Bonbons / Süßwaren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Candy / Confectionery"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Caramelos / dulces"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bonbon / confiserie"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Caramelle / dolciumi"
+            "state": "translated",
+            "value": "Candy / sweets"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "キャンディ／お菓子"
+            "state": "translated",
+            "value": "Caramelo / dulces"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caramella / dolci"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bonbon / Süßigkeiten"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Конфеты / сладости"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "糖果/甜点"
+            "state": "translated",
+            "value": "糖果 / 甜食"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンディ・お菓子"
           }
         }
       }
@@ -8629,52 +8629,52 @@
     },
     "Charcuterie": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Wurstwaren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Deli Meats"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Embutidos"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Charcuterie"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deli meats"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Embutidos"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Salumi"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "シャルキュトリー"
+            "state": "translated",
+            "value": "Aufschnitt"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Мясные деликатесы"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "熟食"
+            "state": "translated",
+            "value": "熟食肉"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シャルキュトリー"
           }
         }
       }
@@ -8785,104 +8785,104 @@
     },
     "Chips / apéritif": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Chips / Knabbereien"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Chips / Appetizers"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Patatas fritas / aperitivos"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Chips / apéritif"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Patatine / stuzzichini"
+            "state": "translated",
+            "value": "Crisps / snacks"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "スナック／おつまみ"
+            "state": "translated",
+            "value": "Patatas fritas / aperitivos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patatine / snack"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chips / Snacks"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Чипсы / закуски"
+            "state": "translated",
+            "value": "Чипсы / снеки"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "薯片/开胃小食"
+            "state": "translated",
+            "value": "薯片 / 小吃"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チップス・スナック"
           }
         }
       }
     },
     "Chocolat": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Schokolade"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Chocolate"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Chocolate"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Chocolat"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chocolate"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chocolate"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Cioccolato"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "チョコレート"
+            "state": "translated",
+            "value": "Schokolade"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Шоколад"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "巧克力"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チョコレート"
           }
         }
       }
@@ -9617,52 +9617,52 @@
     },
     "Complément / protéine": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nahrungsergänzungsmittel / Protein"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Supplement / Protein"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Complemento / proteína"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Complément / protéine"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supplement / protein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suplemento / proteína"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Integratore / proteine"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "サプリメント／タンパク質"
+            "state": "translated",
+            "value": "Nahrungsergänzung / Protein"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Добавка / белок"
+            "state": "translated",
+            "value": "Добавка / протеин"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "营养补充剂 / 蛋白质"
+            "state": "translated",
+            "value": "补充剂 / 蛋白"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サプリメント・プロテイン"
           }
         }
       }
@@ -9721,52 +9721,52 @@
     },
     "Compote": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Kompott"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Compote"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Compota"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Compote"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fruit purée"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compota"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Composta"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "コンポート"
+            "state": "translated",
+            "value": "Kompott"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Компот"
+            "state": "translated",
+            "value": "Фруктовое пюре"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "果酱"
+            "state": "translated",
+            "value": "果泥"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンポート"
           }
         }
       }
@@ -9929,52 +9929,52 @@
     },
     "Confiture / miel / sucre": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Marmelade / Honig / Zucker"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Jam / honey / sugar"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Mermelada / miel / azúcar"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Confiture / miel / sucre"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jam / honey / sugar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mermelada / miel / azúcar"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Marmellata / miele / zucchero"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ジャム／はちみつ／砂糖"
+            "state": "translated",
+            "value": "Marmelade / Honig / Zucker"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Варенье / мёд / сахар"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "果酱 / 蜂蜜 / 糖"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ジャム・はちみつ・砂糖"
           }
         }
       }
@@ -10865,52 +10865,52 @@
     },
     "Céréales du petit déjeuner": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Frühstückscerealien"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Breakfast cereals"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Cereales para el desayuno"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Céréales du petit déjeuner"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breakfast cereals"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cereales de desayuno"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Cereali per la colazione"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "朝食用シリアル"
+            "state": "translated",
+            "value": "Frühstückscerealien"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Хлопья для завтрака"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "早餐谷物"
+            "state": "translated",
+            "value": "早餐麦片"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朝食シリアル"
           }
         }
       }
@@ -11125,52 +11125,52 @@
     },
     "Dessert": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nachtisch"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Dessert"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Postre"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Dessert"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Dessert"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "デザート"
+            "state": "translated",
+            "value": "Postre"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolce"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessert"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Десерт"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "甜点"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デザート"
           }
         }
       }
@@ -14453,52 +14453,52 @@
     },
     "Fromage": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Käse"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Cheese"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Queso"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Fromage"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cheese"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queso"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Formaggio"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "チーズ"
+            "state": "translated",
+            "value": "Käse"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Сыр"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "奶酪"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チーズ"
           }
         }
       }
@@ -14661,52 +14661,52 @@
     },
     "Glace / sorbet": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Eis / Sorbet"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ice Cream / Sorbet"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Helado / sorbete"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Glace / sorbet"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice cream / sorbet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helado / sorbete"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Gelato / sorbetto"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "アイスクリーム／シャーベット"
+            "state": "translated",
+            "value": "Eis / Sorbet"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Мороженое / сорбет"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "冰淇淋/雪葩"
+            "state": "translated",
+            "value": "冰淇淋 / 雪葩"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイスクリーム・ソルベ"
           }
         }
       }
@@ -15337,52 +15337,52 @@
     },
     "Huile / matière grasse": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Öl / Fett"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Oil / Fat"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Aceite / grasa"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Huile / matière grasse"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oil / fat"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceite / grasa"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Olio / grasso"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "油・油脂"
+            "state": "translated",
+            "value": "Öl / Fett"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Масло / жир"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "油/油脂"
+            "state": "translated",
+            "value": "油 / 脂肪"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "油・脂肪"
           }
         }
       }
@@ -18406,52 +18406,52 @@
     },
     "L'énergie ne correspond pas tout à fait aux protéines, glucides et lipides. Vérifie l'emballage — tu peux quand même enregistrer.": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Energie ist nicht ganz dasselbe wie Eiweiß, Kohlenhydrate und Fette. Schau auf der Verpackung nach – du kannst es trotzdem eintragen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Energy isn't exactly the same as protein, carbohydrates, and fats. Check the packaging—you can still log it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "La energía no se corresponde exactamente con las proteínas, los hidratos de carbono y las grasas. Comprueba el envase: aún así puedes registrarlo."
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "L'énergie ne correspond pas tout à fait aux protéines, glucides et lipides. Vérifie l'emballage — tu peux quand même enregistrer."
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "L'energia non corrisponde esattamente alle proteine, ai carboidrati e ai lipidi. Controlla la confezione: puoi comunque registrarla."
+            "state": "translated",
+            "value": "The energy doesn't quite match the protein, carbs and fat. Check the packaging — you can still save it."
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "エネルギーは、タンパク質、炭水化物、脂質と完全に一致するわけではありません。パッケージを確認してみてください――それでも記録はできますよ。"
+            "state": "translated",
+            "value": "La energía no coincide del todo con las proteínas, los hidratos y las grasas. Comprueba el envase: aun así puedes guardarlo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'energia non corrisponde del tutto a proteine, carboidrati e grassi. Controlla la confezione: puoi comunque salvarlo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Energie passt nicht ganz zu Eiweiß, Kohlenhydraten und Fett. Prüfe die Verpackung – du kannst es trotzdem speichern."
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Понятие «энергия» не совсем соответствует понятиям «белки», «углеводы» и «жиры». Посмотри на упаковку — всё равно можно записать."
+            "state": "translated",
+            "value": "Энергия не совсем соответствует белкам, углеводам и жирам. Проверь упаковку — всё равно можно сохранить."
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "能量并不完全等同于蛋白质、碳水化合物和脂肪。查看包装——你还是可以记录下来的。"
+            "state": "translated",
+            "value": "能量与蛋白质、碳水化合物和脂肪不太相符。查看包装——仍可保存。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エネルギーがタンパク質・炭水化物・脂質と完全には一致しません。パッケージを確認してください。そのまま保存もできます。"
           }
         }
       }
@@ -20428,104 +20428,104 @@
     },
     "Légume": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Gemüse"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Vegetable"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Verdura"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Légume"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
+            "value": "Vegetable"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
             "value": "Verdura"
           }
         },
-        "ja": {
+        "it": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "野菜"
+            "state": "translated",
+            "value": "Verdura"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemüse"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Овощ"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "蔬菜"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "野菜"
           }
         }
       }
     },
     "Légumineuses": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Hülsenfrüchte"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Legumes"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Legumbres"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Légumineuses"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legumes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legumbres"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Legumi"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "豆類"
+            "state": "translated",
+            "value": "Hülsenfrüchte"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Бобовые"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "豆类"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "豆類"
           }
         }
       }
@@ -22404,52 +22404,52 @@
     },
     "Noix / graines": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nüsse / Samen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nuts / Seeds"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Frutos secos / semillas"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Noix / graines"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Noci / semi"
+            "state": "translated",
+            "value": "Nuts / seeds"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ナッツ・種子"
+            "state": "translated",
+            "value": "Frutos secos / semillas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frutta secca / semi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nüsse / Samen"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Орехи / семена"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "坚果/种子"
+            "state": "translated",
+            "value": "坚果 / 种子"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ナッツ・種子"
           }
         }
       }
@@ -23964,52 +23964,52 @@
     },
     "Pain": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Brot"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Bread"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Pan"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Pain"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bread"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pan"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Pane"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "パン"
+            "state": "translated",
+            "value": "Brot"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Хлеб"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "面包"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パン"
           }
         }
       }
@@ -25160,25 +25160,19 @@
     },
     "Pizza / quiche": {
       "localizations": {
-        "de": {
+        "fr": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Pizza / Quiche"
+            "state": "translated",
+            "value": "Pizza / quiche"
           }
         },
         "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Pizza / Quiche"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Pizza / quiche"
           }
         },
-        "fr": {
+        "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Pizza / quiche"
@@ -25186,26 +25180,32 @@
         },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Pizza / quiche"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ピザ／キッシュ"
+            "state": "translated",
+            "value": "Pizza / Quiche"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Пицца / киш"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "披萨 / 咸派"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ピザ・キッシュ"
           }
         }
       }
@@ -25264,52 +25264,52 @@
     },
     "Plat préparé": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Fertiggericht"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ready-to-eat meal"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Plato preparado"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Plat préparé"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready meal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plato preparado"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Piatto pronto"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "惣菜"
+            "state": "translated",
+            "value": "Fertiggericht"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Готовое блюдо"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "即食菜肴"
+            "state": "translated",
+            "value": "预制菜"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調理済み食品"
           }
         }
       }
@@ -25784,52 +25784,52 @@
     },
     "Poisson / fruits de mer": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Fisch / Meeresfrüchte"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Fish / Seafood"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Pescado / marisco"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Poisson / fruits de mer"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fish / seafood"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pescado / marisco"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Pesce / frutti di mare"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "魚・魚介類"
+            "state": "translated",
+            "value": "Fisch / Meeresfrüchte"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Рыба / морепродукты"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "鱼类/海鲜"
+            "state": "translated",
+            "value": "鱼类 / 海鲜"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "魚・シーフード"
           }
         }
       }
@@ -28420,104 +28420,104 @@
     },
     "Pâte à tartiner / tartinable": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Brotaufstrich / Aufstrich"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Spread / spreadable"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Crema para untar / para untar"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Pâte à tartiner / tartinable"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Crema spalmabile / da spalmare"
+            "state": "translated",
+            "value": "Spread"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "スプレッド／塗り物"
+            "state": "translated",
+            "value": "Crema para untar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crema spalmabile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufstrich"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Паста для намазывания / паста для бутербродов"
+            "state": "translated",
+            "value": "Паста / намазка"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "涂抹酱"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スプレッド"
           }
         }
       }
     },
     "Pâtes / riz / féculents": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nudeln / Reis / stärkehaltige Lebensmittel"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Pasta / Rice / Starchy Foods"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Pasta / arroz / alimentos ricos en almidón"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Pâtes / riz / féculents"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta / rice / starches"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta / arroz / féculas"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Pasta / riso / carboidrati"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "パスタ・米・でんぷん質食品"
+            "state": "translated",
+            "value": "Pasta / Reis / Stärkeprodukte"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Макаронные изделия / рис / крахмалистые продукты"
+            "state": "translated",
+            "value": "Макароны / рис / крахмалистые продукты"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "面食/大米/淀粉类食物"
+            "state": "translated",
+            "value": "意面 / 米饭 / 淀粉类"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスタ・米・炭水化物"
           }
         }
       }
@@ -32372,52 +32372,52 @@
     },
     "Sandwich / burger": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Sandwich / Burger"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Sandwich / burger"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Bocadillo / hamburguesa"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Sandwich / burger"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sandwich / burger"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sándwich / hamburguesa"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Panino / hamburger"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "サンドイッチ／バーガー"
+            "state": "translated",
+            "value": "Sandwich / Burger"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Сэндвич / бургер"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "三明治/汉堡"
+            "state": "translated",
+            "value": "三明治 / 汉堡"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サンドイッチ・バーガー"
           }
         }
       }
@@ -32528,52 +32528,52 @@
     },
     "Sauce / condiment": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Soße / Würzmittel"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Sauce / condiment"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Salsa / condimento"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Sauce / condiment"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
+            "value": "Sauce / condiment"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
             "value": "Salsa / condimento"
           }
         },
-        "ja": {
+        "it": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ソース／調味料"
+            "state": "translated",
+            "value": "Salsa / condimento"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauce / Gewürz"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Соус / приправа"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "酱汁/调味料"
+            "state": "translated",
+            "value": "酱汁 / 调味品"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソース・調味料"
           }
         }
       }
@@ -33256,52 +33256,52 @@
     },
     "Soupe": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Suppe"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Soup"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Sopa"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Soupe"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soup"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sopa"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Zuppa"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "スープ"
+            "state": "translated",
+            "value": "Suppe"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Суп"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "汤"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スープ"
           }
         }
       }
@@ -34140,52 +34140,52 @@
     },
     "Taille": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größe"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Size"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamaño"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Taille"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Height"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altura"
+          }
+        },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dimensione"
+            "value": "Altezza"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "サイズ"
+            "value": "Körpergröße"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Размер"
+            "value": "Рост"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "大小"
+            "value": "身高"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "身長"
           }
         }
       }
@@ -36682,104 +36682,104 @@
     },
     "Viande / volaille": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Fleisch / Geflügel"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Meat / Poultry"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Carne / aves"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Viande / volaille"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meat / poultry"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carne / aves"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Carne / pollame"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "肉・鶏肉"
+            "state": "translated",
+            "value": "Fleisch / Geflügel"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Мясо / птица"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "肉类/禽肉"
+            "state": "translated",
+            "value": "肉类 / 禽肉"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "肉・鶏肉"
           }
         }
       }
     },
     "Viennoiserie / pâtisserie": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Gebäck / Konditoreiwaren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Pastries / Bakery Items"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Bollería / pastelería"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Viennoiserie / pâtisserie"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Pasticceria / Dolcieria"
+            "state": "translated",
+            "value": "Pastry / baked goods"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ヴィエノワズリー／洋菓子"
+            "state": "translated",
+            "value": "Bollería / pastelería"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasticceria"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebäck / Kuchen"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Выпечка / кондитерские изделия"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "维也纳糕点 / 甜点"
+            "state": "translated",
+            "value": "酥皮点心 / 糕点"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペストリー・お菓子"
           }
         }
       }
@@ -37495,7 +37495,7 @@
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "「Santé」には、新たに追加された食事についてのみ、その詳細（カロリー、マクロ栄養素、食物繊維、糖質、脂肪の内訳、判明している場合はビタミン・ミネラル）が記録されます。また、水分摂取量、体重測定値、身長も記録されます。逆に、「Santé」の体重データはグラフとプロフィールを更新し、その日の活動量（歩数、距離、消費カロリー、エクササイズ）がホーム画面に表示されます。表示されるのは歩数、距離、エクササイズのみです。控除機能が有効になっている場合、活動エネルギーのみが1回限り、予算に加算されます。ログのエントリを削除または変更すると、そのエントリに対してassietteによって記録された「健康」のサンプルデータも削除されます（変更の場合は新しいデータで上書きされます）。同じ日に体重測定値が上書きされても、重複は発生しません。データはiPhone上に残ります。同期はいつでも無効にできますが、それ以外のデータは削除されません。"
+            "value": "「ヘルスケア」には、新たに追加された食事についてのみ、その詳細（カロリー、マクロ栄養素、食物繊維、糖質、脂肪の内訳、判明している場合はビタミン・ミネラル）が記録されます。また、水分摂取量、体重測定値、身長も記録されます。逆に、「ヘルスケア」の体重データはグラフとプロフィールを更新し、その日の活動量（歩数、距離、消費カロリー、エクササイズ）がホーム画面に表示されます。表示されるのは歩数、距離、エクササイズのみです。控除機能が有効になっている場合、活動エネルギーのみが1回限り、予算に加算されます。ログのエントリを削除または変更すると、そのエントリに対してassietteによって記録された「健康」のサンプルデータも削除されます（変更の場合は新しいデータで上書きされます）。同じ日に体重測定値が上書きされても、重複は発生しません。データはiPhone上に残ります。同期はいつでも無効にできますが、それ以外のデータは削除されません。"
           }
         },
         "ru": {
@@ -37982,52 +37982,52 @@
     },
     "Yaourt / fromage blanc": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Joghurt / Quark"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Yogurt / cottage cheese"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Yogur / requesón"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Yaourt / fromage blanc"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yogurt / fromage blanc"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yogur / queso fresco batido"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Yogurt / formaggio fresco"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ヨーグルト／プレーンチーズ"
+            "state": "translated",
+            "value": "Joghurt / Quark"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "Йогурт / творог"
+            "state": "translated",
+            "value": "Йогурт / творожный сыр"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "酸奶 / 白奶酪"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヨーグルト・フロマージュブラン"
           }
         }
       }
@@ -38275,7 +38275,7 @@
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "assietteは、「Santé」に食事の詳細（カロリー、マクロ栄養素、食物繊維、確認済みのビタミン・ミネラル）、水分摂取量、体重測定値、身長を記録し、体重や活動量（歩数、距離、消費カロリー、運動内容）を読み取ります。これらの情報は広告目的には一切使用されず、いつでもアクセス権限を取り消すことができます。"
+            "value": "assietteは、「ヘルスケア」に食事の詳細（カロリー、マクロ栄養素、食物繊維、確認済みのビタミン・ミネラル）、水分摂取量、体重測定値、身長を記録し、体重や活動量（歩数、距離、消費カロリー、運動内容）を読み取ります。これらの情報は広告目的には一切使用されず、いつでもアクセス権限を取り消すことができます。"
           }
         },
         "ru": {
@@ -40862,10 +40862,10 @@
     },
     "tranche": {
       "localizations": {
-        "de": {
+        "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scheibe"
+            "value": "tranche"
           }
         },
         "en": {
@@ -40877,13 +40877,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "rebanada"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tranche"
+            "value": "loncha"
           }
         },
         "it": {
@@ -40892,10 +40886,10 @@
             "value": "fetta"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "枚"
+            "value": "Scheibe"
           }
         },
         "ru": {
@@ -40909,15 +40903,21 @@
             "state": "translated",
             "value": "片"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枚"
+          }
         }
       }
     },
     "tranches": {
       "localizations": {
-        "de": {
+        "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scheiben"
+            "value": "tranches"
           }
         },
         "en": {
@@ -40929,13 +40929,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "rebanadas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tranches"
+            "value": "lonchas"
           }
         },
         "it": {
@@ -40944,10 +40938,10 @@
             "value": "fette"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "枚"
+            "value": "Scheiben"
           }
         },
         "ru": {
@@ -40960,6 +40954,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "片"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枚"
           }
         }
       }
@@ -41070,104 +41070,104 @@
     },
     "valeurs inconnues": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "unbekannte Werte"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "unknown values"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "valores desconocidos"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "valeurs inconnues"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unknown values"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "valores desconocidos"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "valori sconosciuti"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "未知の値"
+            "state": "translated",
+            "value": "unbekannte Werte"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "неизвестные величины"
+            "state": "translated",
+            "value": "неизвестные значения"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "未知值"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明な値"
           }
         }
       }
     },
     "verre": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Glas"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "glass"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "vidrio"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "verre"
           }
         },
-        "it": {
+        "en": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "vetro"
+            "state": "translated",
+            "value": "glass"
           }
         },
-        "ja": {
+        "es": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "ガラス"
+            "state": "translated",
+            "value": "vaso"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bicchiere"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glas"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "стекло"
+            "state": "translated",
+            "value": "стакан"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "玻璃"
+            "state": "translated",
+            "value": "杯"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グラス"
           }
         }
       }
@@ -42102,52 +42102,3796 @@
     },
     "Œuf": {
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ei"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Egg"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Huevo"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Œuf"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egg"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huevo"
+          }
+        },
         "it": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Uovo"
           }
         },
-        "ja": {
+        "de": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": "卵"
+            "state": "translated",
+            "value": "Ei"
           }
         },
         "ru": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "Яйцо"
           }
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "鸡蛋"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卵"
+          }
+        }
+      }
+    },
+    "verres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "verres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "glasses"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vasos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bicchieri"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gläser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "стакана"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "杯"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グラス"
+          }
+        }
+      }
+    },
+    "canettes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "canettes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cans"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "latas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lattine"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "банки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "易拉罐"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缶"
+          }
+        }
+      }
+    },
+    "bouteille": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bouteille"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bottle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "botella"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bottiglia"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flasche"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "бутылка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瓶"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボトル"
+          }
+        }
+      }
+    },
+    "bouteilles": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bouteilles"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bottles"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "botellas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bottiglie"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flaschen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "бутылки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瓶"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボトル"
+          }
+        }
+      }
+    },
+    "pot": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pot"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pot"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tarro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vasetto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Becher"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "баночка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "罐"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カップ"
+          }
+        }
+      }
+    },
+    "pots": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pots"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pots"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tarros"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vasetti"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Becher"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "баночки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "罐"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カップ"
+          }
+        }
+      }
+    },
+    "bol": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bol"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bowl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuenco"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ciotola"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schüssel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "миска"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "碗"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボウル"
+          }
+        }
+      }
+    },
+    "bols": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bols"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bowls"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuencos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ciotole"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schüsseln"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "миски"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "碗"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボウル"
+          }
+        }
+      }
+    },
+    "part": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "part"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "slice"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "porción"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fetta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stück"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "кусок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切れ"
+          }
+        }
+      }
+    },
+    "parts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "parts"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "slices"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "porciones"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fette"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stücke"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "куски"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切れ"
+          }
+        }
+      }
+    },
+    "pièce": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pièce"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "piece"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pieza"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pezzo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stück"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "штука"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個"
+          }
+        }
+      }
+    },
+    "pièces": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pièces"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pieces"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "piezas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pezzi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stücke"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "штуки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個"
+          }
+        }
+      }
+    },
+    "œuf": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "œuf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "egg"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "huevo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uovo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ei"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "яйцо"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个鸡蛋"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個の卵"
+          }
+        }
+      }
+    },
+    "œufs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "œufs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eggs"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "huevos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uova"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eier"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "яйца"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个鸡蛋"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個の卵"
+          }
+        }
+      }
+    },
+    "boule": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "boule"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "scoop"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bola"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pallina"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kugel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "шарик"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "球"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクープ"
+          }
+        }
+      }
+    },
+    "boules": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "boules"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "scoops"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bolas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "palline"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kugeln"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "шарики"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "球"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクープ"
+          }
+        }
+      }
+    },
+    "plat": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dish"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plato"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "piatto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gericht"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "блюдо"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "皿"
+          }
+        }
+      }
+    },
+    "plats": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plats"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dishes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "platos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "piatti"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerichte"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "блюда"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "皿"
+          }
+        }
+      }
+    },
+    "poignée": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "poignée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "handful"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "puñado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "manciata"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handvoll"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "горсть"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "つかみ"
+          }
+        }
+      }
+    },
+    "poignées": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "poignées"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "handfuls"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "puñados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "manciate"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handvoll"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "горсти"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "つかみ"
+          }
+        }
+      }
+    },
+    "biscuit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "biscuit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "biscuit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "galleta"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "biscotto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keks"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "печенье"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块饼干"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枚のビスケット"
+          }
+        }
+      }
+    },
+    "biscuits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "biscuits"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "biscuits"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "galletas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "biscotti"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kekse"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "печенья"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块饼干"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枚のビスケット"
+          }
+        }
+      }
+    },
+    "fruit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fruit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fruit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fruta"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "frutto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frucht"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "фрукт"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个水果"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個の果物"
+          }
+        }
+      }
+    },
+    "fruits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fruits"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fruits"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "frutas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "frutti"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Früchte"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "фрукты"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个水果"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個の果物"
+          }
+        }
+      }
+    },
+    "tablette": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tablette"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tableta"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tavoletta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tafel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "плитка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枚"
+          }
+        }
+      }
+    },
+    "tablettes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tablettes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bars"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tabletas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tavolette"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tafeln"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "плитки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枚"
+          }
+        }
+      }
+    },
+    "barre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "barre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "barrita"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "barretta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riegel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "батончик"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本"
+          }
+        }
+      }
+    },
+    "barres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "barres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bars"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "barritas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "barrette"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riegel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "батончики"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本"
+          }
+        }
+      }
+    },
+    "carré": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "carré"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "square"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuadrado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "quadratino"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stück"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "кусочек"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "かけら"
+          }
+        }
+      }
+    },
+    "carrés": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "carrés"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "squares"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuadrados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "quadratini"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stücke"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "кусочки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "块"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "かけら"
+          }
+        }
+      }
+    },
+    "dose": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dose"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "serving"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dosis"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dose"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portion"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "порция"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回分"
+          }
+        }
+      }
+    },
+    "doses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "doses"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "servings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dosis"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dosi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portionen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "порции"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回分"
+          }
+        }
+      }
+    },
+    "gousse": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gousse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "clove"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "diente"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "spicchio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zehe"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "зубчик"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瓣"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "片"
+          }
+        }
+      }
+    },
+    "gousses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gousses"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cloves"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dientes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "spicchi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zehen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "зубчики"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瓣"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "片"
+          }
+        }
+      }
+    },
+    "Tout ajouter · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ajouter · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add all · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir todo · %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi tutto · %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles hinzufügen · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить всё · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部添加 · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて追加 · %@"
+          }
+        }
+      }
+    },
+    "%@ %@ par semaine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ par semaine"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ per week"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ por semana"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ a settimana"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ pro Woche"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ в неделю"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周 %@ %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "週に %@ %@"
+          }
+        }
+      }
+    },
+    "soit %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "soit %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "i.e. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "es decir, %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cioè %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "also %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "то есть %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "つまり %@"
+          }
+        }
+      }
+    },
+    "%@ depuis le %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ depuis le %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ since %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ desde el %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dal %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ seit %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ с %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自 %@ 以来 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 以降 %@"
+          }
+        }
+      }
+    },
+    "Indiquez une taille entre %@ et %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indiquez une taille entre %@ et %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a height between %@ and %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica una altura entre %@ y %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica un’altezza tra %@ e %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine Körpergröße zwischen %@ und %@ ein."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажи рост от %@ до %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 %@ 到 %@ 之间的身高。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から %@ の間の身長を入力してください。"
+          }
+        }
+      }
+    },
+    "Indiquez un poids entre %@ et %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indiquez un poids entre %@ et %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a weight between %@ and %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica un peso entre %@ y %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica un peso tra %@ e %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib ein Gewicht zwischen %@ und %@ ein."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажи вес от %@ до %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 %@ 到 %@ 之间的体重。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から %@ の間の体重を入力してください。"
+          }
+        }
+      }
+    },
+    "Indiquez un poids cible entre %@ et %@ (ou laissez vide).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indiquez un poids cible entre %@ et %@ (ou laissez vide)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a target weight between %@ and %@ (or leave blank)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica un peso objetivo entre %@ y %@ (o déjalo vacío)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica un peso obiettivo tra %@ e %@ (o lascia vuoto)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib ein Zielgewicht zwischen %@ und %@ ein (oder leer lassen)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажи целевой вес от %@ до %@ (или оставь пустым)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 %@ 到 %@ 之间的目标体重（或留空）。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から %@ の間の目標体重を入力してください（空欄でも可）。"
+          }
+        }
+      }
+    },
+    "Poids cible (%@, facultatif)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poids cible (%@, facultatif)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target weight (%@, optional)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peso objetivo (%@, opcional)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peso obiettivo (%@, facoltativo)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielgewicht (%@, optional)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Целевой вес (%@, необязательно)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标体重（%@，可选）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目標体重（%@、任意）"
+          }
+        }
+      }
+    },
+    "Saisissez le nombre exact au clavier, ou ajustez par pas de %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez le nombre exact au clavier, ou ajustez par pas de %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the exact number, or adjust in steps of %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el número exacto o ajusta en pasos de %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digita il numero esatto o regola a passi di %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib die genaue Zahl ein oder passe sie in Schritten von %@ an."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введи точное число или меняй шагами по %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入确切数字，或按 %@ 步进调整。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正確な数値を入力するか、%@ 刻みで調整してください。"
+          }
+        }
+      }
+    },
+    "Écart de %@ avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écart de %@ avec l'objectif calorique : ajustez les grammes ou les calories pour les faire correspondre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ away from your calorie goal: adjust the grams or calories to match."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de diferencia con tu objetivo calórico: ajusta los gramos o las calorías para que coincidan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ di differenza dall’obiettivo calorico: regola grammi o calorie per farli corrispondere."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Abstand zum Kalorienziel: passe Gramm oder Kalorien an, damit sie übereinstimmen."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отклонение %@ от цели по калориям: скорректируй граммы или калории."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与热量目标相差 %@：调整克数或热量使其一致。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カロリー目標との差は %@ です。グラムかカロリーを調整してください。"
+          }
+        }
+      }
+    },
+    "Derniers objectifs calculés : %@ · P %lld g · L %lld g · G %lld g": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Derniers objectifs calculés : %@ · P %lld g · L %lld g · G %lld g"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest calculated goals: %@ · P %lld g · F %lld g · C %lld g"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimos objetivos calculados: %@ · P %lld g · G %lld g · H %lld g"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimi obiettivi calcolati: %@ · P %lld g · G %lld g · C %lld g"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt berechnete Ziele: %@ · E %lld g · F %lld g · KH %lld g"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние рассчитанные цели: %@ · Б %lld г · Ж %lld г · У %lld г"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近计算的目标：%@ · 蛋白质 %lld 克 · 脂肪 %lld 克 · 碳水 %lld 克"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近計算した目標：%@ · P %lld g · L %lld g · G %lld g"
+          }
+        }
+      }
+    },
+    "À ce rythme, environ %lld semaine pour atteindre %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À ce rythme, environ %lld semaine pour atteindre %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At this pace, about %lld weeks to reach %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A este ritmo, unas %lld semanas para llegar a %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A questo ritmo, circa %lld settimane per raggiungere %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In diesem Tempo etwa %lld Wochen bis %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В таком темпе около %lld недель до %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按此速度，约 %lld 周达到 %@。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このペースでは %@ まで約 %lld 週間です。"
+          }
+        }
+      }
+    },
+    "%@ · P %lld g · L %lld g · G %lld g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · P %lld g · L %lld g · G %lld g\n\nCes valeurs sont maintenant vos objectifs quotidiens. Vous pouvez encore les ajuster précisément ci-dessus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · P %lld g · F %lld g · C %lld g\n\nThese are now your daily goals. You can still fine-tune them above."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · P %lld g · G %lld g · H %lld g\n\nEstos son ahora tus objetivos diarios. Aún puedes ajustarlos arriba."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · P %lld g · G %lld g · C %lld g\n\nQuesti sono ora i tuoi obiettivi giornalieri. Puoi ancora regolarli sopra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · E %lld g · F %lld g · KH %lld g\n\nDas sind jetzt deine Tagesziele. Du kannst sie oben noch feinjustieren."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Б %lld г · Ж %lld г · У %lld г\n\nЭто теперь твои дневные цели. Их можно точно настроить выше."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 蛋白质 %lld 克 · 脂肪 %lld 克 · 碳水 %lld 克\n\n这些现在是你的每日目标。你仍可在上方微调。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · P %lld g · L %lld g · G %lld g\n\nこれが毎日の目標になりました。上で微調整できます。"
+          }
+        }
+      }
+    },
+    "%lld %% réglés · %lld %% effectifs · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% réglés · %lld %% effectifs · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% set · %lld%% effective · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% ajustado · %lld %% efectivo · %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% impostato · %lld %% effettivo · %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% eingestellt · %lld %% effektiv · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% задано · %lld %% фактически · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 %lld%% · 实际 %lld%% · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 %lld%% · 実効 %lld%% · %@"
+          }
+        }
+      }
+    },
+    "%@ (automatique)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (automatique)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (automatic)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (automático)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (automatico)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (automatisch)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (автоматически)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（自动）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（自動）"
+          }
+        }
+      }
+    },
+    "Automatique : %@ par %@ de poids%@. Modifiez-le manuellement comme les calories si vous buvez plus ou moins.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique : %@ par %@ de poids%@. Modifiez-le manuellement comme les calories si vous buvez plus ou moins."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic: %@ per %@ of body weight%@. Adjust it manually, like calories, if you drink more or less."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático: %@ por %@ de peso%@. Ajústalo manualmente, como las calorías, si bebes más o menos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatico: %@ per %@ di peso%@. Regolalo manualmente, come le calorie, se bevi di più o di meno."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch: %@ pro %@ Körpergewicht%@. Passe es manuell an, wie die Kalorien, wenn du mehr oder weniger trinkst."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически: %@ на %@ веса%@. Измени вручную, как калории, если пьёшь больше или меньше."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动：每 %@ 体重 %@%@。如果喝得更多或更少，可像热量一样手动调整。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動：体重 %@ あたり %@%@。飲む量が多い・少ない場合はカロリーのように手動で調整してください。"
+          }
+        }
+      }
+    },
+    "kilo": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kilo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kilo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kilo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chilo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "килограмм"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公斤"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キロ"
+          }
+        }
+      }
+    },
+    "Chaque goutte de la carte Eau vaut un %@ de %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque goutte de la carte Eau vaut un %@ de %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each drop on the Water card is one %@ of %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada gota de la tarjeta Agua vale un %@ de %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni goccia della scheda Acqua vale un %@ da %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Tropfen auf der Wasserkarte ist ein %@ mit %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждая капля на карточке воды — это %@ объёмом %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "饮水卡上的每滴水代表一%@，%@。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "水分カードのしずく1つは %@（%@）です。"
+          }
+        }
+      }
+    },
+    "Objectif %@ · il vous reste %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objectif %@ · il vous reste %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %@ · %@ left"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetivo %@ · te quedan %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obiettivo %@ · restano %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziel %@ · noch %@ übrig"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цель %@ · осталось %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 %@ · 还剩 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目標 %@ · 残り %@"
+          }
+        }
+      }
+    },
+    "Objectif %@ · %@ en trop": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objectif %@ · %@ en trop"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %@ · %@ over"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetivo %@ · %@ de más"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obiettivo %@ · %@ in eccesso"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziel %@ · %@ zu viel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цель %@ · %@ сверх"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 %@ · 超出 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目標 %@ · %@ 超過"
+          }
+        }
+      }
+    },
+    "%lld %% des calories": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% des calories"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% of calories"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% de las calorías"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% delle calorie"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% der Kalorien"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% калорий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "占热量的 %lld%%"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カロリーの %lld%%"
+          }
+        }
+      }
+    },
+    "Entre %@ et %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre %@ et %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Between %@ and %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre %@ y %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tra %@ e %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischen %@ und %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "От %@ до %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 到 %@ 之间。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から %@ の間。"
+          }
+        }
+      }
+    },
+    "Entre %@ et %@. Vous pourrez le mettre à jour à chaque pesée.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre %@ et %@. Vous pourrez le mettre à jour à chaque pesée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Between %@ and %@. You can update it at each weigh-in."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre %@ y %@. Podrás actualizarlo en cada pesaje."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tra %@ e %@. Potrai aggiornarlo a ogni pesata."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischen %@ und %@. Du kannst es bei jedem Wiegen aktualisieren."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "От %@ до %@. Можно обновлять при каждом взвешивании."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 到 %@ 之间。每次称重时可更新。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から %@ の間。体重測定のたびに更新できます。"
+          }
+        }
+      }
+    },
+    "Les aliments proposés en premier seront ceux de ce pays. Automatique suit le pays de votre iPhone, puis sa langue.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les aliments proposés en premier seront ceux de ce pays. Automatique suit le pays de votre iPhone, puis sa langue."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foods from this country will be suggested first. Automatic follows your iPhone country, then its language."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se propondrán primero los alimentos de este país. Automático sigue el país de tu iPhone y luego su idioma."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verranno proposti prima gli alimenti di questo paese. Automatico segue il paese dell’iPhone, poi la lingua."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lebensmittel aus diesem Land werden zuerst vorgeschlagen. Automatisch folgt dem Land deines iPhones, dann seiner Sprache."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала будут предлагаться продукты этой страны. Автоматически — по стране iPhone, затем по языку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将优先推荐该国家的食物。自动模式先跟随 iPhone 国家，其次语言。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この国の食品が優先されます。自動は iPhone の国、次に言語に従います。"
+          }
+        }
+      }
+    },
+    "Selon le pays de l'iPhone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selon le pays de l'iPhone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on your iPhone country"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Según el país de tu iPhone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In base al paese dell’iPhone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Land deines iPhones"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По стране iPhone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据 iPhone 国家"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone の国に基づく"
+          }
+        }
+      }
+    },
+    "%@ par jour": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ par jour"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per day"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ al día"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ al giorno"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pro Tag"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ в день"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1日 %@"
+          }
+        }
+      }
+    },
+    "Dépense estimée : %@ par jour.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dépense estimée : %@ par jour."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated burn: %@ per day."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gasto estimado: %@ al día."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispendio stimato: %@ al giorno."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschätzter Verbrauch: %@ pro Tag."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оценка расхода: %@ в день."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "估计消耗：每天 %@。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推定消費量：1日 %@。"
+          }
+        }
+      }
+    },
+    "%lld pers. · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pers. · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld servings · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas · %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld persone · %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Personen · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld порций · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人份 · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人分 · %@"
+          }
+        }
+      }
+    },
+    "%@ · %lld pers.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld pers."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld servings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld personas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld persone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld Personen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld порций"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld 人份"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld 人分"
+          }
+        }
+      }
+    },
+    "%@ et +": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ et +"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ and up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ y más"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ e oltre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ und mehr"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ и выше"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 及以上"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 以上"
+          }
+        }
+      }
+    },
+    "%lld exercice": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld exercice"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld workout"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ejercicio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld allenamento"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Training"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld тренировка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 次锻炼"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 回の運動"
+          }
+        }
+      }
+    },
+    "Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus), applique la répartition du profil d'objectifs nutritionnels sélectionné et remplace les valeurs saisies à la main.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le recalcul repart de votre profil (formule de Mifflin-St Jeor, activité, objectif et rythme ci-dessus), applique la répartition du profil d'objectifs nutritionnels sélectionné et remplace les valeurs saisies à la main."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalculating starts from your profile (Mifflin-St Jeor formula, activity, goal and pace above), applies the selected nutrition-goal profile split and replaces manually entered values."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El recálculo parte de tu perfil (fórmula de Mifflin-St Jeor, actividad, objetivo y ritmo anteriores), aplica el reparto del perfil nutricional elegido y sustituye los valores manuales."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il ricalcolo parte dal tuo profilo (formula di Mifflin-St Jeor, attività, obiettivo e ritmo qui sopra), applica la ripartizione del profilo scelto e sostituisce i valori manuali."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Neuberechnung startet von deinem Profil (Mifflin-St-Jeor-Formel, Aktivität, Ziel und Tempo oben), wendet die gewählte Nährstoffverteilung an und ersetzt manuelle Werte."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пересчёт идёт от профиля (формула Миффлина — Сан Жеора, активность, цель и темп выше), применяет выбранное распределение и заменяет ручные значения."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新计算根据你的资料（Mifflin-St Jeor 公式、活动量、目标和上述速度），应用所选营养目标分配并替换手动值。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再計算はプロフィール（Mifflin-St Jeor式、活動量、目標、ペース）から行い、選択した栄養目標の配分を適用して手入力値を置き換えます。"
+          }
+        }
+      }
+    },
+    "Afficher l'activité sur l'accueil": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher l'activité sur l'accueil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show activity on Home"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar la actividad en Inicio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra l’attività nella Home"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivität auf dem Startbildschirm anzeigen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать активность на главной"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在首页显示活动"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホームにアクティビティを表示"
+          }
+        }
+      }
+    },
+    "Masque la carte activité physique en bas de l'accueil (pas, distance, exercices). La synchronisation et la déduction du budget, si elle est activée, continuent en arrière-plan.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masque la carte activité physique en bas de l'accueil (pas, distance, exercices). La synchronisation et la déduction du budget, si elle est activée, continuent en arrière-plan."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hides the activity card at the bottom of Home (steps, distance, workouts). Sync and budget deduction, if enabled, keep running in the background."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta la tarjeta de actividad al final de Inicio (pasos, distancia, ejercicios). La sincronización y la deducción, si están activadas, siguen en segundo plano."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasconde la scheda attività in fondo alla Home (passi, distanza, allenamenti). Sincronizzazione e deduzione, se attive, continuano in background."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blendet die Aktivitätskarte unten auf dem Startbildschirm aus (Schritte, Distanz, Trainings). Synchronisierung und Budgetabzug laufen ggf. im Hintergrund weiter."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывает карточку активности внизу главной (шаги, расстояние, тренировки). Синхронизация и вычет из бюджета, если включены, продолжают работать."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏首页底部的活动卡片（步数、距离、锻炼）。同步和预算扣除（如已启用）会在后台继续。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホーム下部のアクティビティカード（歩数、距離、運動）を非表示にします。同期と予算控除は有効な場合バックグラウンドで続きます。"
+          }
+        }
+      }
+    },
+    "Page précédente": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page précédente"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous page"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página anterior"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina precedente"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Seite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущая страница"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一页"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前のページ"
+          }
+        }
+      }
+    },
+    "Page suivante": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page suivante"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next page"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página siguiente"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina successiva"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Seite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующая страница"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一页"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のページ"
+          }
+        }
+      }
+    },
+    "Par défaut, les unités suivent le pays de l'iPhone. Vous pouvez les changer ici : l'affichage suit partout (accueil, profil, pesées, portions, eau, widgets). Vos données restent enregistrées en kg, cm, kcal et grammes, et les grammes restent toujours affichés à côté des onces.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par défaut, les unités suivent le pays de l'iPhone. Vous pouvez les changer ici : l'affichage suit partout (accueil, profil, pesées, portions, eau, widgets). Vos données restent enregistrées en kg, cm, kcal et grammes, et les grammes restent toujours affichés à côté des onces."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By default, units follow your iPhone country. Change them here and the display follows everywhere (Home, profile, weigh-ins, portions, water, widgets). Your data stays stored in kg, cm, kcal and grams, and grams always stay shown next to ounces."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por defecto, las unidades siguen el país de tu iPhone. Cámbialas aquí y se aplicarán en todas partes (Inicio, perfil, pesajes, porciones, agua, widgets). Tus datos se guardan en kg, cm, kcal y gramos, y los gramos siempre se muestran junto a las onzas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per impostazione predefinita le unità seguono il paese dell’iPhone. Cambiale qui e la visualizzazione segue ovunque (Home, profilo, pesate, porzioni, acqua, widget). I dati restano in kg, cm, kcal e grammi, e i grammi restano sempre accanto alle once."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig folgen die Einheiten dem Land deines iPhones. Ändere sie hier, dann gilt das überall (Start, Profil, Wiegen, Portionen, Wasser, Widgets). Deine Daten bleiben in kg, cm, kcal und Gramm gespeichert, und Gramm bleiben immer neben Unzen sichtbar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию единицы следуют стране iPhone. Измени их здесь — отображение изменится везде (главная, профиль, взвешивания, порции, вода, виджеты). Данные хранятся в кг, см, ккал и граммах, граммы всегда видны рядом с унциями."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认情况下，单位跟随 iPhone 国家。在此更改后，显示会在各处跟随（首页、资料、称重、份量、饮水、小组件）。数据仍以公斤、厘米、千卡和克存储，克始终显示在盎司旁。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルトでは単位は iPhone の国に従います。ここで変更すると表示がすべて追従します（ホーム、プロフィール、体重、ポーション、水分、ウィジェット）。データは kg、cm、kcal、グラムで保存され、グラムはオンスの横に常に表示されます。"
+          }
+        }
+      }
+    },
+    "Automatique suit le pays de l'iPhone, puis sa langue. Le pays choisi pilote la base embarquée et la recherche de produits de marque.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique suit le pays de l'iPhone, puis sa langue. Le pays choisi pilote la base embarquée et la recherche de produits de marque."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic follows your iPhone country, then its language. The chosen country drives the built-in database and branded-product search."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático sigue el país de tu iPhone y luego su idioma. El país elegido controla la base integrada y la búsqueda de marcas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatico segue il paese dell’iPhone, poi la lingua. Il paese scelto guida il database integrato e la ricerca dei marchi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch folgt dem Land deines iPhones, dann seiner Sprache. Das gewählte Land steuert die integrierte Datenbank und die Markensuche."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически — по стране iPhone, затем по языку. Выбранная страна управляет встроенной базой и поиском брендов."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动模式先跟随 iPhone 国家，其次语言。所选国家决定内置数据库和品牌产品搜索。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動は iPhone の国、次に言語に従います。選んだ国が内蔵データベースとブランド検索を決めます。"
           }
         }
       }

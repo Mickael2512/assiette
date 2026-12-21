@@ -29,3 +29,5 @@
 
 "Ajouter un repas" = "Añadir una comida";
 "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "Un botón + por comida para registrar directamente desayuno, almuerzo, cena o tentempié.";
+"%@ restantes" = "%@ restantes";
+"%@ en trop" = "%@ de más";

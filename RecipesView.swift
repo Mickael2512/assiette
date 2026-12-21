@@ -26,7 +26,7 @@ struct RecipeCard: View {
                 Text(r.title).font(.inter(.subheadline, .bold)).foregroundStyle(Palette.ink)
                     .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 HStack {
-                    Text("\(Int(r.m.kcal)) kcal · \(r.servings) pers.").font(.inter(.caption).monospacedDigit()).foregroundStyle(Palette.muted)
+                    Text(String(format: String(localized: "%@ · %lld pers."), Units.energyText(r.m.kcal), r.servings)).font(.inter(.caption).monospacedDigit()).foregroundStyle(Palette.muted)
                     Spacer()
                     if r.isFavorite == true { Image(systemName: "heart.fill").font(.inter(.caption)).foregroundStyle(Palette.coral) }
                 }
@@ -130,6 +130,21 @@ struct RecipesView: View {
         ("Toutes calories", 0...100000), ("< 200 kcal", 0...200), ("200-300 kcal", 200...300),
         ("300-400 kcal", 300...400), ("400-500 kcal", 400...500), ("500 kcal et +", 500...100000),
     ]
+    func kcalRangeLabel(_ r: (label: String, range: ClosedRange<Double>)) -> String {
+        guard Units.energy == "kJ" else {
+            return NSLocalizedString(r.label, comment: "")
+        }
+        if r.range.upperBound >= 100000 && r.range.lowerBound == 0 {
+            return String(localized: "Toutes calories")
+        }
+        if r.range.lowerBound == 0 {
+            return "< \(Units.energyText(r.range.upperBound))"
+        }
+        if r.range.upperBound >= 100000 {
+            return String(format: String(localized: "%@ et +"), Units.energyText(r.range.lowerBound))
+        }
+        return "\(Int(Units.energyValue(r.range.lowerBound).rounded()))-\(Units.energyText(r.range.upperBound))"
+    }
     @State private var q = ""
     @State private var importing = false
     @State private var showPaywall = false
@@ -157,7 +172,7 @@ struct RecipesView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.categories, id: \.self) { c in
-                            Button(c) { category = c }
+                            Button { category = c } label: { Text(LocalizedStringKey(c)) }
                                 .font(.inter(.subheadline, .medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
                                 .frame(minHeight: 44)
@@ -170,7 +185,7 @@ struct RecipesView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.kcalRanges, id: \.label) { r in
-                            Button(r.label) { kcalRange = r.label }
+                            Button { kcalRange = r.label } label: { Text(kcalRangeLabel(r)) }
                                 .font(.inter(.subheadline, .medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
                                 .frame(minHeight: 44)
@@ -263,8 +278,8 @@ struct RecipeDetail: View {
                 Text(r.title).font(.inter(.largeTitle, .bold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 10) {
-                    chip("\(Int(r.m.kcal))", "kcal", Palette.primary); chip("\(Int(r.m.p)) g", "protéines", Palette.coral)
-                    chip("\(Int(r.m.l)) g", "lipides", Palette.amber); chip("\(Int(r.m.g)) g", "glucides", Palette.teal)
+                    chip("\(Int(Units.energyValue(r.m.kcal).rounded()))", Units.energy, Palette.primary); chip("\(Int(r.m.p)) g", String(localized: "protéines"), Palette.coral)
+                    chip("\(Int(r.m.l)) g", String(localized: "lipides"), Palette.amber); chip("\(Int(r.m.g)) g", String(localized: "glucides"), Palette.teal)
                 }
                 Text(String(localized: "Valeurs par portion · \(r.servings) portion")).font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 if (r.prepMinutes ?? 0) > 0 || (r.cookMinutes ?? 0) > 0 {
@@ -693,7 +708,7 @@ struct RecipeEditorView: View {
                     HStack { Text("Cuisson (min)"); Spacer(); TextField("0", text: $cook).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90) }
                 }
                 Section {
-                    HStack { Text("Total de la recette"); Spacer(); Text("\(Int((num(kcal) * Double(servings)).rounded())) kcal · P \(Int((num(prot) * Double(servings)).rounded())) · L \(Int((num(lip) * Double(servings)).rounded())) · G \(Int((num(gluc) * Double(servings)).rounded()))").foregroundStyle(Palette.muted) }
+                    HStack { Text("Total de la recette"); Spacer(); Text("\(Units.energyText(num(kcal) * Double(servings))) · P \(Int((num(prot) * Double(servings)).rounded())) · L \(Int((num(lip) * Double(servings)).rounded())) · G \(Int((num(gluc) * Double(servings)).rounded()))").foregroundStyle(Palette.muted) }
                     HStack { Text("Calories (kcal)"); Spacer(); TextField("0", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Protéines (g)"); Spacer(); TextField("0", text: $prot).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
                     HStack { Text("Lipides (g)"); Spacer(); TextField("0", text: $lip).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90) }
@@ -979,14 +994,14 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
     let rounded = (scaled * 10).rounded() / 10
     let formatted = rounded == rounded.rounded()
         ? String(Int(rounded))
-        : String(rounded).replacingOccurrences(of: ".", with: ",")
+        : Units.decimal(Double(rounded), digits: 0)
     return formatted + String(line[range.upperBound...])
 }
 
 
 /// « 0,5 », « 1,5 », « 2 » — nombre de portions en français.
 func portionLabel(_ n: Double) -> String {
-    n == n.rounded() ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",")
+    Units.decimal(n, digits: 2)
 }
 
 

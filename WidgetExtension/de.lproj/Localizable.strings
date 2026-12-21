@@ -29,3 +29,5 @@
 
 "Ajouter un repas" = "Mahlzeit hinzufügen";
 "Un bouton + par repas pour enregistrer directement petit déjeuner, déjeuner, dîner ou collation." = "Eine +-Taste pro Mahlzeit, um Frühstück, Mittagessen, Abendessen oder Snack direkt einzutragen.";
+"%@ restantes" = "%@ übrig";
+"%@ en trop" = "%@ zu viel";
