@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "食谱链接或文字";
 "Lipides (g)" = "脂肪 (g)";
 "Liste de courses" = "购物清单";
-"L’IA prépare votre recette…" = "AI 正在为你准备食谱…";
+"Préparation de votre recette…" = "正在为你准备食谱…";
 "Macros par portion" = "每份的宏量营养素";
 "Mes aliments" = "我的食物";
 "Mes objectifs" = "我的目标";
@@ -218,7 +218,6 @@
 "Recherche" = "搜索";
 "Caméra" = "相机";
 "Code-barres" = "条形码";
-"Texte IA" = "AI 文字";
 "Rechercher" = "搜索";
 "Estimer" = "估算";
 "Points forts" = "优点";

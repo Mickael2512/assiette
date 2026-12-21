@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "Link o testo della ricetta";
 "Lipides (g)" = "Grassi (g)";
 "Liste de courses" = "Lista della spesa";
-"L’IA prépare votre recette…" = "L'IA sta preparando la tua ricetta…";
+"Préparation de votre recette…" = "Preparazione della tua ricetta…";
 "Macros par portion" = "Macro per porzione";
 "Mes aliments" = "I miei alimenti";
 "Mes objectifs" = "I miei obiettivi";
@@ -218,7 +218,6 @@
 "Recherche" = "Ricerca";
 "Caméra" = "Fotocamera";
 "Code-barres" = "Codice a barre";
-"Texte IA" = "Testo IA";
 "Rechercher" = "Cerca";
 "Estimer" = "Stima";
 "Points forts" = "Punti di forza";

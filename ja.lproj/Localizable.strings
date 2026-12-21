@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "レシピのリンクまたはテキスト";
 "Lipides (g)" = "脂質（g）";
 "Liste de courses" = "買い物リスト";
-"L’IA prépare votre recette…" = "AIがレシピを準備中…";
+"Préparation de votre recette…" = "レシピを準備中…";
 "Macros par portion" = "1食分あたりの栄養素";
 "Mes aliments" = "マイ食品";
 "Mes objectifs" = "目標";
@@ -218,7 +218,6 @@
 "Recherche" = "検索";
 "Caméra" = "カメラ";
 "Code-barres" = "バーコード";
-"Texte IA" = "AIテキスト";
 "Rechercher" = "検索する";
 "Estimer" = "推定する";
 "Points forts" = "良い点";

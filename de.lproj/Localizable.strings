@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "Link oder Text des Rezepts";
 "Lipides (g)" = "Fett (g)";
 "Liste de courses" = "Einkaufsliste";
-"L’IA prépare votre recette…" = "Die KI bereitet Ihr Rezept vor…";
+"Préparation de votre recette…" = "Ihr Rezept wird vorbereitet…";
 "Macros par portion" = "Makros pro Portion";
 "Mes aliments" = "Meine Lebensmittel";
 "Mes objectifs" = "Meine Ziele";
@@ -218,7 +218,6 @@
 "Recherche" = "Suche";
 "Caméra" = "Kamera";
 "Code-barres" = "Barcode";
-"Texte IA" = "KI-Text";
 "Rechercher" = "Suchen";
 "Estimer" = "Schätzen";
 "Points forts" = "Stärken";

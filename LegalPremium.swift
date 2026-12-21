@@ -780,7 +780,7 @@ struct PaywallView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: "crown.fill").font(.inter(.largeTitle)).foregroundStyle(Palette.amber)
                 Text("assiette premium").font(.inter(.title2, .bold))
-                Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, partage de recettes depuis les réseaux sociaux, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.")
+                Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'estimation d'un plat par photo ou texte, l'analyse de votre journée et de vos repas, l'import de recettes assisté, le partage de recettes depuis les réseaux sociaux, les portions intelligentes, les recettes illimitées et le résumé hebdomadaire détaillé.")
                 if store.isPremium {
                     Label("Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Palette.primary).font(.inter(.headline))
@@ -882,7 +882,7 @@ struct PremiumCard: View {
                 Image(systemName: "crown.fill").foregroundStyle(Palette.amber)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("assiette premium").font(.inter(.headline))
-                    Text("Estimation IA par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an.")
+                    Text("Estimation par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an.")
                         .font(.inter(.footnote)).foregroundStyle(Palette.muted)
                     NavigationLink("Découvrir Premium") { PaywallView() }
                         .font(.inter(.footnote, .semibold))

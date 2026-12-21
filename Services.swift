@@ -633,6 +633,40 @@ enum FoodDB {
             || m.kcal > macroKcal * 2.5 + 80 {
             return true
         }
+        // Soupes prêtes à consommer : une soupe, un velouté, un
+        // potage ou un bouillon, c'est de l'eau à ~90 % — jamais
+        // ~400 kcal/100 g. Capture 21/12 : « Soupe aux légumes »
+        // sans marque à 990 kcal le bol de 250 g (396 kcal/100 g,
+        // L 20, G 50 pour 100 g) classée devant Liebig plausible.
+        // Fiche aberrante reléguée (+25 au classement), jamais
+        // cochée. Poudres et cubes exclus (valeurs du produit sec
+        // légitimes), « déshydratée reconstituée » jugée comme
+        // prête à consommer. Purée de légumes : plafond plus haut
+        // (purée de pommes de terre au beurre ~120), purées
+        // d'oléagineux et de fruits exclues.
+        let soupNamed = !words.isDisjoint(with: ["soupe", "soup",
+            "veloute", "bouillon", "potage", "bisque", "broth",
+            "consomme", "gaspacho", "minestrone"])
+        let drySoup = !nameWords.isDisjoint(with: ["poudre",
+            "powder", "cube", "cubes", "concentre", "concentrate",
+            "lyophilise", "lyophilisee"])
+            || ((nameWords.contains("deshydrate")
+                || nameWords.contains("deshydratee"))
+                && !nameWords.contains("reconstitue")
+                && !nameWords.contains("reconstituee"))
+        if soupNamed, !drySoup,
+           m.kcal > 170 || m.l > 15 || m.g > 25 {
+            return true
+        }
+        if nameWords.contains("puree"),
+           !nameWords.isDisjoint(with: ["legume", "legumes",
+               "pomme", "carotte", "courge", "potiron", "celeri",
+               "panais", "topinambour"]),
+           nameWords.isDisjoint(with: ["amande", "cacahuete",
+               "noisette", "sesame", "tahin", "fruit", "fruits"]),
+           m.kcal > 250 {
+            return true
+        }
         if m.kcal < 8 {
             let macrosNearZero = m.p + m.l + m.g <= 2
                 && (m.sugars ?? 0) <= 1
@@ -798,6 +832,14 @@ enum FoodDB {
         // Correction locale non modérée : jamais la coche, même si
         // les valeurs corrigées sont cohérentes.
         if r.isUserCorrected { return false }
+        // Générique « faite maison » embarqué (sauce tomate,
+        // soupe de légumes) : valeurs de référence, pas un
+        // emballage vérifié, jamais la coche.
+        if r.brand.isEmpty,
+           (r.name.lowercased().contains("faite maison")
+            || r.name.lowercased().contains("fait maison")) {
+            return false
+        }
         if implausibleValues(name: r.name, brand: r.brand,
                              categories: r.categories,
                              per100: r.per100) { return false }

@@ -538,7 +538,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var premiumPage: some View {
         question(title: "assiette premium",
-                 subtitle: String(localized: "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), le partage de recettes depuis les réseaux sociaux, les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays."),
+                 subtitle: String(localized: "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'estimation par photo du plat ou texte, les analyses, le partage de recettes depuis les réseaux sociaux, les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays."),
                  error: nil) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {

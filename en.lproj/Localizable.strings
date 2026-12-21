@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "Recipe link or text";
 "Lipides (g)" = "Fat (g)";
 "Liste de courses" = "Shopping list";
-"L’IA prépare votre recette…" = "AI is preparing your recipe…";
+"Préparation de votre recette…" = "Preparing your recipe…";
 "Macros par portion" = "Macros per serving";
 "Mes aliments" = "My foods";
 "Mes objectifs" = "My goals";
@@ -218,7 +218,6 @@
 "Recherche" = "Search";
 "Caméra" = "Camera";
 "Code-barres" = "Barcode";
-"Texte IA" = "AI text";
 "Rechercher" = "Search";
 "Estimer" = "Estimate";
 "Points forts" = "Strengths";

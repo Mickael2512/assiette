@@ -268,7 +268,10 @@ private let foodCategoryKeywords: [(FoodCategoryKind, [String])] = [
                  "frozen dessert", "dessert glace"]),
     (.breakfastCereal, ["breakfast cereal", "cereales du petit dejeuner",
                         "cereales petit dejeuner", "muesli", "granola",
-                        "oatmeal", "porridge", "flocons d avoine"]),
+                        "oatmeal", "porridge", "flocons d avoine",
+                        "flocons", "flakes", "cereal flakes", "rolled oats",
+                        "oat flakes", "haferflocken", "copos de avena",
+                        "fiocchi di avena", "corn flakes", "cornflakes"]),
     (.biscuit, ["biscuit", "cookie", "cracker", "wafer", "gaufrette",
                 "cereal bar", "barre de cereales", "madeleine", "speculoos"]),
     (.pastry, ["pastry", "viennoiserie", "croissant", "brioche", "cake",
@@ -371,7 +374,10 @@ private let inferredCategoryKeywords: [(FoodCategoryKind, [String])] = [
     (.compote, ["compote", "puree de pomme", "puree de fruit"]),
     (.iceCream, ["glace", "sorbet", "gelato", "ice cream", "creme glacee"]),
     (.breakfastCereal, ["cereales", "muesli", "granola", "flocons d avoine",
-                        "porridge", "oatmeal", "chocapic", "corn flakes"]),
+                        "flocons", "porridge", "oatmeal", "chocapic",
+                        "corn flakes", "cornflakes", "rolled oats",
+                        "oat flakes", "haferflocken", "copos de avena",
+                        "fiocchi di avena", "weetabix"]),
     (.biscuit, ["biscuit", "cookie", "speculoos", "petit beurre", "sable",
                 "galette", "boudoir", "cracker", "gaufrette", "barre de cereales"]),
     (.pastry, ["chouquette", "pain au chocolat", "chocolatine", "croissant",
@@ -566,6 +572,32 @@ func inferredFoodCategoryKind(name: String, brand: String = "",
         "mange tout", "pois mange tout"].contains(where: {
         foodNameMatches(name, $0)
     }) { return .vegetable }
+    // Poisson ou viande en sauce : « Maquereaux à la moutarde »
+    // Saupiquet classé sauce par le mot « moutarde », servi à la
+    // cuillère à soupe (capture 21/12). La protéine nommée prime
+    // sur le condiment : portion boîte/filet/grammes, jamais
+    // cuillère. Rillettes et tartinables exclus (cuillère
+    // légitime), sauce seule sans protéine inchangée.
+    let proteinGuardWords = Set(searchTokens(name))
+    let spreadNamed = !proteinGuardWords.isDisjoint(with: [
+        "rillettes", "rilletta", "tartinable", "houmous", "hummus",
+        "tapenade", "guacamole", "tzatziki"])
+    if !spreadNamed {
+        if !proteinGuardWords.isDisjoint(with: ["maquereau",
+            "maquereaux", "sardine", "sardines", "thon", "tuna",
+            "saumon", "salmon", "anchois", "anchovy", "hareng",
+            "cabillaud", "colin", "merlu", "lieu", "truite",
+            "crevette", "crevettes", "moule", "moules", "poisson",
+            "fish", "seafood"]) {
+            return .fish
+        }
+        if !proteinGuardWords.isDisjoint(with: ["poulet",
+            "chicken", "dinde", "turkey", "boeuf", "beef", "porc",
+            "pork", "veau", "veal", "agneau", "lamb", "canard",
+            "duck", "viande", "meat", "jambon", "ham"]) {
+            return .meat
+        }
+    }
     let nameWords = FoodNameWords(name)
     if let order = inferredCategoryIndex.firstMatchingOrder(
         words: nameWords, rawText: name) {
@@ -605,7 +637,17 @@ func foodCategoryKind(name: String, brand: String = "",
     if drinkKind(for: name, brand: brand, categories: categories) != nil {
         kind = .drink
     } else if let fromCats = foodCategoryKind(fromCategories: categories) {
-        kind = fromCats
+        // Catégories « sauces/moutardes » sur une conserve de
+        // poisson en sauce : la protéine du nom prime (capture
+        // maquereaux moutarde 21/12, cuillère à soupe absurde).
+        if fromCats == .sauce,
+           let inferred = inferredFoodCategoryKind(name: name,
+                                                   brand: brand),
+           inferred == .fish || inferred == .meat {
+            kind = inferred
+        } else {
+            kind = fromCats
+        }
     } else {
         kind = inferredFoodCategoryKind(name: name, brand: brand)
     }
@@ -1865,6 +1907,32 @@ private func drinkKindUncached(for foodName: String, brand: String = "",
             return nil
         }
     }
+    // Céréales du petit déjeuner nommées comme telles (flocons
+    // d'avoine, muesli, granola…) : solides en grammes, jamais une
+    // boisson, même marque boisson (Alpro, Innocent…), catégorie
+    // « plant-based foods and beverages » (capture Bjorg 20/12 :
+    // détail « Pour 100 ml ») ou qualifiant « au lait ». Seules les
+    // formes qui se boivent échappent : « boisson aux céréales »,
+    // « céréales à boire », « lait aux céréales » (mot de boisson
+    // en tête ou forme buvable explicite). « Lait d'avoine » n'est
+    // pas dans cette famille (grainFlour) et reste une boisson.
+    if let order = inferredCategoryIndex.firstMatchingOrder(
+        words: nameWords, rawText: name),
+       inferredCategoryKeywords[order].0 == .breakfastCereal {
+        let drinkableForms = ["boisson", "drink", "beverage", "jus",
+                              "juice", "smoothie", "shake", "milkshake",
+                              "a boire", "à boire"]
+        let drinkHeads: Set<String> = ["lait", "milk", "boisson",
+                                       "drink", "jus", "juice",
+                                       "smoothie", "shake"]
+        let head = nameWords.words.first ?? ""
+        if !drinkHeads.contains(head),
+           !drinkableForms.contains(where: {
+               drinkWordsMatch(name, nameWords, $0)
+           }) {
+            return nil
+        }
+    }
     // 1. Marques boissons (nom + marque), puis marques ambiguës
     //    seulement dans le champ marque.
     if cannedBrandIndex.firstMatchingOrder(
@@ -1921,19 +1989,27 @@ private func drinkKindUncached(for foodName: String, brand: String = "",
     // boissons ci-dessus ont déjà gagné, et « jus de pomme » garde
     // son mot de boisson. Famille lue dans l'index des noms
     // directement : inferredFoodCategoryKind rappelle drinkKind.
-    if let order = inferredCategoryIndex.firstMatchingOrder(
-        words: nameWords, rawText: name) {
-        let family = inferredCategoryKeywords[order].0
-        let solidFamilies: Set<FoodCategoryKind> = [
-            .pastaRice, .legume, .vegetable, .grainFlour, .fruit,
-            .bread, .meat, .fish, .cheese, .charcuterie, .egg,
-            .biscuit, .pastry, .candy, .chocolate, .chips,
-            .nutsSeeds, .driedFruit, .breakfastCereal, .pizza,
-            .sandwichBurger, .preparedMeal]
-        if solidFamilies.contains(family),
-           drinkNameIndex.firstMatchingOrder(
-               words: nameWords, rawText: name) == nil,
-           !name.lowercased().contains("thé") {
+    let solidFamilies: Set<FoodCategoryKind> = [
+        .pastaRice, .legume, .vegetable, .grainFlour, .fruit,
+        .bread, .meat, .fish, .cheese, .charcuterie, .egg,
+        .biscuit, .pastry, .candy, .chocolate, .chips,
+        .nutsSeeds, .driedFruit, .breakfastCereal, .pizza,
+        .sandwichBurger, .preparedMeal]
+    let noDrinkWord = drinkNameIndex.firstMatchingOrder(
+        words: nameWords, rawText: name) == nil
+        && !name.lowercased().contains("thé")
+    if noDrinkWord {
+        if let order = inferredCategoryIndex.firstMatchingOrder(
+            words: nameWords, rawText: name),
+           solidFamilies.contains(inferredCategoryKeywords[order].0) {
+            return nil
+        }
+        // Nom fantaisie mais catégorie produit solide (« Nature »
+        // catégorisé breakfast-cereals + plant-based-foods-and-
+        // beverages) : la catégorie solide prime sur le mot
+        // « beverage » de la catégorie parapluie.
+        if let fromCats = foodCategoryKind(fromCategories: categories),
+           solidFamilies.contains(fromCats) {
             return nil
         }
     }
@@ -1947,7 +2023,18 @@ private func drinkKindUncached(for foodName: String, brand: String = "",
     if !preparation {
         // Frontières de mot : « en:chocolate-bars » contient « cola »
         // en sous-chaîne et ne doit pas devenir une boisson en canette.
-        let grams = categoryNGrams(categories)
+        // Catégories parapluie ignorées : « plant-based-foods-and-
+        // beverages » coiffe tous les solides végétaux (flocons
+        // d'avoine Bjorg, tofu, lentilles…) et son mot « beverage »
+        // les classait boissons. Une vraie boisson végétale garde
+        // ses catégories propres (plant-based-beverages, oat-milks).
+        let drinkCats = categories.filter { c in
+            let l = c.lowercased()
+            return !l.contains("plant-based-foods-and-beverages")
+                && !l.contains("foods-and-beverages")
+                && !l.contains("aliments-et-boissons")
+        }
+        let grams = categoryNGrams(drinkCats)
         for (kind, keys) in drinkCategoryKeywords
         where keys.contains(where: {
             grams.contains(normalizedCategoryKeyword($0))

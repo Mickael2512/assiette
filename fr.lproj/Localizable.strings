@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "Lien ou texte de la recette";
 "Lipides (g)" = "Lipides (g)";
 "Liste de courses" = "Liste de courses";
-"L’IA prépare votre recette…" = "L’IA prépare votre recette…";
+"Préparation de votre recette…" = "Préparation de votre recette…";
 "Macros par portion" = "Macros par portion";
 "Mes aliments" = "Mes aliments";
 "Mes objectifs" = "Mes objectifs";
@@ -218,7 +218,6 @@
 "Recherche" = "Recherche";
 "Caméra" = "Caméra";
 "Code-barres" = "Code-barres";
-"Texte IA" = "Texte IA";
 "Rechercher" = "Rechercher";
 "Estimer" = "Estimer";
 "Points forts" = "Points forts";

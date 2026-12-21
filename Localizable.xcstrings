@@ -13515,158 +13515,54 @@
         }
       }
     },
-    "Estimation IA par photo ou texte, analyse de vos journées : 1,99 €/mois ou 19,99 €/an.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "KI-Schätzung per Foto oder Text, Analyse deiner Tage: 1,99 €/Monat oder 19,99 €/Jahr."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI estimates from photos or text, analysis of your days: €1.99/month or €19.99/year."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimación con IA por foto o texto, análisis de tus días: 1,99 €/mes o 19,99 €/año."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimation IA par photo ou texte, analyse de vos journées : 1,99 €/mois ou 19,99 €/an."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stima IA da foto o testo, analisi delle tue giornate: 1,99 €/mese o 19,99 €/anno."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写真やテキストからのAI推定、1日の分析：1,99 €/月または19,99 €/年。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оценка ИИ по фото или тексту, анализ ваших дней: 1,99 €/мес. или 19,99 €/год."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过照片或文字进行 AI 估算，分析您的一天：1,99 €/月或 19,99 €/年。"
-          }
-        }
-      }
-    },
-    "Estimation IA par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an.": {
+    "Estimation par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "KI-Schätzung anhand von Fotos oder Text, Analyse Ihres Tagesablaufs, Rezepte aus sozialen Netzwerken und unbegrenzte Nutzung: in Frankreich 1,99 € pro Monat oder 19,99 € pro Jahr."
+            "value": "Schätzung anhand von Fotos oder Text, Analyse Ihres Tagesablaufs, Rezepte aus sozialen Netzwerken und unbegrenzte Nutzung: in Frankreich 1,99 € pro Monat oder 19,99 € pro Jahr."
           }
         },
         "en": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "AI estimation by photo or text, analysis of your days, social media recipes and unlimited recipes: in France €1.99/month or €19.99/year."
+            "value": "Estimates from a photo or text, analysis of your days, social media recipes and unlimited recipes: in France €1.99/month or €19.99/year."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Estimación de IA a partir de fotos o texto, análisis de tus días, recetas de las redes sociales e ilimitadas: en Francia, 1,99 € al mes o 19,99 € al año."
+            "value": "Estimación por foto o texto, análisis de tus días, recetas de las redes sociales e ilimitadas: en Francia, 1,99 € al mes o 19,99 € al año."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Estimation IA par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an."
+            "state": "needs_review",
+            "value": "Estimation par photo ou texte, analyse de vos journées, recettes des réseaux sociaux et illimitées : en France 1,99 €/mois ou 19,99 €/an."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Stima tramite IA basata su foto o testo, analisi delle tue giornate, ricette dai social media e senza limiti: in Francia 1,99 € al mese o 19,99 € all'anno."
+            "value": "Stima da foto o testo, analisi delle tue giornate, ricette dai social media e senza limiti: in Francia 1,99 € al mese o 19,99 € all'anno."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "写真やテキストによるAI推定、1日の活動分析、SNSからのレシピ、さらに無制限の利用：フランスでは月額1.99ユーロ、または年額19.99ユーロ。"
+            "value": "写真やテキストによる推定、1日の活動分析、SNSからのレシピ、さらに無制限の利用：フランスでは月額1.99ユーロ、または年額19.99ユーロ。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Оценка ИИ по фотографиям или тексту, анализ вашего распорядка дня, рецепты из социальных сетей и безлимитный доступ: во Франции — 1,99 € в месяц или 19,99 € в год."
+            "value": "Оценка по фотографиям или тексту, анализ вашего распорядка дня, рецепты из социальных сетей и безлимитный доступ: во Франции — 1,99 € в месяц или 19,99 € в год."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "通过照片或文字进行AI评估、分析您的日常生活、获取社交媒体食谱且不限次数：在法国，每月1.99欧元或每年19.99欧元。"
-          }
-        }
-      }
-    },
-    "Estimation IA par photo ou texte, analyse de vos journées, recettes illimitées : en France 1,99 €/mois ou 19,99 €/an.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "KI-Schätzung anhand von Fotos oder Text, Analyse Ihres Tagesablaufs, unbegrenzte Rezepte: in Frankreich 1,99 € pro Monat oder 19,99 € pro Jahr."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "AI estimates based on photos or text, analysis of your daily routines, unlimited recipes: in France, €1.99/month or €19.99/year."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Estimación con IA a partir de una foto o un texto, análisis de tus días, recetas ilimitadas: en Francia, 1,99 € al mes o 19,99 € al año."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimation IA par photo ou texte, analyse de vos journées, recettes illimitées : en France 1,99 €/mois ou 19,99 €/an."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Stima tramite IA basata su foto o testo, analisi delle tue giornate, ricette illimitate: in Francia 1,99 € al mese o 19,99 € all’anno."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "写真やテキストによるAI推定、1日の分析、無制限のレシピ：フランスでは月額1.99ユーロ、または年額19.99ユーロ。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Оценка ИИ по фотографии или тексту, анализ вашего распорядка дня, неограниченное количество рецептов: во Франции — 1,99 € в месяц или 19,99 € в год."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "通过照片或文字进行AI估算、分析您的日常生活、无限食谱：在法国，每月1.99欧元或每年19.99欧元。"
+            "value": "通过照片或文字进行评估、分析您的日常生活、获取社交媒体食谱且不限次数：在法国，每月1.99欧元或每年19.99欧元。"
           }
         }
       }
@@ -17779,214 +17675,6 @@
         }
       }
     },
-    "L'IA est momentanément saturée, réessayez dans un instant.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die KI ist gerade ausgelastet, versuche es gleich erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI is busy right now, try again in a moment."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La IA está saturada por el momento, inténtalo de nuevo en un instante."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA est momentanément saturée, réessayez dans un instant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA è momentaneamente sovraccarica, riprova tra un attimo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIが混み合っています。少し待ってからもう一度お試しください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ИИ сейчас перегружен, попробуйте чуть позже."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 目前繁忙，请稍后重试。"
-          }
-        }
-      }
-    },
-    "L'IA n'a pas répondu, réessayez.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die KI hat nicht geantwortet, versuche es erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI didn't respond, try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La IA no respondió, inténtalo de nuevo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA n'a pas répondu, réessayez."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA non ha risposto, riprova."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIが応答しませんでした。もう一度お試しください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ИИ не ответил, попробуйте снова."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 未响应，请重试。"
-          }
-        }
-      }
-    },
-    "L'IA n'a pas répondu, réessayez. (%@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die KI hat nicht geantwortet, versuche es erneut. (%@)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI didn't respond, try again. (%@)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La IA no respondió, inténtalo de nuevo. (%@)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA n'a pas répondu, réessayez. (%@)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA non ha risposto, riprova. (%@)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIが応答しませんでした。もう一度お試しください。（%@）"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ИИ не ответил, попробуйте снова. (%@)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 未响应，请重试。（%@）"
-          }
-        }
-      }
-    },
-    "L'IA n'a pas répondu, réessayez. (%lld %@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die KI hat nicht geantwortet, versuche es erneut. (%lld %@)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI didn't respond, try again. (%lld %@)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La IA no respondió, inténtalo de nuevo. (%lld %@)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA n'a pas répondu, réessayez. (%lld %@)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA non ha risposto, riprova. (%lld %@)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIが応答しませんでした。もう一度お試しください。（%lld %@）"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ИИ не ответил, попробуйте снова. (%lld %@)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 未响应，请重试。（%lld %@）"
-          }
-        }
-      }
-    },
     "L'IA sera désactivée, le reste de l'app fonctionne normalement": {
       "localizations": {
         "de": {
@@ -18035,58 +17723,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "AI功能将被关闭，应用的其他部分仍可正常运行"
-          }
-        }
-      }
-    },
-    "L'IA, en option": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "KI, optional"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI, optional"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La IA, opcional"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA, en option"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA, facoltativa"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIは任意"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ИИ — по желанию"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI，可选"
           }
         }
       }
@@ -19080,262 +18716,106 @@
         }
       }
     },
-    "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, partage de recettes depuis les réseaux sociaux, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.": {
+    "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'estimation d'un plat par photo ou texte, l'analyse de votre journée et de vos repas, l'import de recettes assisté, le partage de recettes depuis les réseaux sociaux, les portions intelligentes, les recettes illimitées et le résumé hebdomadaire détaillé.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Das Tagebuch, die Suche, der Barcode und die Nachverfolgung bleiben kostenlos, inklusive 10 Rezepten. Mit der Premium-Version werden folgende Funktionen freigeschaltet: künstliche Intelligenz (Schätzung eines Gerichts anhand eines Fotos oder Textes, Analyse Ihres Tages und Ihrer Mahlzeiten, assistierter Rezeptimport, Teilen von Rezepten über soziale Netzwerke, intelligente Portionsgrößen), unbegrenzte Rezepte und die detaillierte wöchentliche Zusammenfassung."
+            "value": "Das Tagebuch, die Suche, der Barcode und die Nachverfolgung bleiben kostenlos, inklusive 10 Rezepten. Mit der Premium-Version werden folgende Funktionen freigeschaltet: Schätzung eines Gerichts anhand eines Fotos oder Textes, Analyse Ihres Tages und Ihrer Mahlzeiten, assistierter Rezeptimport, Teilen von Rezepten über soziale Netzwerke, intelligente Portionsgrößen, unbegrenzte Rezepte und die detaillierte wöchentliche Zusammenfassung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "The journal, search, barcode scanner, and tracking remain free, with 10 recipes included. The Premium plan unlocks: artificial intelligence (estimating a dish based on a photo or text, analyzing your day and meals, assisted recipe import, sharing recipes from social media, smart portions), unlimited recipes, and a detailed weekly summary."
+            "value": "The journal, search, barcode scanner, and tracking remain free, with 10 recipes included. The Premium plan unlocks: estimating a dish based on a photo or text, analyzing your day and meals, assisted recipe import, sharing recipes from social media, smart portions, unlimited recipes, and a detailed weekly summary."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "El diario, la búsqueda, el código de barras y el seguimiento siguen siendo gratuitos, con 10 recetas incluidas. La versión Premium desbloquea: la inteligencia artificial (estimación de un plato a partir de una foto o un texto, análisis de tu día y de tus comidas, importación asistida de recetas, compartir recetas desde las redes sociales, raciones inteligentes), recetas ilimitadas y el resumen semanal detallado."
+            "value": "El diario, la búsqueda, el código de barras y el seguimiento siguen siendo gratuitos, con 10 recetas incluidas. La versión Premium desbloquea: la estimación de un plato a partir de una foto o un texto, el análisis de tu día y de tus comidas, la importación asistida de recetas, compartir recetas desde las redes sociales, las raciones inteligentes, recetas ilimitadas y el resumen semanal detallado."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, partage de recettes depuis les réseaux sociaux, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé."
+            "state": "needs_review",
+            "value": "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'estimation d'un plat par photo ou texte, l'analyse de votre journée et de vos repas, l'import de recettes assisté, le partage de recettes depuis les réseaux sociaux, les portions intelligentes, les recettes illimitées et le résumé hebdomadaire détaillé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Il diario, la ricerca, il codice a barre e il monitoraggio rimangono gratuiti, con 10 ricette incluse. L'abbonamento Premium sblocca: l'intelligenza artificiale (stima di un piatto tramite foto o testo, analisi della giornata e dei pasti, importazione assistita delle ricette, condivisione delle ricette sui social network, porzioni intelligenti), ricette illimitate e il riepilogo settimanale dettagliato."
+            "value": "Il diario, la ricerca, il codice a barre e il monitoraggio rimangono gratuiti, con 10 ricette incluse. L'abbonamento Premium sblocca: la stima di un piatto tramite foto o testo, l'analisi della giornata e dei pasti, l'importazione assistita delle ricette, la condivisione delle ricette sui social network, le porzioni intelligenti, ricette illimitate e il riepilogo settimanale dettagliato."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "日記、検索、バーコードスキャン、追跡機能は引き続き無料で利用でき、10件のレシピが含まれています。プレミアムプランでは、AI機能（写真やテキストから料理を推定、1日の活動や食事の分析、アシスト付きレシピのインポート、SNSからのレシピ共有、スマートな分量設定）、無制限のレシピ、詳細な週間サマリーが利用可能になります。"
+            "value": "日記、検索、バーコードスキャン、追跡機能は引き続き無料で利用でき、10件のレシピが含まれています。プレミアムプランでは、写真やテキストから料理を推定、1日の活動や食事の分析、アシスト付きレシピのインポート、SNSからのレシピ共有、スマートな分量設定、無制限のレシピ、詳細な週間サマリーが利用可能になります。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Дневник, поиск, штрих-код и отслеживание остаются бесплатными, включая 10 рецептов. Версия Premium открывает доступ к следующим функциям: искусственный интеллект (оценка блюда по фотографии или тексту, анализ вашего дня и приёмов пищи, автоматический импорт рецептов, публикация рецептов в социальных сетях, «умные» порции), неограниченное количество рецептов и подробный еженедельный отчёт."
+            "value": "Дневник, поиск, штрих-код и отслеживание остаются бесплатными, включая 10 рецептов. Версия Premium открывает доступ к следующим функциям: оценка блюда по фотографии или тексту, анализ вашего дня и приёмов пищи, автоматический импорт рецептов, публикация рецептов в социальных сетях, «умные» порции, неограниченное количество рецептов и подробный еженедельный отчёт."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "日记、搜索、条形码和追踪功能仍可免费使用，并包含10道食谱。升级至Premium版可解锁：人工智能功能（通过照片或文字估算菜品热量、分析您的每日饮食情况、辅助导入食谱、通过社交媒体分享食谱、智能份量建议）、无限食谱以及详细的每周总结。"
+            "value": "日记、搜索、条形码和追踪功能仍可免费使用，并包含10道食谱。升级至Premium版可解锁：通过照片或文字估算菜品热量、分析您的每日饮食情况、辅助导入食谱、通过社交媒体分享食谱、智能份量建议、无限食谱以及详细的每周总结。"
           }
         }
       }
     },
-    "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé.": {
+    "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'estimation par photo du plat ou texte, les analyses, le partage de recettes depuis les réseaux sociaux, les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Das Tagebuch, die Suche, der Barcode und die Nachverfolgung bleiben kostenlos, inklusive 10 Rezepten. Mit der Premium-Version werden folgende Funktionen freigeschaltet: künstliche Intelligenz (Erkennung eines Gerichts anhand eines Fotos oder Textes, Analyse Ihres Tagesablaufs und Ihrer Mahlzeiten, assistierter Rezeptimport, intelligente Portionsgrößen), unbegrenzte Rezepte und die detaillierte wöchentliche Zusammenfassung."
+            "value": "Das Tagebuch, die Suchfunktion, der Barcode und die Nachverfolgung sind weiterhin kostenlos, inklusive 10 Rezepten. Mit der Premium-Version werden die Schätzung anhand eines Fotos des Gerichts oder Textes, Analysen, das Teilen von Rezepten in sozialen Netzwerken, unbegrenzte Rezepte und die wöchentliche Zusammenfassung freigeschaltet. Preise in Frankreich siehe unten, je nach Land."
           }
         },
         "en": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "The journal, search, barcode scanner, and tracking remain free, with 10 recipes included. The Premium plan unlocks: artificial intelligence (estimating a dish based on a photo or text, analyzing your day and meals, assisted recipe import, smart portions), unlimited recipes, and a detailed weekly summary."
+            "value": "The journal, search, barcode scanner, and tracking remain free, with 10 recipes included. The Premium plan unlocks estimates from a photo of the dish or text, analyses, recipe sharing on social media, unlimited recipes, and a weekly summary. Prices in France are listed below; prices vary by country."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "El diario, la búsqueda, el código de barras y el seguimiento siguen siendo gratuitos, con 10 recetas incluidas. La versión Premium desbloquea: la inteligencia artificial (estimación de un plato a partir de una foto o un texto, análisis de tu día y de tus comidas, importación asistida de recetas, raciones inteligentes), recetas ilimitadas y el resumen semanal detallado."
+            "value": "El diario, la búsqueda, el código de barras y el seguimiento siguen siendo gratuitos, con 10 recetas incluidas. La versión Premium desbloquea la estimación por foto del plato o texto, los análisis, la posibilidad de compartir recetas en las redes sociales, recetas ilimitadas y el resumen semanal. A continuación se indican los precios en Francia; varían según el país."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'intelligence artificielle (estimation d'un plat par photo ou texte, analyse de votre journée et de vos repas, import de recettes assisté, portions intelligentes), les recettes illimitées et le résumé hebdomadaire détaillé."
+            "state": "needs_review",
+            "value": "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'estimation par photo du plat ou texte, les analyses, le partage de recettes depuis les réseaux sociaux, les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Il diario, la ricerca, il codice a barre e il monitoraggio rimangono gratuiti, con 10 ricette incluse. L'abbonamento Premium sblocca: l'intelligenza artificiale (stima di un piatto tramite foto o testo, analisi della giornata e dei pasti, importazione assistita delle ricette, porzioni intelligenti), ricette illimitate e il riepilogo settimanale dettagliato."
+            "value": "Il diario, la ricerca, il codice a barre e il monitoraggio rimangono gratuiti, con 10 ricette incluse. L'abbonamento Premium sblocca la stima da foto del piatto o testo, le analisi, la condivisione delle ricette sui social network, ricette illimitate e il riepilogo settimanale. Prezzi in Francia riportati di seguito; variano a seconda del Paese."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "日記、検索、バーコードスキャン、追跡機能は引き続き無料でご利用いただけ、10件のレシピが含まれています。プレミアムプランでは、AI機能（写真やテキストから料理を推測、1日の活動や食事の分析、アシスト付きレシピのインポート、スマートな分量設定）、無制限のレシピ、詳細な週間サマリーが利用可能になります。"
+            "value": "日記、検索、バーコード、追跡機能は引き続き無料で利用でき、10件のレシピが含まれています。プレミアムプランでは、料理の写真やテキストによる推定、分析、SNSでのレシピ共有、無制限のレシピ登録、週次サマリーが利用可能になります。フランスでの価格は以下の通りですが、国によって異なります。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Дневник, поиск, штрих-код и отслеживание остаются бесплатными, включая 10 рецептов. Версия Premium открывает доступ к следующим функциям: искусственный интеллект (оценка блюда по фотографии или тексту, анализ вашего дня и приёмов пищи, автоматический импорт рецептов, «умные» порции), неограниченное количество рецептов и подробный еженедельный отчёт."
+            "value": "Журнал, поиск, штрих-код и отслеживание остаются бесплатными, в том числе 10 рецептов. Версия «Премиум» открывает доступ к оценке по фото блюда или тексту, анализу, публикации рецептов в социальных сетях, неограниченному количеству рецептов и еженедельному обзору. Цены во Франции указаны ниже; в других странах они могут отличаться."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "日记、记录、条形码和追踪功能仍可免费使用，并包含10道食谱。升级至Premium版可解锁：人工智能功能（通过照片或文字识别菜品、分析您的日常活动和饮食情况、辅助导入食谱、智能份量建议）、无限食谱以及详细的每周总结。"
-          }
-        }
-      }
-    },
-    "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), le partage de recettes depuis les réseaux sociaux, les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Das Tagebuch, die Suchfunktion, der Barcode und die Nachverfolgung sind weiterhin kostenlos, inklusive 10 Rezepten. Mit der Premium-Version werden die KI-Funktionen (Foto des Gerichts, Text, Analysen), das Teilen von Rezepten in sozialen Netzwerken, unbegrenzte Rezepte und die wöchentliche Zusammenfassung freigeschaltet. Preise in Frankreich siehe unten, je nach Land."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "The journal, search, barcode scanner, and tracking remain free, with 10 recipes included. The Premium plan unlocks AI features (photo of the dish, text, and analysis), recipe sharing on social media, unlimited recipes, and a weekly summary. Prices in France are listed below; prices vary by country."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "El diario, la búsqueda, el código de barras y el seguimiento siguen siendo gratuitos, con 10 recetas incluidas. La versión Premium desbloquea la IA (foto del plato, texto, análisis), la posibilidad de compartir recetas en las redes sociales, recetas ilimitadas y el resumen semanal. A continuación se indican los precios en Francia; varían según el país."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), le partage de recettes depuis les réseaux sociaux, les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Il diario, la ricerca, il codice a barre e il monitoraggio rimangono gratuiti, con 10 ricette incluse. L'abbonamento Premium sblocca l'IA (foto del piatto, testo, analisi), la condivisione delle ricette sui social network, ricette illimitate e il riepilogo settimanale. Prezzi in Francia riportati di seguito; variano a seconda del Paese."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "日記、検索、バーコード、追跡機能は引き続き無料で利用でき、10件のレシピが含まれています。プレミアムプランでは、AI機能（料理の写真、テキスト、分析）、SNSでのレシピ共有、無制限のレシピ登録、週次サマリーが利用可能になります。フランスでの価格は以下の通りですが、国によって異なります。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Журнал, поиск, штрих-код и отслеживание остаются бесплатными, в том числе 10 рецептов. Версия «Премиум» открывает доступ к ИИ (фото блюда, текст, анализ), публикации рецептов в социальных сетях, неограниченному количеству рецептов и еженедельному обзору. Цены во Франции указаны ниже; в других странах они могут отличаться."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "日记、搜索、条形码和追踪功能仍可免费使用，并包含10道食谱。升级至Premium会员可解锁AI功能（菜品照片、文字、分析）、通过社交媒体分享食谱、无限量食谱以及每周总结。以下为法国地区的价格，具体价格因国家而异。"
-          }
-        }
-      }
-    },
-    "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Das Tagebuch, die Suche, der Barcode und die Nachverfolgung sind weiterhin kostenlos, inklusive 10 Rezepten. Mit der Premium-Version werden die KI-Funktionen (Foto des Gerichts, Text, Analysen), unbegrenzte Rezepte und die wöchentliche Zusammenfassung freigeschaltet. Preise in Frankreich siehe unten, je nach Land."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "The journal, search, barcode scanner, and tracking remain free, with 10 recipes included. The Premium plan unlocks AI features (photo of the dish, text, and analysis), unlimited recipes, and the weekly summary. Prices in France are listed below; prices vary by country."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "El diario, la búsqueda, el código de barras y el seguimiento siguen siendo gratuitos, con 10 recetas incluidas. La versión Premium desbloquea la IA (foto del plato, texto, análisis), recetas ilimitadas y el resumen semanal. A continuación se indican los precios en Francia; varían según el país."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque l'IA (photo du plat, texte, analyses), les recettes illimitées et le résumé hebdomadaire. Prix en France ci-dessous, selon le pays."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Il diario, la ricerca, il codice a barre e il monitoraggio rimangono gratuiti, con 10 ricette incluse. L'abbonamento Premium sblocca l'IA (foto del piatto, testo, analisi), ricette illimitate e il riepilogo settimanale. Prezzi in Francia riportati di seguito; variano a seconda del Paese."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "日記、検索、バーコード、追跡機能は引き続き無料で、レシピ10件が含まれています。プレミアムプランでは、AI機能（料理の写真、テキスト、分析）、無制限のレシピ、週次サマリーが利用可能になります。フランスでの価格は以下の通りですが、国によって異なります。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Журнал, поиск, штрих-код и отслеживание остаются бесплатными, в том числе 10 рецептов. Версия «Премиум» открывает доступ к ИИ (фото блюда, текст, анализ), неограниченному количеству рецептов и еженедельному обзору. Цены во Франции указаны ниже; в других странах они могут отличаться."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "日记、搜索、条形码和追踪功能仍免费提供，并包含10道食谱。升级至Premium版可解锁AI功能（菜品照片、文字、分析）、无限食谱以及每周总结。以下为法国地区的价格，具体价格因国家而异。"
-          }
-        }
-      }
-    },
-    "Le modèle d'IA a changé. Mettez à jour l'app ou choisissez un autre modèle dans Réglages. (%lld %@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das KI-Modell hat sich geändert. Aktualisiere die App oder wähle ein anderes Modell in den Einstellungen. (%lld %@)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The AI model has changed. Update the app or choose another model in Settings. (%lld %@)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El modelo de IA ha cambiado. Actualiza la app o elige otro modelo en Ajustes. (%lld %@)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le modèle d'IA a changé. Mettez à jour l'app ou choisissez un autre modèle dans Réglages. (%lld %@)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il modello di IA è cambiato. Aggiorna l'app o scegli un altro modello in Impostazioni. (%lld %@)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIモデルが変更されました。アプリを更新するか、設定で別のモデルを選んでください。（%lld %@）"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модель ИИ изменилась. Обновите приложение или выберите другую модель в Настройках. (%lld %@)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 模型已更改。请更新应用，或在设置中选择其他模型。（%lld %@）"
+            "value": "日记、搜索、条形码和追踪功能仍可免费使用，并包含10道食谱。升级至Premium会员可解锁通过菜品照片或文字进行评估、分析、通过社交媒体分享食谱、无限量食谱以及每周总结。以下为法国地区的价格，具体价格因国家而异。"
           }
         }
       }
@@ -20277,58 +19757,6 @@
         }
       }
     },
-    "Limite IA du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Das tägliche KI-Limit wurde während des Tests erreicht (10 Fotos und 10 Textanalysen pro Tag). Versuchen Sie es morgen erneut – der Rest der App steht weiterhin zur Verfügung."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Today's AI limit has been reached during the trial (10 photos and 10 text analyses per day). Please try again tomorrow; the rest of the app remains available."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Se ha alcanzado el límite diario de IA durante la prueba (10 fotos y 10 análisis de texto al día). Vuelve a intentarlo mañana; el resto de la aplicación sigue estando disponible."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limite IA du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Limite giornaliero dell'IA raggiunto durante il periodo di prova (10 foto e 10 analisi di testo al giorno). Riprova domani; il resto dell'app rimane disponibile."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "トライアル期間中に、本日のAI利用上限に達しました（1日あたり写真10枚、テキスト分析10件）。明日またお試しください。アプリのその他の機能は引き続きご利用いただけます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "В ходе тестирования достигнут дневной лимит ИИ (10 фотографий и 10 текстовых анализов в день). Попробуйте снова завтра — остальные функции приложения по-прежнему доступны."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "试用期间已达到当日AI使用上限（每日10张照片和10次文本分析）。请明天再试，应用的其他功能仍可正常使用。"
-          }
-        }
-      }
-    },
     "Limite du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.": {
       "extractionState": "manual",
       "localizations": {
@@ -21098,58 +20526,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "豆类"
-          }
-        }
-      }
-    },
-    "L’IA prépare votre recette…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die KI bereitet Ihr Rezept vor…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI is preparing your recipe…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La IA está preparando tu receta…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’IA prépare votre recette…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'IA sta preparando la tua ricetta…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIがレシピを準備中…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ИИ готовит ваш рецепт…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 正在为你准备食谱…"
           }
         }
       }
@@ -28990,6 +28366,58 @@
         }
       }
     },
+    "Préparation de votre recette…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ihr Rezept wird vorbereitet…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preparing your recipe…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preparando tu receta…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Préparation de votre recette…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preparazione della tua ricetta…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "レシピを準備中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Готовим ваш рецепт…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在为你准备食谱…"
+          }
+        }
+      }
+    },
     "Pâte à tartiner / tartinable": {
       "localizations": {
         "de": {
@@ -32630,110 +32058,6 @@
         }
       }
     },
-    "Réponse inattendue de l'IA, réessayez.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unerwartete KI-Antwort, versuche es erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unexpected AI response, try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Respuesta inesperada de la IA, inténtalo de nuevo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réponse inattendue de l'IA, réessayez."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risposta IA inattesa, riprova."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIの予期しない応答です。もう一度お試しください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Неожиданный ответ ИИ, попробуйте снова."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 响应异常，请重试。"
-          }
-        }
-      }
-    },
-    "Réponse inattendue de l’IA, réessayez.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unerwartete KI-Antwort, versuche es erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unexpected AI response, try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Respuesta inesperada de la IA, inténtalo de nuevo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réponse inattendue de l’IA, réessayez."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risposta IA inattesa, riprova."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIの予期しない応答です。もう一度お試しください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Неожиданный ответ ИИ, попробуйте снова."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 响应异常，请重试。"
-          }
-        }
-      }
-    },
     "Réponse invalide.": {
       "localizations": {
         "de": {
@@ -35331,58 +34655,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "文本"
-          }
-        }
-      }
-    },
-    "Texte IA": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "KI-Text"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI text"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texto con IA"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texte IA"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testo IA"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AIテキスト"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Текст ИИ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 文字"
           }
         }
       }

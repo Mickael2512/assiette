@@ -89,7 +89,7 @@
 "Lien ou texte de la recette" = "Ссылка или текст рецепта";
 "Lipides (g)" = "Жиры (г)";
 "Liste de courses" = "Список покупок";
-"L’IA prépare votre recette…" = "ИИ готовит ваш рецепт…";
+"Préparation de votre recette…" = "Готовим ваш рецепт…";
 "Macros par portion" = "БЖУ на порцию";
 "Mes aliments" = "Мои продукты";
 "Mes objectifs" = "Мои цели";
@@ -218,7 +218,6 @@
 "Recherche" = "Поиск";
 "Caméra" = "Камера";
 "Code-barres" = "Штрихкод";
-"Texte IA" = "Текст ИИ";
 "Rechercher" = "Искать";
 "Estimer" = "Оценить";
 "Points forts" = "Сильные стороны";

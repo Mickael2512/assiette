@@ -19,6 +19,14 @@ enum FastFood {
         // toujours proposés. Pas de coche : ce n'est pas un
         // emballage vérifié. Capture Yazio 20/12.
         OFFResult(name: "Sauce tomate, faite maison", brand: "", per100: Macros(kcal: 41.5, p: 2.04, l: 0.75, g: 4.71), source: "Simple", categories: ["Sauces"]),
+        // Soupe de légumes maison générique : introuvable en
+        // recherche (capture 21/12, seules les marques et une
+        // fiche aberrante à 990 kcal le bol ressortaient).
+        // Valeurs CIQUAL 2025 « Soupe aux légumes variés,
+        // préemballée à réchauffer » (36,8 kcal, P 0,84, L 1,45,
+        // G 4,5), portion 1 bol 250 g. Sans coche : pas un
+        // emballage vérifié (garde isVerified « faite maison »).
+        OFFResult(name: "Soupe de légumes, faite maison", brand: "", per100: Macros(kcal: 36.8, p: 0.84, l: 1.45, g: 4.5), source: "Simple", portionGrams: 250, categories: ["Soupes"]),
         OFFResult(name: "Big Mac", brand: "McDonald's", per100: Macros(kcal: 228.4, p: 11.64, l: 11.64, g: 18.10), source: "Fast-food", portionGrams: 232),
         OFFResult(name: "McChicken", brand: "McDonald's", per100: Macros(kcal: 230.9, p: 10.11, l: 10.11, g: 23.94), source: "Fast-food", portionGrams: 188),
         OFFResult(name: "Cheeseburger", brand: "McDonald's", per100: Macros(kcal: 252.1, p: 13.45, l: 10.92, g: 25.21), source: "Fast-food", portionGrams: 119),

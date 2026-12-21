@@ -923,7 +923,7 @@ struct ImportView: View {
                         Button("Créer une recette", action: fridge).disabled(text.isEmpty || busy)
                     }
                 }
-                if busy { HStack { ProgressView(); Text("L’IA prépare votre recette…").foregroundStyle(Palette.muted) } }
+                if busy { HStack { ProgressView(); Text("Préparation de votre recette…").foregroundStyle(Palette.muted) } }
                 if !err.isEmpty { Text(err).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
