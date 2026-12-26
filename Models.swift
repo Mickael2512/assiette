@@ -217,6 +217,41 @@ struct Macros: Codable, Hashable {
                vitaminE: vitaminE.map { $0 * f },
                vitaminK: vitaminK.map { $0 * f })
     }
+    /// Soustraction champ par champ, bornée à zéro : sert aux deltas
+    /// d'ingrédients (remplacement, retrait) où `scaled(-1)` ne peut
+    /// pas servir (le facteur négatif y est borné à 0). Un nutriment
+    /// détaillé inconnu des deux côtés reste inconnu.
+    func subtracting(_ other: Macros) -> Macros {
+        func sub(_ a: Double?, _ b: Double?) -> Double? {
+            switch (a, b) {
+            case let (x?, y?): return max(0, x - y)
+            case let (x?, nil): return x
+            case (nil, _): return nil
+            }
+        }
+        return Macros(kcal: kcal - other.kcal, p: p - other.p,
+                      l: l - other.l, g: g - other.g,
+                      water: sub(water, other.water),
+                      sugars: sub(sugars, other.sugars),
+                      fibers: sub(fibers, other.fibers),
+                      alcohol: sub(alcohol, other.alcohol),
+                      saturatedFat: sub(saturatedFat, other.saturatedFat),
+                      monounsaturatedFat: sub(monounsaturatedFat, other.monounsaturatedFat),
+                      polyunsaturatedFat: sub(polyunsaturatedFat, other.polyunsaturatedFat),
+                      cholesterol: sub(cholesterol, other.cholesterol),
+                      salt: sub(salt, other.salt),
+                      sodium: sub(sodium, other.sodium),
+                      calcium: sub(calcium, other.calcium),
+                      iron: sub(iron, other.iron),
+                      magnesium: sub(magnesium, other.magnesium),
+                      potassium: sub(potassium, other.potassium),
+                      zinc: sub(zinc, other.zinc),
+                      vitaminC: sub(vitaminC, other.vitaminC),
+                      vitaminD: sub(vitaminD, other.vitaminD),
+                      vitaminE: sub(vitaminE, other.vitaminE),
+                      vitaminK: sub(vitaminK, other.vitaminK))
+    }
+
     /// Ligne compacte des listes de résultats : entiers, lisibilité
     /// d'abord (capture Skyr 19/12 : le détail, lui, a les virgules).
     var line: String { "\(Units.energyText(kcal)) · P \(Int(p.rounded())) · L \(Int(l.rounded())) · G \(Int(g.rounded()))" }
@@ -544,6 +579,202 @@ enum NutritionCalc {
     }
 }
 
+/// Ingrédient figé dans une copie de recette au journal (ou dans une
+/// recette créée manuellement) : nom, quantité affichée, grammes et
+/// valeurs pour 100 g quand ils sont connus, macros de la quantité
+/// affichée. `isEstimated` = quantité ou valeurs déduites (ligne en
+/// texte libre mal structurée, repli générique) : jamais présenté
+/// comme exact. `originalLine` garde la ligne d'origine de la
+/// recette quand le snapshot vient d'un texte libre.
+struct RecipeIngredientSnapshot: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var quantityText: String
+    var grams: Double?
+    var per100: Macros?
+    var macros: Macros
+    var isEstimated: Bool
+    var originalLine: String?
+}
+
+extension RecipeIngredientSnapshot {
+    /// Même ingrédient à une autre échelle (portions changées) :
+    /// grammes et macros suivent, valeurs pour 100 g inchangées,
+    /// quantité affichée mise à l'échelle (grammes toujours visibles
+    /// quand ils sont connus).
+    func scaled(by factor: Double) -> RecipeIngredientSnapshot {
+        var out = self
+        out.grams = grams.map { $0 * factor }
+        out.macros = macros.scaled(factor)
+        out.quantityText = scaledQuantityText(quantityText, factor: factor)
+        return out
+    }
+
+    /// Égalité de contenu, identité ignorée : sert à savoir si la
+    /// copie du journal a été modifiée par rapport à l'original.
+    func hasSameContent(as other: RecipeIngredientSnapshot) -> Bool {
+        name == other.name && quantityText == other.quantityText
+            && grams == other.grams && per100 == other.per100
+            && macros == other.macros && isEstimated == other.isEstimated
+            && originalLine == other.originalLine
+    }
+}
+
+/// Quantité affichée mise à l'échelle : le nombre en tête (« 2 c. à
+/// soupe », « 1 portion ») et les grammes entre parenthèses
+/// (« (27 g) ») suivent le facteur ; à défaut, le dernier « N g » de
+/// la chaîne (« Marque · 100 g »). Sans nombre reconnu, la chaîne
+/// est renvoyée telle quelle plutôt que cassée.
+func scaledQuantityText(_ text: String, factor: Double) -> String {
+    guard factor != 1, factor.isFinite, factor > 0 else { return text }
+    func scaledNumber(_ raw: String) -> String {
+        let v = Double(raw.replacingOccurrences(of: ",", with: ".")) ?? 0
+        return formatQty(v * factor)
+    }
+    var out = text
+    var scaledHead = false
+    if let rx = try? NSRegularExpression(pattern: #"^(\d+(?:[.,]\d+)?)(\s*/\s*(\d+(?:[.,]\d+)?))?"#),
+       let m = rx.firstMatch(in: out, range: NSRange(out.startIndex..., in: out)),
+       let headRange = Range(m.range, in: out),
+       let firstRange = Range(m.range(at: 1), in: out) {
+        var value = Double(out[firstRange].replacingOccurrences(of: ",", with: ".")) ?? 0
+        if m.range(at: 3).location != NSNotFound,
+           let denRange = Range(m.range(at: 3), in: out),
+           let den = Double(out[denRange].replacingOccurrences(of: ",", with: ".")),
+           den != 0 {
+            value = value / den
+        }
+        let newValue = value * factor
+        out = formatQty(newValue) + String(out[headRange.upperBound...])
+        scaledHead = true
+        // Accord de « portion(s) » après mise à l'échelle.
+        if newValue == 1, out.hasSuffix(" portions") {
+            out = String(out.dropLast())
+        } else if newValue != 1, out.hasSuffix(" portion") {
+            out += "s"
+        }
+    }
+    // Grammes entre parenthèses : « 2 c. à soupe (27 g) ».
+    if let rx = try? NSRegularExpression(pattern: #"\((\d+(?:[.,]\d+)?)\s*g\)"#),
+       let m = rx.firstMatch(in: out, range: NSRange(out.startIndex..., in: out)),
+       let r = Range(m.range(at: 1), in: out) {
+        out = String(out[..<r.lowerBound]) + scaledNumber(String(out[r]))
+            + String(out[r.upperBound...])
+        return out
+    }
+    if scaledHead { return out }
+    // Dernier « N g » (« Marque · 100 g »).
+    if let rx = try? NSRegularExpression(pattern: #"(\d+(?:[.,]\d+)?)(\s*g\b)"#) {
+        let matches = rx.matches(in: out, range: NSRange(out.startIndex..., in: out))
+        if let m = matches.last, let r = Range(m.range(at: 1), in: out) {
+            out = String(out[..<r.lowerBound]) + scaledNumber(String(out[r]))
+                + String(out[r.upperBound...])
+        }
+    }
+    return out
+}
+
+/// Copie modifiable d'une recette dans le journal (ou dans le
+/// planificateur) : la recette de base n'est jamais touchée, seuls
+/// les ingrédients de cette copie changent. `ingredients` et
+/// `originalIngredients` sont à l'échelle des `portions` choisies ;
+/// changer les portions met les deux listes à l'échelle, donc
+/// « Réinitialiser » rend les ingrédients d'origine en conservant
+/// les portions courantes.
+///
+/// Total : tant que rien n'est modifié, exactement
+/// `baseMacrosPerPortion × portions` (les valeurs de la recette,
+/// jamais la somme des estimations d'ingrédients). Après un
+/// changement, le delta (ingrédients courants − ingrédients
+/// d'origine) s'ajoute à cette base : remplacement, quantité,
+/// ajout et retrait recalculent immédiatement, les ingrédients
+/// inchangés gardent leurs valeurs d'origine.
+struct RecipeOccurrence: Codable, Hashable {
+    var recipeID: UUID?
+    var title: String
+    var baseServings: Int
+    var portions: Double
+    var ingredients: [RecipeIngredientSnapshot]
+    var originalIngredients: [RecipeIngredientSnapshot]
+    var baseMacrosPerPortion: Macros
+    var steps: [String]
+    var category: String?
+
+    /// Vrai dès qu'un ingrédient diffère de l'original (remplacé,
+    /// quantité changée, ajouté, retiré). Changer les portions
+    /// seules ne modifie pas la copie.
+    var isModified: Bool {
+        guard ingredients.count == originalIngredients.count else { return true }
+        return zip(ingredients, originalIngredients).contains { pair in
+            !pair.0.hasSameContent(as: pair.1)
+        }
+    }
+
+    var totalMacros: Macros {
+        let safePortions = portions.isFinite ? max(0, portions) : 1
+        let base = baseMacrosPerPortion.scaled(safePortions)
+        guard isModified else { return base }
+        let current = ingredients.reduce(Macros()) { $0 + $1.macros }
+        let original = originalIngredients.reduce(Macros()) { $0 + $1.macros }
+        // Nutriments détaillés : seulement si la base les connaît
+        // (sinon ils restent inconnus, jamais un total partiel
+        // présenté comme complet).
+        func detailed(_ baseValue: Double?,
+                      _ keyPath: KeyPath<Macros, Double?>) -> Double? {
+            guard let baseValue else { return nil }
+            func sum(_ list: [RecipeIngredientSnapshot]) -> Double {
+                list.compactMap { $0.macros[keyPath: keyPath] }.reduce(0, +)
+            }
+            return max(0, baseValue + sum(ingredients) - sum(originalIngredients))
+        }
+        return Macros(kcal: base.kcal + current.kcal - original.kcal,
+                      p: base.p + current.p - original.p,
+                      l: base.l + current.l - original.l,
+                      g: base.g + current.g - original.g,
+                      water: detailed(base.water, \.water),
+                      sugars: detailed(base.sugars, \.sugars),
+                      fibers: detailed(base.fibers, \.fibers),
+                      alcohol: detailed(base.alcohol, \.alcohol),
+                      saturatedFat: detailed(base.saturatedFat, \.saturatedFat),
+                      monounsaturatedFat: detailed(base.monounsaturatedFat, \.monounsaturatedFat),
+                      polyunsaturatedFat: detailed(base.polyunsaturatedFat, \.polyunsaturatedFat),
+                      cholesterol: detailed(base.cholesterol, \.cholesterol),
+                      salt: detailed(base.salt, \.salt),
+                      sodium: detailed(base.sodium, \.sodium),
+                      calcium: detailed(base.calcium, \.calcium),
+                      iron: detailed(base.iron, \.iron),
+                      magnesium: detailed(base.magnesium, \.magnesium),
+                      potassium: detailed(base.potassium, \.potassium),
+                      zinc: detailed(base.zinc, \.zinc),
+                      vitaminC: detailed(base.vitaminC, \.vitaminC),
+                      vitaminD: detailed(base.vitaminD, \.vitaminD),
+                      vitaminE: detailed(base.vitaminE, \.vitaminE),
+                      vitaminK: detailed(base.vitaminK, \.vitaminK))
+    }
+
+    /// Portions entre 0,25 et 10 : ingrédients courants et
+    /// d'origine mis à l'échelle ensemble, le total non modifié
+    /// reste exactement la base × portions.
+    mutating func setPortions(_ newPortions: Double) {
+        let clamped = newPortions.isFinite
+            ? min(max(newPortions, 0.25), 10) : portions
+        guard portions > 0, clamped != portions else {
+            portions = clamped
+            return
+        }
+        let factor = clamped / portions
+        ingredients = ingredients.map { $0.scaled(by: factor) }
+        originalIngredients = originalIngredients.map { $0.scaled(by: factor) }
+        portions = clamped
+    }
+
+    /// Retour aux ingrédients d'origine, portions courantes
+    /// conservées (l'original a suivi les changements de portions).
+    mutating func resetToOriginal() {
+        ingredients = originalIngredients
+    }
+}
+
 struct Entry: Codable, Identifiable {
     var id = UUID()
     var date: Date
@@ -564,18 +795,25 @@ struct Entry: Codable, Identifiable {
     /// Scores/allergènes/additifs/labels connus de la fiche produit,
     /// affichés au détail. Optionnel : anciennes entrées inchangées.
     var info: FoodInfo?
+    /// Copie modifiable de la recette quand l'entrée vient d'une
+    /// recette : ingrédients figés à l'ajout, éditables sans toucher
+    /// à la recette de base. Optionnel : les anciennes entrées sans
+    /// ce champ se chargent telles quelles et gardent l'ancien
+    /// éditeur de quantité.
+    var recipeOccurrence: RecipeOccurrence?
 
     init(id: UUID = UUID(), date: Date, meal: Meal, name: String, detail: String, m: Macros, source: String,
          brand: String? = nil, categories: [String]? = nil, portionGrams: Double? = nil,
-         info: FoodInfo? = nil) {
+         info: FoodInfo? = nil, recipeOccurrence: RecipeOccurrence? = nil) {
         self.id = id; self.date = date; self.meal = meal
         self.name = name; self.detail = detail; self.m = m; self.source = source
         self.brand = brand; self.categories = categories
         self.portionGrams = portionGrams
         self.info = (info?.isEmpty == true) ? nil : info
+        self.recipeOccurrence = recipeOccurrence
     }
 
-    enum CodingKeys: String, CodingKey { case id, date, meal, name, detail, m, source, brand, categories, portionGrams, info }
+    enum CodingKeys: String, CodingKey { case id, date, meal, name, detail, m, source, brand, categories, portionGrams, info, recipeOccurrence }
 
     /// Un ancien journal pouvait stocker le repas en texte libre : on le
     /// migre vers le créneau structuré (mots-clés, sinon heure de l'entrée).
@@ -599,6 +837,7 @@ struct Entry: Codable, Identifiable {
         categories = try c.decodeIfPresent([String].self, forKey: .categories)
         portionGrams = try c.decodeIfPresent(Double.self, forKey: .portionGrams)
         info = try c.decodeIfPresent(FoodInfo.self, forKey: .info)
+        recipeOccurrence = try c.decodeIfPresent(RecipeOccurrence.self, forKey: .recipeOccurrence)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -614,6 +853,7 @@ struct Entry: Codable, Identifiable {
         try c.encodeIfPresent(categories, forKey: .categories)
         try c.encodeIfPresent(portionGrams, forKey: .portionGrams)
         try c.encodeIfPresent(info, forKey: .info)
+        try c.encodeIfPresent(recipeOccurrence, forKey: .recipeOccurrence)
     }
 }
 
@@ -634,6 +874,12 @@ struct Recipe: Codable, Identifiable {
     /// Temps en minutes (nil = inconnu, jamais inventé).
     var prepMinutes: Int?
     var cookMinutes: Int?
+    /// Ingrédients structurés figés à la création manuelle
+    /// (quantités pour la recette entière, `servings` portions) :
+    /// utilisés en priorité pour la copie modifiable du journal.
+    /// Optionnel : les anciennes recettes sans ce champ gardent
+    /// l'analyse de leurs lignes de texte, rien n'est réécrit.
+    var structuredIngredients: [RecipeIngredientSnapshot]? = nil
 
     /// Données de l'image : lue depuis le fichier si présent, sinon depuis l'ancien champ embarqué.
     var imageData: Data? {
@@ -706,6 +952,11 @@ struct SavedMealItem: Codable {
     var categories: [String]?
     var portionGrams: Double?
     var info: FoodInfo?
+    /// Copie modifiable de la recette, quand l'aliment du repas type
+    /// vient d'une recette : elle suit le repas type et se retrouve
+    /// au journal à chaque réajout. Optionnel, anciens repas types
+    /// inchangés.
+    var recipeOccurrence: RecipeOccurrence? = nil
 }
 
 /// Un repas type, enregistré depuis un créneau du journal : il se réajoute
@@ -884,7 +1135,8 @@ private struct LossyArray<Element: Decodable>: Decodable {
               old.entries.first?.m.sugars == nil,
               old.customFoods.isEmpty, old.profile == nil,
               old.entries.first?.brand == nil,
-              old.entries.first?.categories == nil else { return false }
+              old.entries.first?.categories == nil,
+              old.entries.first?.recipeOccurrence == nil else { return false }
         // 2. Un élément corrompu n'emporte pas les autres.
         let damaged = """
         {"entries":[{"date":"pas une date"},{"date":700000000,"meal":"dinner","name":"Soupe","detail":"1 bol","m":{"kcal":200,"p":8,"l":6,"g":28}}],
@@ -901,6 +1153,20 @@ private struct LossyArray<Element: Decodable>: Decodable {
         // 4. Aller-retour du format actuel, schéma à jour, avec les
         // métadonnées produit (marque/catégories/portion) conservées.
         var metaEntry = old.entries[0]
+        metaEntry.recipeOccurrence = RecipeOccurrence(
+            recipeID: nil, title: "Soupe test", baseServings: 2, portions: 1,
+            ingredients: [RecipeIngredientSnapshot(
+                name: "Carotte", quantityText: "100 g", grams: 100,
+                per100: Macros(kcal: 40, p: 1, l: 0, g: 9),
+                macros: Macros(kcal: 40, p: 1, l: 0, g: 9),
+                isEstimated: false, originalLine: "200 g de carottes")],
+            originalIngredients: [RecipeIngredientSnapshot(
+                name: "Carotte", quantityText: "100 g", grams: 100,
+                per100: Macros(kcal: 40, p: 1, l: 0, g: 9),
+                macros: Macros(kcal: 40, p: 1, l: 0, g: 9),
+                isEstimated: false, originalLine: "200 g de carottes")],
+            baseMacrosPerPortion: Macros(kcal: 200, p: 8, l: 6, g: 28),
+            steps: ["Cuire."], category: "Plats")
         metaEntry.brand = "Marque Test"
         metaEntry.categories = ["en:apples"]
         metaEntry.portionGrams = 150
@@ -922,6 +1188,8 @@ private struct LossyArray<Element: Decodable>: Decodable {
               roundTrip.entries.first?.brand == "Marque Test",
               roundTrip.entries.first?.categories == ["en:apples"],
               roundTrip.entries.first?.portionGrams == 150,
+              roundTrip.entries.first?.recipeOccurrence?.title == "Soupe test",
+              roundTrip.entries.first?.recipeOccurrence?.totalMacros.kcal == 200,
               roundTrip.customFoods.first?.categories == ["assiette:sauce"],
               roundTrip.favorites.first?.portionGrams == 150 else { return false }
         return true
@@ -1217,7 +1485,7 @@ private struct LossyArray<Element: Decodable>: Decodable {
         guard !entries.isEmpty else { return }
         // Nom nettoyé à l'enregistrement du repas type : l'ancien
         // pavé marketing ne se propage plus, valeurs inchangées.
-        let items = entries.map { SavedMealItem(name: FoodDB.cleanedProductName($0.name, brand: $0.brand ?? ""), detail: $0.detail, m: $0.m, source: $0.source, brand: $0.brand, categories: $0.categories, portionGrams: $0.portionGrams, info: $0.info) }
+        let items = entries.map { SavedMealItem(name: FoodDB.cleanedProductName($0.name, brand: $0.brand ?? ""), detail: $0.detail, m: $0.m, source: $0.source, brand: $0.brand, categories: $0.categories, portionGrams: $0.portionGrams, info: $0.info, recipeOccurrence: $0.recipeOccurrence) }
         savedMeals.append(SavedMeal(name: name, items: items))
         save()
     }
@@ -1227,7 +1495,7 @@ private struct LossyArray<Element: Decodable>: Decodable {
             // Repas types anciens : nom nettoyé à l'ajout, sans
             // réécrire le repas type stocké ni l'historique.
             let clean = FoodDB.cleanedProductName(item.name, brand: item.brand ?? "")
-            add(Entry(date: date, meal: to, name: clean.isEmpty ? item.name : clean, detail: item.detail, m: item.m, source: item.source, brand: item.brand, categories: item.categories, portionGrams: item.portionGrams, info: item.info))
+            add(Entry(date: date, meal: to, name: clean.isEmpty ? item.name : clean, detail: item.detail, m: item.m, source: item.source, brand: item.brand, categories: item.categories, portionGrams: item.portionGrams, info: item.info, recipeOccurrence: item.recipeOccurrence))
         }
     }
     func removeSavedMeal(_ id: UUID) { savedMeals.removeAll { $0.id == id }; save() }

@@ -52,6 +52,12 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingImport: PendingRecipe?
     @State private var pendingPaywall = false
+    /// Onglet courant, en mémoire seulement : lancement à froid =
+    /// accueil (souhaité), simple arrière-plan = même onglet.
+    /// Tags explicites 0...4 sur chaque onglet ci-dessous : sans
+    /// tag, la sélection n'est pas fiable et un retour au premier
+    /// plan pouvait retomber sur l'accueil (bug signalé sur une
+    /// recette ouverte).
     @State private var selectedTab = 0
     /// Repas demandé par le widget raccourci (assiette://add?meal=…),
     /// consommé par TodayView qui ouvre l'ajout d'aliment du repas.
@@ -61,10 +67,14 @@ struct RootView: View {
         TabView(selection: $selectedTab) {
             TodayView(pendingAddMeal: $pendingAddMeal).tag(0)
                 .tabItem { Label("Aujourd’hui", systemImage: "chart.pie.fill") }
-            RecipesView().tabItem { Label("Recettes", systemImage: "book.closed.fill") }
-            PlannerView().tabItem { Label("Semaine", systemImage: "calendar") }
-            HistoryView().tabItem { Label("Historique", systemImage: "clock.fill") }
-            SettingsView().tabItem { Label("Réglages", systemImage: "gearshape.fill") }
+            RecipesView().tag(1)
+                .tabItem { Label("Recettes", systemImage: "book.closed.fill") }
+            PlannerView().tag(2)
+                .tabItem { Label("Semaine", systemImage: "calendar") }
+            HistoryView().tag(3)
+                .tabItem { Label("Historique", systemImage: "clock.fill") }
+            SettingsView().tag(4)
+                .tabItem { Label("Réglages", systemImage: "gearshape.fill") }
         }
         .onAppear {
             checkPendingShare()

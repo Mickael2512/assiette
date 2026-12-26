@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import VisionKit
 
 struct RecipeImage: View {
     let data: Data?
@@ -147,6 +148,7 @@ struct RecipesView: View {
     }
     @State private var q = ""
     @State private var importing = false
+    @State private var creatingManually = false
     @State private var showPaywall = false
     /// Gratuit : 10 recettes. Au-delà, ajout = Premium ; lecture et
     /// cuisine des recettes existantes toujours libres.
@@ -154,6 +156,13 @@ struct RecipesView: View {
         !PremiumAccess.effective && store.recipes.count >= 10
     }
     @State private var browsingWeb = false
+    /// Pile de navigation liée, en mémoire seulement : la recette
+    /// ouverte survit à un changement d'app / arrière-plan tant
+    /// que le processus vit ; lancement à froid = liste (et
+    /// accueil), comportement voulu. Sans path lié, la pile
+    /// interne du NavigationStack pouvait être reconstruite et
+    /// la recette ouverte perdue au retour au premier plan.
+    @State private var path: [UUID] = []
     static let categories = ["Toutes", "Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
     var shown: [Recipe] {
         store.recipes.filter {
@@ -165,7 +174,7 @@ struct RecipesView: View {
         .sorted { filter == 2 ? ($0.lastCooked ?? .distantPast) > ($1.lastCooked ?? .distantPast) : $0.created > $1.created }
     }
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 Picker("", selection: $filter) { Text("Toutes").tag(0); Text("Favorites").tag(1); Text("Déjà cuisinées").tag(2) }
                     .pickerStyle(.segmented).padding(.horizontal)
@@ -215,7 +224,7 @@ struct RecipesView: View {
                 .onTapGesture { if atFreeLimit { showPaywall = true } else { browsingWeb = true } }
                 .padding(.horizontal)
                 if shown.isEmpty {
-                    ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
+                    ContentUnavailableView("Aucune recette", systemImage: "book.closed", description: Text("Créez une recette manuellement, importez un lien, une photo de livre ou demandez une idée avec votre frigo."))
                         .padding(.top, 60)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 240 : 160), spacing: 14)], spacing: 14) {
@@ -231,9 +240,23 @@ struct RecipesView: View {
             .navigationTitle("Recettes").navigationBarTitleDisplayMode(.large).searchable(text: $q, prompt: "Rechercher une recette")
             .navigationDestination(for: UUID.self) { RecipeDetail(id: $0) }
             .fullScreenCover(isPresented: $browsingWeb) { RecipeBrowserView() }
-            .toolbar { Button { if atFreeLimit { showPaywall = true } else { importing = true } } label: { Image(systemName: "plus") }.accessibilityLabel("Ajouter une recette") }
+            .toolbar {
+                Menu {
+                    Button { if atFreeLimit { showPaywall = true } else { creatingManually = true } } label: {
+                        Label("Créer manuellement", systemImage: "square.and.pencil")
+                    }
+                    Button { if atFreeLimit { showPaywall = true } else { importing = true } } label: {
+                        Label("Importer", systemImage: "square.and.arrow.down")
+                    }
+                    Button { if atFreeLimit { showPaywall = true } else { browsingWeb = true } } label: {
+                        Label("Recettes du web", systemImage: "safari.fill")
+                    }
+                } label: { Image(systemName: "plus") }
+                .accessibilityLabel("Ajouter une recette")
+            }
             .sheet(isPresented: $showPaywall) { NavigationStack { PaywallView() } }
             .sheet(isPresented: $importing) { ImportView() }
+            .sheet(isPresented: $creatingManually) { ManualRecipeCreatorView() }
         }
     }
 }
@@ -251,6 +274,7 @@ struct RecipeDetail: View {
     @State private var sendingShopping = false
     @State private var editing = false
     @State private var showShopping = false
+    @State private var modifyingForMeal: Meal?
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -323,14 +347,12 @@ struct RecipeDetail: View {
                 Menu {
                     ForEach(Meal.allCases) { m in
                         Menu(m.title) {
+                            Button { modifyingForMeal = m } label: {
+                                Label("Modifier pour ce repas", systemImage: "pencil")
+                            }
                             ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { n in
                                 Button(n == 1 ? "1 portion" : "\(portionLabel(n)) portions") {
-                                    store.add(Entry(date: Date(), meal: m, name: r.title,
-                                                    detail: n == 1 ? "1 portion" : "\(portionLabel(n)) portions",
-                                                    m: r.m.scaled(n), source: "Recette",
-                                                    categories: [r.category == "Desserts"
-                                                                 ? "assiette:dessert"
-                                                                 : "assiette:preparedMeal"]))
+                                    store.addRecipe(recipe: r, date: Date(), meal: m, portions: n)
                                 }
                             }
                         }
@@ -355,12 +377,19 @@ struct RecipeDetail: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button("Modifier", systemImage: "pencil") { editing = true }
+                Button("Modifier la recette", systemImage: "pencil") { editing = true }
                 Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = true }
             } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Options de la recette")
             }
         }
         .sheet(isPresented: $editing) { RecipeEditorView(recipe: r) }
+        .sheet(item: $modifyingForMeal) { m in
+            if let occurrence = store.makeRecipeEntry(recipe: r, date: Date(), meal: m, portions: 1).recipeOccurrence {
+                RecipeOccurrenceEditorView(occurrence: occurrence, variantStore: store) { updated in
+                    store.addRecipeOccurrence(updated, date: Date(), meal: m)
+                }
+            }
+        }
         .alert("Renommer", isPresented: $renaming) {
             TextField("Nom", text: $name)
             Button("OK") { var x = r; x.title = name; store.put(x) }
@@ -539,7 +568,21 @@ enum RecipeIngredientMacros {
 
     /// Macros totales estimées pour la ligne telle qu'écrite
     /// (nil si la ligne est vide ou sans aliment identifiable).
+    /// Comportement historique, conservé tel quel : c'est `parse`
+    /// qui fait le travail, `estimate` n'en garde que les macros.
     static func estimate(line: String) -> Macros? {
+        parse(line: line)?.macros
+    }
+
+    /// Ligne d'ingrédient en texte libre analysée en ingrédient
+    /// structuré : nom affiché (accents de la ligne d'origine),
+    /// grammes déduits de la quantité écrite, valeurs pour 100 g de
+    /// la fiche correspondante (ou repli générique par famille),
+    /// macros de la quantité, et `isEstimated` quand la quantité
+    /// n'est pas écrite en grammes ou que les valeurs viennent du
+    /// repli générique. Nil si la ligne est vide ou sans aliment
+    /// identifiable, comme `estimate` avant le refactor.
+    static func parse(line: String) -> RecipeIngredientSnapshot? {
         let raw = line.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return nil }
         var qty: Double?
@@ -556,6 +599,7 @@ enum RecipeIngredientMacros {
             if let r3 = Range(m.range(at: 3), in: raw) { rest = String(raw[r3]) }
         }
         var words = normalizeFoodName(rest).split(separator: " ").map(String.init)
+        let initialWordCount = words.count
         // Quantité en toutes lettres.
         if qty == nil, let first = words.first {
             let wordQty: [String: Double] = ["un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4,
@@ -609,16 +653,69 @@ enum RecipeIngredientMacros {
             (["branche"], { _ in 10 }), (["branches"], { _ in 10 }),
             (["botte"], { _ in 100 }), (["tete"], { foodNameMatches($0, "ail") ? 50 : 300 }),
         ]
+        var consumedUnit: [String] = []
         for (seq, grams) in units where starts(seq) {
-            unitGrams = grams; consumed = seq.count; break
+            unitGrams = grams; consumed = seq.count; consumedUnit = seq; break
         }
+        // Quantité écrite en grammes (ou kg/mg) : la seule qui ne
+        // demande aucune conversion approximative.
+        let explicitGrams = qty != nil && [["kg"], ["kilo"], ["kilos"], ["g"],
+            ["gr"], ["gramme"], ["grammes"], ["mg"]].contains(consumedUnit)
         words.removeFirst(consumed)
         while let f = words.first, ["de", "du", "des", "d", "a", "au", "aux"].contains(f) { words.removeFirst() }
         let food = words.joined(separator: " ")
         guard !tokens(food).isEmpty else { return nil }
+        // Nom affiché relu dans la ligne d'origine (accents et
+        // apostrophes conservés) : les mots retirés en tête
+        // (quantité en lettres, unité, « de »…) correspondent aux
+        // premiers mots du reste de la ligne.
+        let displayName: String = {
+            let removed = initialWordCount - words.count
+            var remaining = removed
+            var nameTokens: [String] = []
+            for token in rest.split(separator: " ").map(String.init) {
+                if remaining <= 0 {
+                    nameTokens.append(token)
+                    continue
+                }
+                let tokenWords = normalizeFoodName(token)
+                    .split(separator: " ").count
+                if tokenWords <= remaining {
+                    remaining -= tokenWords
+                } else {
+                    // Mot à cheval (« d'huile » dont seul le « d »
+                    // est retiré) : garder la partie après
+                    // l'apostrophe.
+                    if let apos = token.firstIndex(where: { $0 == "'" || $0 == "\u{2019}" }) {
+                        nameTokens.append(String(token[token.index(after: apos)...]))
+                    } else {
+                        nameTokens.append(token)
+                    }
+                    remaining = 0
+                }
+            }
+            let joined = nameTokens.joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleaned = joined.trimmingCharacters(
+                in: CharacterSet(charactersIn: " ,;:"))
+            let base = cleaned.isEmpty ? food : cleaned
+            return base.prefix(1).uppercased() + base.dropFirst()
+        }()
         // Assaisonnements sans apport mesurable.
         let zero: Set<String> = ["sel", "poivre", "epice", "herbe", "eau"]
-        if tokens(food).allSatisfy({ zero.contains($0) }) { return Macros() }
+        if tokens(food).allSatisfy({ zero.contains($0) }) {
+            let zeroGrams: Double? = {
+                if let unitGrams { return (qty ?? 1) * unitGrams(food) }
+                if let qty { return qty * (unitWeight(for: food, categories: mergedFoodCategories([], name: food)) ?? 100) }
+                return nil
+            }()
+            return RecipeIngredientSnapshot(
+                name: displayName,
+                quantityText: zeroGrams.map { "\(formatQty($0)) g" }
+                    ?? String(localized: "au goût"),
+                grams: zeroGrams, per100: Macros(), macros: Macros(),
+                isEstimated: !explicitGrams, originalLine: raw)
+        }
         // La fiche de base correspondante apporte ses catégories :
         // « 2 yaourts », « 1 soupe », « 3 biscuits » se convertissent
         // avec le poids de pièce de leur famille.
@@ -637,7 +734,16 @@ enum RecipeIngredientMacros {
         }
         guard grams > 0 else { return nil }
         let per100 = matched?.per100 ?? genericPer100(food)
-        return per100.scaled(grams / 100)
+        return RecipeIngredientSnapshot(
+            name: displayName,
+            quantityText: "\(formatQty(grams)) g",
+            grams: grams, per100: per100,
+            macros: per100.scaled(grams / 100),
+            // Estimé si les valeurs viennent du repli générique ou
+            // si la quantité a été convertie/déduite (cuillère,
+            // pièce, quantité absente) plutôt qu'écrite en grammes.
+            isEstimated: matched == nil || !explicitGrams,
+            originalLine: raw)
     }
 }
 
@@ -800,7 +906,7 @@ struct RecipeEditorView: View {
                 recalcNotice = String(format: String(localized: "Recalcul impossible pour « %@ » : ajustez les macros à la main."), line)
                 return
             }
-            delta = delta + m.scaled(-1)
+            delta = delta.subtracting(m)
         }
         let per = delta.scaled(1 / Double(max(1, servings)))
         kcal = "\(Int(max(0, num(kcal) + per.kcal).rounded()))"
@@ -823,6 +929,14 @@ struct RecipeEditorView: View {
         x.ingredients = ingredients.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         x.steps = steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         x.m = Macros(kcal: num(kcal), p: num(prot), l: num(lip), g: num(gluc))
+        // Ingrédients structurés (création manuelle) : conservés
+        // seulement si ni les lignes ni les portions n'ont changé,
+        // sinon ils décriraient une autre recette que le texte
+        // enregistré et la copie du journal repart de l'analyse
+        // des lignes.
+        if x.ingredients != recipe.ingredients || x.servings != recipe.servings {
+            x.structuredIngredients = nil
+        }
         x.prepMinutes = Int(prep).flatMap { $0 > 0 ? $0 : nil }
         x.cookMinutes = Int(cook).flatMap { $0 > 0 ? $0 : nil }
         if let d = imageData {
@@ -1005,3 +1119,1321 @@ func portionLabel(_ n: Double) -> String {
 }
 
 
+
+// MARK: - Copie modifiable d'une recette au journal
+
+extension Store {
+    /// Entrée de journal pour une recette, avec sa copie modifiable
+    /// figée à l'ajout. Ingrédients structurés de la recette
+    /// (création manuelle) en priorité ; sinon lignes de texte
+    /// analysées ; sinon (aucun ingrédient, ou une ligne illisible)
+    /// repli honnête : un ingrédient unique au nom de la recette,
+    /// valeurs de la base, marqué estimé. Dans tous les cas le
+    /// total vaut exactement les valeurs par portion de la recette
+    /// × portions tant que la copie n'est pas modifiée, et la
+    /// recette de base n'est jamais touchée.
+    func makeRecipeEntry(recipe: Recipe, date: Date, meal: Meal, portions: Double) -> Entry {
+        let baseServings = max(1, recipe.servings)
+        let safePortions = portions.isFinite ? min(max(portions, 0.25), 10) : 1
+        let factor = safePortions / Double(baseServings)
+        let ingredients: [RecipeIngredientSnapshot]
+        if let structured = recipe.structuredIngredients, !structured.isEmpty {
+            ingredients = structured.map { $0.scaled(by: factor) }
+        } else if !recipe.ingredients.isEmpty {
+            let parsed = recipe.ingredients.map { RecipeIngredientMacros.parse(line: $0) }
+            if parsed.allSatisfy({ $0 != nil }) {
+                ingredients = parsed.compactMap { $0 }.map { $0.scaled(by: factor) }
+            } else {
+                ingredients = [Self.recipeFallbackIngredient(recipe: recipe, portions: safePortions)]
+            }
+        } else {
+            ingredients = [Self.recipeFallbackIngredient(recipe: recipe, portions: safePortions)]
+        }
+        let category = effectiveRecipeCategory(recipe)
+        let occurrence = RecipeOccurrence(
+            recipeID: recipe.id, title: recipe.title,
+            baseServings: baseServings, portions: safePortions,
+            ingredients: ingredients, originalIngredients: ingredients,
+            baseMacrosPerPortion: recipe.m, steps: recipe.steps,
+            category: category)
+        return Entry(date: date, meal: meal, name: recipe.title,
+                     detail: safePortions == 1 ? "1 portion"
+                         : "\(portionLabel(safePortions)) portions",
+                     m: occurrence.totalMacros, source: "Recette",
+                     categories: [category == "Desserts"
+                                  ? "assiette:dessert" : "assiette:preparedMeal"],
+                     recipeOccurrence: occurrence)
+    }
+
+    /// Ajoute une recette au journal (copie modifiable incluse).
+    func addRecipe(recipe: Recipe, date: Date, meal: Meal, portions: Double) {
+        add(makeRecipeEntry(recipe: recipe, date: date, meal: meal, portions: portions))
+    }
+
+    /// Ajoute une occurrence déjà modifiée pour un repas précis,
+    /// telle quelle, sans revenir à la recette de base.
+    func addRecipeOccurrence(_ occurrence: RecipeOccurrence, date: Date, meal: Meal) {
+        add(Entry(date: date, meal: meal, name: occurrence.title,
+                  detail: occurrence.portions == 1 ? "1 portion"
+                      : "\(portionLabel(occurrence.portions)) portions",
+                  m: occurrence.totalMacros, source: "Recette",
+                  categories: [occurrence.category == "Desserts"
+                               ? "assiette:dessert" : "assiette:preparedMeal"],
+                  recipeOccurrence: occurrence))
+    }
+
+    /// Ingrédient de repli d'une recette sans ingrédients
+    /// exploitables : titre, valeurs de la base pour les portions
+    /// choisies, estimé, macros éditables, remplaçable.
+    static func recipeFallbackIngredient(recipe: Recipe, portions: Double) -> RecipeIngredientSnapshot {
+        RecipeIngredientSnapshot(
+            name: recipe.title,
+            quantityText: portions == 1 ? "1 portion"
+                : "\(portionLabel(portions)) portions",
+            grams: nil, per100: nil,
+            macros: recipe.m.scaled(portions),
+            isEstimated: true, originalLine: nil)
+    }
+}
+
+/// Grammes relus dans un détail (« 150 g », « Marque · 100 g »,
+/// « 2 c. à soupe (27 g) »), nil sans poids écrit.
+func structuredGramsIn(_ detail: String) -> Double? {
+    let t = detail.trimmingCharacters(in: .whitespaces)
+    if t.hasSuffix(")"), let open = t.lastIndex(of: "(") {
+        return structuredGramsIn(String(t[t.index(after: open)..<t.index(before: t.endIndex)]))
+    }
+    guard t.hasSuffix("g") else { return nil }
+    let before = t.dropLast().trimmingCharacters(in: .whitespaces)
+    guard let last = before.split(separator: " ").last else { return nil }
+    return Double(String(last).replacingOccurrences(of: ",", with: "."))
+}
+
+/// Ligne de texte reconstruite depuis un ingrédient structuré, pour
+/// l'affichage et les courses existants : grammes toujours quand
+/// ils sont connus (« 200 g de Poulet »), sinon nom et quantité.
+func structuredIngredientLine(_ ingredient: RecipeIngredientSnapshot) -> String {
+    if let grams = ingredient.grams, grams > 0 {
+        return "\(formatQty(grams)) g de \(ingredient.name)"
+    }
+    return "\(ingredient.name) — \(ingredient.quantityText)"
+}
+
+/// Ingrédients structurés d'une entrée du journal, pour
+/// transformer un repas en recette sans ressaisie : la copie
+/// modifiable est aplatie telle quelle, un aliment ordinaire
+/// devient un ingrédient figé (valeurs pour 100 g déduites des
+/// grammes du détail quand ils y sont écrits).
+func structuredSnapshots(from entry: Entry) -> [RecipeIngredientSnapshot] {
+    if let occurrence = entry.recipeOccurrence {
+        return occurrence.ingredients
+    }
+    let grams = structuredGramsIn(entry.detail)
+    let brand = entry.brand ?? ""
+    let name = (!brand.isEmpty && !entry.name.localizedCaseInsensitiveContains(brand))
+        ? "\(entry.name) · \(brand)" : entry.name
+    return [RecipeIngredientSnapshot(
+        name: name, quantityText: entry.detail, grams: grams,
+        per100: grams.map { entry.m.scaled(100 / $0) },
+        macros: entry.m,
+        isEstimated: entry.source == "Recette",
+        originalLine: nil)]
+}
+
+/// Même conversion depuis un aliment de repas type.
+func structuredSnapshots(from item: SavedMealItem) -> [RecipeIngredientSnapshot] {
+    if let occurrence = item.recipeOccurrence {
+        return occurrence.ingredients
+    }
+    let grams = structuredGramsIn(item.detail)
+    let brand = item.brand ?? ""
+    let name = (!brand.isEmpty && !item.name.localizedCaseInsensitiveContains(brand))
+        ? "\(item.name) · \(brand)" : item.name
+    return [RecipeIngredientSnapshot(
+        name: name, quantityText: item.detail, grams: grams,
+        per100: grams.map { item.m.scaled(100 / $0) },
+        macros: item.m,
+        isEstimated: item.source == "Recette",
+        originalLine: nil)]
+}
+
+/// Aliment candidat du sélecteur d'ingrédient structuré : recherche
+/// habituelle, scan, favori ou aliment personnalisé, ramenés à une
+/// même forme. `per100` connu = quantité libre en unité logique ;
+/// favori sans grammes connus = valeurs figées de sa portion.
+private struct StructuredPickCandidate {
+    var name: String
+    var brand: String
+    var per100: Macros?
+    var portionGrams: Double?
+    var categories: [String]
+    var defaultGrams: Double?
+    var fixedMacros: Macros?
+    var fixedQuantityText: String?
+
+    init(result: OFFResult) {
+        name = result.name
+        brand = result.brand
+        per100 = result.per100
+        portionGrams = result.portionGrams
+        categories = result.categories
+        defaultGrams = nil
+        fixedMacros = nil
+        fixedQuantityText = nil
+    }
+
+    init(customFood: CustomFood) {
+        name = customFood.name
+        brand = customFood.brand ?? ""
+        per100 = customFood.per100
+        portionGrams = customFood.portionGrams
+        categories = mergedFoodCategories(customFood.categories ?? [],
+                                          name: customFood.name,
+                                          brand: customFood.brand ?? "")
+        defaultGrams = nil
+        fixedMacros = nil
+        fixedQuantityText = nil
+    }
+
+    init(favorite: FavFood) {
+        name = favorite.name
+        brand = favorite.brand ?? ""
+        portionGrams = favorite.portionGrams
+        categories = mergedFoodCategories(favorite.categories ?? [],
+                                          name: favorite.name,
+                                          brand: favorite.brand ?? "")
+        if let grams = structuredGramsIn(favorite.detail), grams > 0 {
+            per100 = favorite.m.scaled(100 / grams)
+            defaultGrams = grams
+            fixedMacros = nil
+            fixedQuantityText = nil
+        } else {
+            per100 = nil
+            defaultGrams = nil
+            fixedMacros = favorite.m
+            fixedQuantityText = favorite.detail
+        }
+    }
+}
+
+/// Sélecteur d'ingrédient structuré, partagé par la copie
+/// modifiable du journal (ajout et remplacement) et la création
+/// manuelle de recette : recherche habituelle (génériques embarqués
+/// hors ligne, marques en ligne), scan de code-barres, favoris et
+/// aliments personnalisés, puis quantité en unité logique avec les
+/// grammes toujours visibles. Aucune source affichée. En
+/// remplacement, `initialGrams` conserve la quantité de
+/// l'ingrédient remplacé (poulet 150 g → saumon 150 g), ajustable
+/// ensuite dans le même écran.
+struct StructuredIngredientPickerView: View {
+    let title: String
+    var initialGrams: Double? = nil
+    let onPick: (RecipeIngredientSnapshot) -> Void
+
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+    @State private var query = ""
+    @State private var hits: [OFFResult] = []
+    @State private var searching = false
+    @State private var errorText = ""
+    @State private var searchTask: Task<Void, Never>?
+    @State private var searchGeneration = 0
+    @State private var scanning = false
+    @State private var picked: StructuredPickCandidate?
+    @State private var qty: Double = 100
+    @State private var unit: PortionUnit = .gramme
+    @State private var qtyText = "100"
+
+    var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var favoriteMatches: [FavFood] {
+        let q = trimmedQuery
+        let list = q.isEmpty ? store.favorites : store.favorites.filter {
+            $0.name.localizedCaseInsensitiveContains(q)
+                || ($0.brand ?? "").localizedCaseInsensitiveContains(q)
+        }
+        return Array(list.prefix(q.isEmpty ? 20 : 5))
+    }
+
+    var customMatches: [CustomFood] {
+        let q = trimmedQuery
+        let list = q.isEmpty ? store.customFoods : store.customFoods.filter {
+            $0.name.localizedCaseInsensitiveContains(q)
+                || ($0.brand ?? "").localizedCaseInsensitiveContains(q)
+        }
+        return Array(list.prefix(q.isEmpty ? 20 : 5))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+            List {
+                Section {
+                    TextField("Rechercher un aliment", text: $query)
+                        .autocorrectionDisabled()
+                    Button { scanning = true } label: {
+                        Label("Scanner un code-barres", systemImage: "barcode.viewfinder")
+                    }
+                    .disabled(!DataScannerViewController.isSupported)
+                }
+                if let picked {
+                    quantitySection(picked).id("pickedQuantity")
+                }
+                if searching {
+                    Section { HStack { ProgressView(); Text("Recherche…").foregroundStyle(Palette.muted) } }
+                }
+                if !errorText.isEmpty {
+                    Section { Text(errorText).foregroundStyle(Palette.muted) }
+                }
+                if !favoriteMatches.isEmpty {
+                    Section("Favoris") {
+                        ForEach(favoriteMatches) { favorite in
+                            candidateRow(name: favorite.name, brand: favorite.brand ?? "",
+                                         subtitle: "\(favorite.detail) · \(favorite.m.line)") {
+                                select(StructuredPickCandidate(favorite: favorite))
+                            }
+                        }
+                    }
+                }
+                if !customMatches.isEmpty {
+                    Section("Mes aliments") {
+                        ForEach(customMatches) { customFood in
+                            candidateRow(name: customFood.name, brand: customFood.brand ?? "",
+                                         subtitle: String(format: String(localized: "%@ pour 100 g"), customFood.per100.line)) {
+                                select(StructuredPickCandidate(customFood: customFood))
+                            }
+                        }
+                    }
+                }
+                if !hits.isEmpty {
+                    Section("Résultats") {
+                        ForEach(hits) { hit in
+                            candidateRow(name: hit.name, brand: hit.brand,
+                                         subtitle: String(format: String(localized: "%@ pour 100 g"), hit.per100.line),
+                                         verified: hit.isVerified) {
+                                select(StructuredPickCandidate(result: hit))
+                            }
+                        }
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
+            .keyboardDismissToolbar()
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+            }
+            .onChange(of: query) { _, _ in scheduleSearch() }
+            .onChange(of: qty) { _, new in
+                let text = formatQty(new)
+                if qtyText != text { qtyText = text }
+            }
+            .onChange(of: qtyText) { _, new in
+                if let value = Double(new.replacingOccurrences(of: ",", with: ".")), value > 0 {
+                    let clamped = min(max(value, unit.range.lowerBound), unit.range.upperBound)
+                    if qty != clamped { qty = clamped }
+                }
+            }
+            .onChange(of: picked?.name) { _, name in
+                if name != nil {
+                    withAnimation { proxy.scrollTo("pickedQuantity", anchor: .top) }
+                }
+            }
+            }
+            .fullScreenCover(isPresented: $scanning) {
+                ScannerSheet { code in
+                    scanning = false
+                    lookupBarcode(code)
+                }
+            }
+        }
+    }
+
+    func candidateRow(name: String, brand: String, subtitle: String,
+                      verified: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(name).font(.inter(.body, .medium)).foregroundStyle(Palette.ink)
+                        if verified {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.inter(.footnote, .semibold))
+                                .foregroundStyle(Palette.coral)
+                                .accessibilityLabel(String(localized: "Produit vérifié"))
+                        }
+                    }
+                    if !brand.isEmpty {
+                        Text(brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
+                    }
+                    Text(subtitle).font(.inter(.caption).monospacedDigit()).foregroundStyle(Palette.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Quantité de l'aliment choisi : unité logique, grammes
+    /// toujours affichés, macros recalculées en direct.
+    @ViewBuilder func quantitySection(_ candidate: StructuredPickCandidate) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(candidate.name).font(.inter(.headline))
+                if !candidate.brand.isEmpty {
+                    Text(candidate.brand).font(.inter(.footnote, .bold)).foregroundStyle(Palette.primary)
+                }
+            }
+            if candidate.per100 != nil {
+                HStack {
+                    Text("Unité")
+                    Spacer()
+                    Menu {
+                        Picker("Unité", selection: Binding(
+                            get: { unit }, set: { switchUnit(to: $0, candidate: candidate) })) {
+                            ForEach(units(for: candidate)) { u in
+                                Text(unitDisplayLabel(u, foodName: candidate.name,
+                                                      brand: candidate.brand,
+                                                      categories: candidate.categories)).tag(u)
+                            }
+                        }
+                    } label: {
+                        Label(unitDisplayLabel(unit, foodName: candidate.name, qty: qty,
+                                               brand: candidate.brand,
+                                               categories: candidate.categories),
+                              systemImage: "chevron.up.chevron.down")
+                            .foregroundStyle(Palette.primary)
+                    }
+                }
+                HStack(spacing: 8) {
+                    TextField("Quantité", text: $qtyText)
+                        .keyboardType(.decimalPad)
+                        .font(.inter(.title3, .semibold))
+                        .frame(width: 90)
+                    Text(unitDisplayLabel(unit, foodName: candidate.name, qty: qty,
+                                          brand: candidate.brand,
+                                          categories: candidate.categories))
+                        .foregroundStyle(Palette.muted)
+                    Spacer()
+                    Stepper("", value: $qty, in: unit.range, step: unit.step)
+                        .labelsHidden()
+                }
+                Text("\(Int(grams(for: candidate).rounded())) g · \(previewMacros(candidate).lineDetailed)")
+                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
+            } else if let fixed = candidate.fixedMacros {
+                Text("\(candidate.fixedQuantityText ?? "") · \(fixed.lineDetailed)")
+                    .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
+            }
+            Button { confirm(candidate) } label: {
+                Label("Choisir cet ingrédient", systemImage: "checkmark.circle.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+        } header: {
+            Text("Quantité")
+        }
+    }
+
+    func units(for candidate: StructuredPickCandidate) -> [PortionUnit] {
+        var list = availableUnits(for: candidate.name,
+                                  portionGrams: candidate.portionGrams,
+                                  brand: candidate.brand,
+                                  categories: candidate.categories)
+        if !list.contains(.gramme) { list.append(.gramme) }
+        return list
+    }
+
+    func gramsPerUnit(for candidate: StructuredPickCandidate, unit: PortionUnit) -> Double? {
+        if unit == .portion { return candidate.portionGrams }
+        return gramsPerUnit(unit, foodName: candidate.name,
+                            brand: candidate.brand, categories: candidate.categories)
+    }
+
+    func grams(for candidate: StructuredPickCandidate) -> Double {
+        if unit == .gramme { return qty }
+        guard let gpu = gramsPerUnit(for: candidate, unit: unit), gpu > 0 else { return qty }
+        return qty * gpu
+    }
+
+    func previewMacros(_ candidate: StructuredPickCandidate) -> Macros {
+        candidate.per100?.scaled(grams(for: candidate) / 100) ?? Macros()
+    }
+
+    func select(_ candidate: StructuredPickCandidate) {
+        picked = candidate
+        errorText = ""
+        if candidate.per100 == nil {
+            unit = .gramme
+            qty = 100
+        } else if let initialGrams, initialGrams > 0 {
+            // Remplacement : quantité en grammes conservée.
+            unit = .gramme
+            qty = min(max(initialGrams, 1), 2000)
+        } else if let defaultGrams = candidate.defaultGrams, defaultGrams > 0 {
+            unit = .gramme
+            qty = min(max(defaultGrams, 1), 2000)
+        } else {
+            let d = foodDefaultPortion(name: candidate.name, brand: candidate.brand,
+                                       categories: candidate.categories,
+                                       portionGrams: candidate.portionGrams)
+            unit = d.unit
+            qty = min(max(d.qty, d.unit.range.lowerBound), d.unit.range.upperBound)
+        }
+        qtyText = formatQty(qty)
+    }
+
+    /// Changer d'unité convertit à poids constant, grammes inchangés.
+    func switchUnit(to newUnit: PortionUnit, candidate: StructuredPickCandidate) {
+        guard newUnit != unit else { return }
+        let currentGrams = grams(for: candidate)
+        guard let gpu = gramsPerUnit(for: candidate, unit: newUnit), gpu > 0 else { return }
+        unit = newUnit
+        qty = min(max(currentGrams / gpu, newUnit.range.lowerBound), newUnit.range.upperBound)
+        qtyText = formatQty(qty)
+    }
+
+    func confirm(_ candidate: StructuredPickCandidate) {
+        let displayName = (!candidate.brand.isEmpty
+                           && !candidate.name.localizedCaseInsensitiveContains(candidate.brand))
+            ? "\(candidate.name) · \(candidate.brand)" : candidate.name
+        let snapshot: RecipeIngredientSnapshot
+        if let per100 = candidate.per100 {
+            let g = grams(for: candidate)
+            snapshot = RecipeIngredientSnapshot(
+                name: displayName,
+                quantityText: portionDetail(qty: qty, unit: unit,
+                                            foodName: candidate.name,
+                                            portionGrams: candidate.portionGrams,
+                                            brand: candidate.brand,
+                                            categories: candidate.categories),
+                grams: g, per100: per100,
+                macros: per100.scaled(g / 100),
+                isEstimated: false, originalLine: nil)
+        } else {
+            snapshot = RecipeIngredientSnapshot(
+                name: displayName,
+                quantityText: candidate.fixedQuantityText ?? "",
+                grams: nil, per100: nil,
+                macros: candidate.fixedMacros ?? Macros(),
+                isEstimated: false, originalLine: nil)
+        }
+        onPick(snapshot)
+        dismiss()
+    }
+
+    /// Recherche habituelle, même classement que l'ajout d'aliment,
+    /// sans personnalisation (contexte vide) : résultats locaux
+    /// embarqués et marques en ligne fusionnés, corrections locales
+    /// appliquées, aucune source affichée. Débounce et garde de
+    /// génération : seule la dernière frappe applique ses résultats.
+    func scheduleSearch() {
+        let q = trimmedQuery
+        searchTask?.cancel()
+        searchGeneration += 1
+        let generation = searchGeneration
+        let isCJK = q.unicodeScalars.contains {
+            (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value)
+        }
+        guard q.count >= 3 || (isCJK && !q.isEmpty) else {
+            hits = []
+            searching = false
+            errorText = ""
+            return
+        }
+        searching = true
+        let ctx = AddFoodView.SearchContext(stats: [:], favoriteNames: [])
+        searchTask = Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled, generation == searchGeneration else { return }
+            async let localTask = AddFoodView.localSearch(q, ctx: ctx)
+            var online: [OFFResult] = []
+            var onlineFailed = false
+            do { online = try await FoodDB.search(q) } catch { onlineFailed = true }
+            let local = await localTask
+            guard !Task.isCancelled, generation == searchGeneration else { return }
+            let merged = await AddFoodView.mergeSearch(q, ciqual: local, off: online, ctx: ctx)
+            guard !Task.isCancelled, generation == searchGeneration else { return }
+            hits = CorrectionStore.shared.applying(to: merged)
+            searching = false
+            if onlineFailed {
+                errorText = hits.isEmpty
+                    ? String(localized: "Recherche en ligne injoignable, et aucun résultat pour cette recherche.")
+                    : String(localized: "Recherche en ligne injoignable : seuls les résultats hors-ligne sont affichés.")
+            } else if hits.isEmpty {
+                errorText = String(localized: "Aucun résultat pour cette recherche.")
+            } else {
+                errorText = ""
+            }
+        }
+    }
+
+    func lookupBarcode(_ code: String) {
+        searching = true
+        errorText = ""
+        Task {
+            do {
+                if let result = try await FoodDB.barcode(code) {
+                    select(StructuredPickCandidate(
+                        result: CorrectionStore.shared.applying(to: result)))
+                } else {
+                    errorText = String(localized: "Produit introuvable.")
+                }
+            } catch {
+                errorText = String(localized: "Recherche en ligne injoignable pour le moment.")
+            }
+            searching = false
+        }
+    }
+}
+
+/// Modification d'un ingrédient structuré : quantité en unité
+/// logique (grammes toujours visibles) recalculée depuis les
+/// valeurs pour 100 g quand elles sont connues ; sinon repli
+/// honnête, macros éditables à la main et grammes facultatifs.
+struct StructuredIngredientQuantityEditorView: View {
+    let ingredient: RecipeIngredientSnapshot
+    let onSave: (RecipeIngredientSnapshot) -> Void
+
+    @Environment(\.dismiss) var dismiss
+    @State private var qty: Double
+    @State private var unit: PortionUnit = .gramme
+    @State private var qtyText: String
+    @State private var kcalText: String
+    @State private var proteinText: String
+    @State private var fatText: String
+    @State private var carbText: String
+    @State private var gramsText: String
+
+    init(ingredient: RecipeIngredientSnapshot,
+         onSave: @escaping (RecipeIngredientSnapshot) -> Void) {
+        self.ingredient = ingredient
+        self.onSave = onSave
+        let grams = ingredient.grams ?? 100
+        _qty = State(initialValue: min(max(grams, 1), 2000))
+        _qtyText = State(initialValue: formatQty(min(max(grams, 1), 2000)))
+        _kcalText = State(initialValue: formatQty(Units.energyValue(ingredient.macros.kcal)))
+        _proteinText = State(initialValue: formatQty(ingredient.macros.p))
+        _fatText = State(initialValue: formatQty(ingredient.macros.l))
+        _carbText = State(initialValue: formatQty(ingredient.macros.g))
+        _gramsText = State(initialValue: ingredient.grams.map { formatQty($0) } ?? "")
+    }
+
+    var categories: [String] {
+        mergedFoodCategories([], name: ingredient.name)
+    }
+
+    var units: [PortionUnit] {
+        var list = availableUnits(for: ingredient.name, categories: categories)
+        if !list.contains(.gramme) { list.append(.gramme) }
+        return list
+    }
+
+    var grams: Double {
+        if unit == .gramme { return qty }
+        guard let gpu = gramsPerUnit(unit, foodName: ingredient.name,
+                                     categories: categories), gpu > 0 else { return qty }
+        return qty * gpu
+    }
+
+    func number(_ text: String) -> Double {
+        Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ingredient.name).font(.inter(.headline))
+                        Text(ingredient.quantityText)
+                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                        if ingredient.isEstimated {
+                            Text("Valeurs estimées")
+                                .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.amber)
+                        }
+                    }
+                }
+                if let per100 = ingredient.per100 {
+                    Section("Quantité") {
+                        HStack {
+                            Text("Unité")
+                            Spacer()
+                            Menu {
+                                Picker("Unité", selection: Binding(
+                                    get: { unit }, set: { switchUnit(to: $0) })) {
+                                    ForEach(units) { u in
+                                        Text(unitDisplayLabel(u, foodName: ingredient.name,
+                                                              categories: categories)).tag(u)
+                                    }
+                                }
+                            } label: {
+                                Label(unitDisplayLabel(unit, foodName: ingredient.name, qty: qty,
+                                                       categories: categories),
+                                      systemImage: "chevron.up.chevron.down")
+                                    .foregroundStyle(Palette.primary)
+                            }
+                        }
+                        HStack(spacing: 8) {
+                            TextField("Quantité", text: $qtyText)
+                                .keyboardType(.decimalPad)
+                                .font(.inter(.title3, .semibold))
+                                .frame(width: 90)
+                            Text(unitDisplayLabel(unit, foodName: ingredient.name, qty: qty,
+                                                  categories: categories))
+                                .foregroundStyle(Palette.muted)
+                            Spacer()
+                            Stepper("", value: $qty, in: unit.range, step: unit.step)
+                                .labelsHidden()
+                        }
+                        Text("\(Int(grams.rounded())) g · \(per100.scaled(grams / 100).lineDetailed)")
+                            .font(.inter(.subheadline).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                } else {
+                    Section {
+                        macroField("Calories", text: $kcalText, unit: Units.energy)
+                        macroField("Protéines", text: $proteinText, unit: "g")
+                        macroField("Lipides", text: $fatText, unit: "g")
+                        macroField("Glucides", text: $carbText, unit: "g")
+                        HStack {
+                            Text("Quantité (g, facultatif)")
+                            Spacer()
+                            TextField("—", text: $gramsText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 90)
+                        }
+                    } header: {
+                        Text("Valeurs de cette quantité")
+                    } footer: {
+                        Text("Les valeurs pour 100 g de cet ingrédient ne sont pas connues : ajustez directement les valeurs de la quantité utilisée.")
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
+            .keyboardDismissToolbar()
+            .navigationTitle("Modifier l'ingrédient").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") { save() }.bold()
+                }
+            }
+            .onChange(of: qty) { _, new in
+                let text = formatQty(new)
+                if qtyText != text { qtyText = text }
+            }
+            .onChange(of: qtyText) { _, new in
+                if let value = Double(new.replacingOccurrences(of: ",", with: ".")), value > 0 {
+                    let clamped = min(max(value, unit.range.lowerBound), unit.range.upperBound)
+                    if qty != clamped { qty = clamped }
+                }
+            }
+        }
+    }
+
+    func macroField(_ label: String, text: Binding<String>, unit: String) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            TextField("0", text: text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90)
+            Text(unit).foregroundStyle(Palette.muted)
+        }
+    }
+
+    func switchUnit(to newUnit: PortionUnit) {
+        guard newUnit != unit else { return }
+        let currentGrams = grams
+        guard let gpu = gramsPerUnit(newUnit, foodName: ingredient.name,
+                                     categories: categories), gpu > 0 else { return }
+        unit = newUnit
+        qty = min(max(currentGrams / gpu, newUnit.range.lowerBound), newUnit.range.upperBound)
+        qtyText = formatQty(qty)
+    }
+
+    func save() {
+        var updated = ingredient
+        if let per100 = ingredient.per100 {
+            updated.grams = grams
+            updated.macros = per100.scaled(grams / 100)
+            updated.quantityText = portionDetail(qty: qty, unit: unit,
+                                                 foodName: ingredient.name,
+                                                 categories: categories)
+        } else {
+            // Calories saisies dans l'unité d'énergie affichée.
+            let kcal = Units.energy == "kJ" ? number(kcalText) / 4.184 : number(kcalText)
+            updated.macros = Macros(kcal: kcal, p: number(proteinText),
+                                    l: number(fatText), g: number(carbText))
+            let enteredGrams = number(gramsText)
+            if enteredGrams > 0 {
+                updated.grams = enteredGrams
+                updated.quantityText = "\(formatQty(enteredGrams)) g"
+            } else {
+                updated.grams = nil
+            }
+        }
+        onSave(updated)
+        dismiss()
+    }
+}
+
+/// Demande d'ouverture du sélecteur : ajout, ou remplacement d'un
+/// ingrédient précis (quantité en grammes conservée).
+private struct StructuredPickerRequest: Identifiable {
+    var id = UUID()
+    var replaceID: UUID?
+    var initialGrams: Double?
+    var title: String
+}
+
+/// Édition d'une copie modifiable de recette : portions,
+/// ingrédients (quantité, remplacement, ajout, retrait), total
+/// recalculé en direct, réinitialisation aux ingrédients
+/// d'origine en conservant les portions. La recette de base n'est
+/// jamais modifiée ; côté journal, « Enregistrer comme nouvelle
+/// recette » crée une variante distincte, jamais un écrasement.
+struct RecipeOccurrenceEditorView: View {
+    let onSave: (RecipeOccurrence) -> Void
+    var subtitle: String? = nil
+    /// Store fourni côté journal pour créer la variante ; nil dans
+    /// le planificateur, où le bouton est absent.
+    var variantStore: Store? = nil
+
+    @Environment(\.dismiss) var dismiss
+    @State private var occurrence: RecipeOccurrence
+    @State private var pickerRequest: StructuredPickerRequest?
+    @State private var editingIngredient: RecipeIngredientSnapshot?
+    @State private var variantSavedFor: RecipeOccurrence?
+    @State private var variantMessage = ""
+    @State private var showPaywall = false
+
+    init(occurrence: RecipeOccurrence,
+         subtitle: String? = nil,
+         variantStore: Store? = nil,
+         onSave: @escaping (RecipeOccurrence) -> Void) {
+        self.onSave = onSave
+        self.subtitle = subtitle
+        self.variantStore = variantStore
+        _occurrence = State(initialValue: occurrence)
+    }
+
+    var hasEstimated: Bool {
+        occurrence.ingredients.contains { $0.isEstimated }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(occurrence.title).font(.inter(.headline))
+                        if let subtitle {
+                            Text(subtitle).font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                        }
+                        if occurrence.isModified {
+                            Text("Copie modifiée, recette d'origine inchangée")
+                                .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.primary)
+                        }
+                    }
+                    Stepper(value: Binding(
+                        get: { occurrence.portions },
+                        set: { occurrence.setPortions($0) }),
+                            in: 0.25...10, step: 0.25) {
+                        Text(occurrence.portions == 1 ? "1 portion"
+                             : "\(portionLabel(occurrence.portions)) portions")
+                            .font(.inter(.body, .medium))
+                    }
+                    HStack(spacing: 10) {
+                        ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { value in
+                            Button(portionLabel(value)) { occurrence.setPortions(value) }
+                                .buttonStyle(.bordered)
+                                .tint(occurrence.portions == value ? Palette.primary : Palette.muted)
+                        }
+                        Spacer()
+                    }
+                }
+                Section {
+                    ForEach(occurrence.ingredients) { ingredient in
+                        ingredientRow(ingredient)
+                    }
+                    .onDelete { offsets in
+                        occurrence.ingredients.remove(atOffsets: offsets)
+                    }
+                    .onMove { offsets, destination in
+                        occurrence.ingredients.move(fromOffsets: offsets, toOffset: destination)
+                    }
+                    Button {
+                        pickerRequest = StructuredPickerRequest(
+                            replaceID: nil, initialGrams: nil,
+                            title: String(localized: "Ajouter un ingrédient"))
+                    } label: {
+                        Label("Ajouter un ingrédient", systemImage: "plus.circle.fill")
+                    }
+                } header: {
+                    Text("Ingrédients")
+                } footer: {
+                    if hasEstimated {
+                        Text("Valeurs estimées : certains ingrédients viennent d'une recette en texte libre ou sans détail. Le total garde les valeurs de la recette, seuls vos changements sont recalculés.")
+                    } else {
+                        Text("Le total garde les valeurs de la recette tant que vous ne modifiez pas les ingrédients ; vos changements sont recalculés immédiatement.")
+                    }
+                }
+                Section("Total") {
+                    HStack {
+                        Text("Pour \(portionLabel(occurrence.portions)) \(occurrence.portions > 1 ? String(localized: "portions") : String(localized: "portion"))")
+                        Spacer()
+                        Text(occurrence.totalMacros.lineDetailed)
+                            .font(.inter(.body).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    HStack {
+                        Text("Par portion")
+                        Spacer()
+                        Text(occurrence.totalMacros.scaled(1 / max(occurrence.portions, 0.25)).lineDetailed)
+                            .font(.inter(.body).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    if hasEstimated {
+                        Label("Valeurs estimées", systemImage: "info.circle")
+                            .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.amber)
+                    }
+                }
+                if !occurrence.steps.isEmpty {
+                    Section("Préparation") {
+                        ForEach(Array(occurrence.steps.enumerated()), id: \.offset) { index, step in
+                            HStack(alignment: .top, spacing: 12) {
+                                Text("\(index + 1)")
+                                    .font(.inter(.footnote, .bold))
+                                    .frame(width: 24, height: 24)
+                                    .background(Palette.primary.opacity(0.2), in: Circle())
+                                Text(step)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button { occurrence.resetToOriginal() } label: {
+                        Label("Réinitialiser", systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(!occurrence.isModified)
+                    if variantStore != nil {
+                        Button { saveAsNewRecipe() } label: {
+                            Label("Enregistrer comme nouvelle recette", systemImage: "square.and.arrow.down")
+                        }
+                        .disabled(variantSavedFor == occurrence)
+                    }
+                    if !variantMessage.isEmpty {
+                        Text(variantMessage)
+                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                    }
+                } footer: {
+                    Text("Réinitialiser rend les ingrédients d'origine en conservant les portions choisies. La recette de base n'est jamais modifiée.")
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
+            .keyboardDismissToolbar()
+            .navigationTitle("Modifier pour ce repas").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") {
+                        onSave(occurrence)
+                        dismiss()
+                    }.bold()
+                }
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            }
+            .sheet(item: $pickerRequest) { request in
+                StructuredIngredientPickerView(title: request.title,
+                                               initialGrams: request.initialGrams) { snapshot in
+                    if let replaceID = request.replaceID,
+                       let index = occurrence.ingredients.firstIndex(where: { $0.id == replaceID }) {
+                        occurrence.ingredients[index] = snapshot
+                    } else {
+                        occurrence.ingredients.append(snapshot)
+                    }
+                }
+            }
+            .sheet(item: $editingIngredient) { ingredient in
+                StructuredIngredientQuantityEditorView(ingredient: ingredient) { updated in
+                    if let index = occurrence.ingredients.firstIndex(where: { $0.id == updated.id }) {
+                        occurrence.ingredients[index] = updated
+                    }
+                }
+            }
+            .sheet(isPresented: $showPaywall) { NavigationStack { PaywallView() } }
+        }
+    }
+
+    func ingredientRow(_ ingredient: RecipeIngredientSnapshot) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ingredient.name).font(.inter(.body, .medium))
+                Text(quantityLine(ingredient))
+                    .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
+                if let original = ingredient.originalLine,
+                   original.localizedCaseInsensitiveCompare(ingredient.name) != .orderedSame {
+                    Text(original).font(.inter(.caption)).foregroundStyle(Palette.muted)
+                }
+            }
+            Spacer()
+            Menu {
+                Button { editingIngredient = ingredient } label: {
+                    Label("Modifier la quantité", systemImage: "pencil")
+                }
+                Button {
+                    pickerRequest = StructuredPickerRequest(
+                        replaceID: ingredient.id, initialGrams: ingredient.grams,
+                        title: String(localized: "Remplacer l'ingrédient"))
+                } label: {
+                    Label("Remplacer", systemImage: "arrow.left.arrow.right")
+                }
+                Button(role: .destructive) {
+                    occurrence.ingredients.removeAll { $0.id == ingredient.id }
+                } label: {
+                    Label("Retirer", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .foregroundStyle(Palette.primary)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(String(format: String(localized: "Options pour %@"), ingredient.name))
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { editingIngredient = ingredient }
+    }
+
+    /// Quantité et macros de la ligne, grammes toujours visibles
+    /// quand ils sont connus.
+    func quantityLine(_ ingredient: RecipeIngredientSnapshot) -> String {
+        var parts: [String] = []
+        if !ingredient.quantityText.isEmpty { parts.append(ingredient.quantityText) }
+        if let grams = ingredient.grams,
+           !ingredient.quantityText.contains("\(Int(grams.rounded())) g") {
+            parts.append("\(Int(grams.rounded())) g")
+        }
+        parts.append(ingredient.macros.line)
+        if ingredient.isEstimated {
+            parts.append(String(localized: "estimé"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Variante distincte dans Mes recettes : ingrédients texte
+    /// reconstruits, valeurs par portion de la copie, étapes et
+    /// catégorie reprises, titre suffixé. Jamais d'écrasement de la
+    /// recette d'origine ; limite gratuite respectée comme pour
+    /// toute nouvelle recette.
+    func saveAsNewRecipe() {
+        guard let store = variantStore else { return }
+        if !PremiumAccess.effective && store.recipes.count >= 10 {
+            showPaywall = true
+            return
+        }
+        let servings = max(1, occurrence.baseServings)
+        let scaleToWhole = Double(servings) / max(occurrence.portions, 0.25)
+        let wholeIngredients = occurrence.ingredients.map { $0.scaled(by: scaleToWhole) }
+        var variant = Recipe(
+            title: String(format: String(localized: "%@ (variante)"), occurrence.title),
+            servings: servings,
+            ingredients: wholeIngredients.map(structuredIngredientLine),
+            steps: occurrence.steps,
+            m: occurrence.totalMacros.scaled(1 / max(occurrence.portions, 0.25)),
+            category: occurrence.category)
+        // Valeurs figées conservées quand chaque ingrédient les
+        // connaît ; sinon la variante repart de ses lignes de texte.
+        if wholeIngredients.allSatisfy({ $0.per100 != nil }) {
+            variant.structuredIngredients = wholeIngredients
+        }
+        store.put(variant)
+        variantSavedFor = occurrence
+        variantMessage = String(format: String(localized: "Recette enregistrée : %@"), variant.title)
+    }
+}
+
+/// Éditeur d'occurrence pour le planificateur : mêmes réglages que
+/// la copie du journal, sans création de variante (le Store n'est
+/// pas passé par ce contrat). « Enregistrer » rend l'occurrence
+/// modifiée à l'appelant, « Annuler » ne change rien.
+struct PlannedRecipeOccurrenceEditorView: View {
+    let onSave: (RecipeOccurrence) -> Void
+    private let occurrence: RecipeOccurrence
+
+    init(occurrence: RecipeOccurrence, onSave: @escaping (RecipeOccurrence) -> Void) {
+        self.occurrence = occurrence
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        RecipeOccurrenceEditorView(occurrence: occurrence, onSave: onSave)
+    }
+}
+
+/// Création manuelle de recette, page blanche : titre, portions,
+/// photo et catégorie facultatives, ingrédients structurés via le
+/// même sélecteur que la copie du journal (recherche, scan,
+/// favoris, aliments personnalisés), étapes facultatives. Total et
+/// valeurs par portion en direct ; changer les portions ne change
+/// pas le total. À l'enregistrement, les valeurs des ingrédients
+/// sont figées dans la recette et les lignes de texte reconstruites
+/// pour l'affichage et les courses existants. Préremplissable
+/// depuis un repas du journal ou un repas type.
+struct ManualRecipeCreatorView: View {
+    @Environment(Store.self) var store
+    @Environment(\.dismiss) var dismiss
+    @State private var title: String
+    @State private var servings: Int
+    @State private var category: String
+    @State private var ingredients: [RecipeIngredientSnapshot]
+    @State private var steps: [String]
+    @State private var photo: PhotosPickerItem?
+    @State private var imageData: Data?
+    @State private var pickerRequest: StructuredPickerRequest?
+    @State private var editingIngredient: RecipeIngredientSnapshot?
+    @State private var showPaywall = false
+
+    static let categories = ["Petit déjeuner", "Plats", "Salades", "Snacks", "Desserts"]
+
+    init(prefillTitle: String = "",
+         prefillIngredients: [RecipeIngredientSnapshot] = [],
+         prefillServings: Int = 2,
+         prefillCategory: String? = nil,
+         prefillSteps: [String] = []) {
+        _title = State(initialValue: prefillTitle)
+        _servings = State(initialValue: min(max(prefillServings, 1), 50))
+        _category = State(initialValue: prefillCategory ?? "")
+        _ingredients = State(initialValue: prefillIngredients)
+        _steps = State(initialValue: prefillSteps)
+    }
+
+    var totalMacros: Macros {
+        ingredients.reduce(Macros()) { $0 + $1.macros }
+    }
+
+    var perPortionMacros: Macros {
+        totalMacros.scaled(1 / Double(max(1, servings)))
+    }
+
+    var canSave: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !ingredients.isEmpty
+            && totalMacros.kcal > 0
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Recette") {
+                    TextField("Titre de la recette", text: $title)
+                    Stepper(value: $servings, in: 1...50) {
+                        Text(String(localized: "Portions : \(servings)"))
+                    }
+                    Picker("Catégorie (facultatif)", selection: $category) {
+                        Text("Sans catégorie").tag("")
+                        ForEach(Self.categories, id: \.self) { name in
+                            Text(LocalizedStringKey(name)).tag(name)
+                        }
+                    }
+                }
+                Section("Photo (facultatif)") {
+                    if let imageData {
+                        RecipeImage(data: imageData)
+                            .frame(maxWidth: .infinity).frame(height: 180).clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        Button("Retirer la photo", role: .destructive) { self.imageData = nil }
+                    }
+                    PhotosPicker(selection: $photo, matching: .images) {
+                        Label(imageData == nil ? "Ajouter une photo" : "Changer la photo",
+                              systemImage: "photo")
+                    }
+                }
+                Section {
+                    ForEach(ingredients) { ingredient in
+                        ingredientRow(ingredient)
+                    }
+                    .onDelete { offsets in ingredients.remove(atOffsets: offsets) }
+                    .onMove { offsets, destination in
+                        ingredients.move(fromOffsets: offsets, toOffset: destination)
+                    }
+                    Button {
+                        pickerRequest = StructuredPickerRequest(
+                            replaceID: nil, initialGrams: nil,
+                            title: String(localized: "Ajouter un aliment"))
+                    } label: {
+                        Label("Ajouter un aliment", systemImage: "plus.circle.fill")
+                    }
+                } header: {
+                    Text("Ingrédients")
+                } footer: {
+                    Text("Quantités pour la recette entière. Touchez un ingrédient pour modifier sa quantité, glissez pour réordonner.")
+                }
+                Section("Valeurs") {
+                    HStack {
+                        Text("Total de la recette")
+                        Spacer()
+                        Text(totalMacros.lineDetailed)
+                            .font(.inter(.body).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    HStack {
+                        Text("Par portion")
+                        Spacer()
+                        Text(perPortionMacros.lineDetailed)
+                            .font(.inter(.body).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    if ingredients.contains(where: { $0.isEstimated }) {
+                        Label("Valeurs estimées", systemImage: "info.circle")
+                            .font(.inter(.footnote, .semibold)).foregroundStyle(Palette.amber)
+                    }
+                }
+                Section {
+                    ForEach(steps.indices, id: \.self) { index in
+                        TextField("Étape \(index + 1)", text: $steps[index], axis: .vertical)
+                    }
+                    .onDelete { offsets in steps.remove(atOffsets: offsets) }
+                    .onMove { offsets, destination in
+                        steps.move(fromOffsets: offsets, toOffset: destination)
+                    }
+                    Button { steps.append("") } label: {
+                        Label("Ajouter une étape", systemImage: "plus")
+                    }
+                } header: {
+                    Text("Préparation (facultatif)")
+                }
+                if !canSave {
+                    Section {
+                        Text("Donnez un titre et ajoutez au moins un aliment pour enregistrer la recette.")
+                            .font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Palette.cream)
+            .keyboardDismissToolbar()
+            .navigationTitle("Créer manuellement").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") { save() }.bold().disabled(!canSave)
+                }
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            }
+            .sheet(item: $pickerRequest) { request in
+                StructuredIngredientPickerView(title: request.title,
+                                               initialGrams: request.initialGrams) { snapshot in
+                    if let replaceID = request.replaceID,
+                       let index = ingredients.firstIndex(where: { $0.id == replaceID }) {
+                        ingredients[index] = snapshot
+                    } else {
+                        ingredients.append(snapshot)
+                    }
+                }
+            }
+            .sheet(item: $editingIngredient) { ingredient in
+                StructuredIngredientQuantityEditorView(ingredient: ingredient) { updated in
+                    if let index = ingredients.firstIndex(where: { $0.id == updated.id }) {
+                        ingredients[index] = updated
+                    }
+                }
+            }
+            .sheet(isPresented: $showPaywall) { NavigationStack { PaywallView() } }
+            .onChange(of: photo) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        imageData = image.resized(900).jpegData(compressionQuality: 0.8)
+                    }
+                }
+            }
+        }
+    }
+
+    func ingredientRow(_ ingredient: RecipeIngredientSnapshot) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ingredient.name).font(.inter(.body, .medium))
+                Text(quantityLine(ingredient))
+                    .font(.inter(.footnote).monospacedDigit()).foregroundStyle(Palette.muted)
+            }
+            Spacer()
+            Menu {
+                Button { editingIngredient = ingredient } label: {
+                    Label("Modifier la quantité", systemImage: "pencil")
+                }
+                Button {
+                    pickerRequest = StructuredPickerRequest(
+                        replaceID: ingredient.id, initialGrams: ingredient.grams,
+                        title: String(localized: "Remplacer l'ingrédient"))
+                } label: {
+                    Label("Remplacer", systemImage: "arrow.left.arrow.right")
+                }
+                Button(role: .destructive) {
+                    ingredients.removeAll { $0.id == ingredient.id }
+                } label: {
+                    Label("Retirer", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .foregroundStyle(Palette.primary)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(String(format: String(localized: "Options pour %@"), ingredient.name))
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { editingIngredient = ingredient }
+    }
+
+    func quantityLine(_ ingredient: RecipeIngredientSnapshot) -> String {
+        var parts: [String] = []
+        if !ingredient.quantityText.isEmpty { parts.append(ingredient.quantityText) }
+        if let grams = ingredient.grams,
+           !ingredient.quantityText.contains("\(Int(grams.rounded())) g") {
+            parts.append("\(Int(grams.rounded())) g")
+        }
+        parts.append(ingredient.macros.line)
+        if ingredient.isEstimated {
+            parts.append(String(localized: "estimé"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    func save() {
+        guard canSave else { return }
+        // Même limite gratuite que les autres parcours de création.
+        if !PremiumAccess.effective && store.recipes.count >= 10 {
+            showPaywall = true
+            return
+        }
+        var recipe = Recipe(
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            servings: servings,
+            ingredients: ingredients.map(structuredIngredientLine),
+            steps: steps.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty },
+            m: perPortionMacros,
+            category: category.isEmpty ? nil : category)
+        recipe.structuredIngredients = ingredients
+        if let imageData {
+            recipe.imageFile = Store.saveRecipeImage(imageData, for: recipe.id)
+        }
+        store.put(recipe)
+        dismiss()
+    }
+}

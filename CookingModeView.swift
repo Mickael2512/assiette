@@ -6,21 +6,41 @@ import Combine
 /// Page 0 = ingrédients, pages 1...N = étapes. Les minuteurs sont gardés
 /// par index d'étape : ils continuent de tourner quand on change de page
 /// et restent visibles dans un bandeau au-dessus des boutons de navigation.
+/// Un minuteur en cours est une date de fin, pas un compteur décrémenté :
+/// le temps passé en arrière-plan (autre app, écran verrouillé) est compté
+/// au retour au premier plan tant que le processus vit. Rien n'est
+/// persisté : app fermée = relancement sur l'accueil, comportement voulu.
 struct CookingModeView: View {
     let recipe: Recipe
     @Environment(Store.self) var store
     @Environment(\.dismiss) var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Page 0 = ingrédients, pages 1...N = étapes (étape = page - 1).
     @State private var page = 0
     /// Minuteurs par index d'étape.
     @State private var timers: [Int: StepTimer] = [:]
+    /// Horloge d'affichage, rafraîchie chaque seconde et au retour
+    /// au premier plan : les restes sont recalculés depuis les
+    /// dates de fin, jamais décrémentés tick par tick.
+    @State private var now = Date()
     @State private var ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     struct StepTimer {
         var total: Int
-        var remaining: Int
-        var running: Bool
+        /// Reste figé quand le minuteur est en pause (ou terminé).
+        var remainingWhenPaused: Int
+        /// Date de fin quand il tourne ; nil en pause/terminé.
+        var endDate: Date?
+
+        var isRunning: Bool { endDate != nil }
+
+        /// Secondes restantes à un instant donné, arrière-plan
+        /// compris : une date de fin dépassée vaut 0, terminé.
+        func remaining(at date: Date) -> Int {
+            guard let endDate else { return remainingWhenPaused }
+            return max(0, Int(endDate.timeIntervalSince(date).rounded(.up)))
+        }
     }
 
     var stepCount: Int { recipe.steps.count }
@@ -78,33 +98,51 @@ struct CookingModeView: View {
     func startPauseTimer() {
         let step = currentStep
         guard let seconds = durationSeconds, seconds > 0 else { return }
+        now = Date()
         if var t = timers[step] {
-            t.running.toggle()
+            if t.isRunning {
+                t.remainingWhenPaused = t.remaining(at: now)
+                t.endDate = nil
+            } else if t.remainingWhenPaused > 0 {
+                t.endDate = now.addingTimeInterval(TimeInterval(t.remainingWhenPaused))
+            }
             timers[step] = t
         } else {
-            timers[step] = StepTimer(total: seconds, remaining: seconds, running: true)
+            timers[step] = StepTimer(total: seconds, remainingWhenPaused: seconds,
+                                     endDate: now.addingTimeInterval(TimeInterval(seconds)))
         }
     }
 
     func resetTimer() {
         let step = currentStep
         guard let seconds = durationSeconds else { return }
-        timers[step] = StepTimer(total: seconds, remaining: seconds, running: false)
+        timers[step] = StepTimer(total: seconds, remainingWhenPaused: seconds, endDate: nil)
     }
 
     /// Pause / reprise d'un minuteur depuis le bandeau (n'importe quelle étape).
     func pauseResumeTimer(_ step: Int) {
-        guard var t = timers[step], t.remaining > 0 else { return }
-        t.running.toggle()
+        guard var t = timers[step] else { return }
+        now = Date()
+        if t.isRunning {
+            t.remainingWhenPaused = t.remaining(at: now)
+            t.endDate = nil
+        } else if t.remainingWhenPaused > 0 {
+            t.endDate = now.addingTimeInterval(TimeInterval(t.remainingWhenPaused))
+        } else {
+            return
+        }
         timers[step] = t
     }
 
-    /// Décrémente tous les minuteurs en cours (ils survivent au changement de page).
+    /// Rafraîchit l'horloge d'affichage et fige les minuteurs dont
+    /// la date de fin est passée (y compris pendant l'arrière-plan,
+    /// où aucun tick n'a eu lieu) : affichés terminés, pas fantômes.
     func tick() {
+        now = Date()
         for key in Array(timers.keys) {
-            guard var t = timers[key], t.running else { continue }
-            if t.remaining > 0 { t.remaining -= 1 }
-            if t.remaining == 0 { t.running = false }
+            guard var t = timers[key], let endDate = t.endDate, endDate <= now else { continue }
+            t.remainingWhenPaused = 0
+            t.endDate = nil
             timers[key] = t
         }
     }
@@ -154,8 +192,8 @@ struct CookingModeView: View {
 
     func timerCard(_ seconds: Int) -> some View {
         let t = timers[currentStep]
-        let remaining = t?.remaining ?? seconds
-        let running = t?.running ?? false
+        let remaining = t?.remaining(at: now) ?? seconds
+        let running = t?.isRunning ?? false
         let finished = t != nil && remaining == 0
         let startLabel = t == nil ? "Démarrer" : (running ? "Pause" : "Reprendre")
         return VStack(spacing: 14) {
@@ -167,7 +205,7 @@ struct CookingModeView: View {
             if finished {
                 Label("Temps écoulé !", systemImage: "checkmark.circle.fill")
                     .font(.inter(.title2, .bold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Palette.primary)
             } else {
                 Text(countdown(remaining))
                     .font(.inter(size: 56, weight: .bold).monospacedDigit())
@@ -228,19 +266,19 @@ struct CookingModeView: View {
                             Image(systemName: "timer").font(.inter(.headline))
                             Text("Étape \(step + 1)").font(.inter(.headline))
                             Spacer()
-                            if t.remaining == 0 {
+                            if t.remaining(at: now) == 0 {
                                 Text("Temps écoulé !")
                                     .font(.inter(.headline))
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(Palette.primary)
                             } else {
-                                Text(countdown(t.remaining))
+                                Text(countdown(t.remaining(at: now)))
                                     .font(.inter(.headline).monospacedDigit())
                                 Button { pauseResumeTimer(step) } label: {
-                                    Image(systemName: t.running ? "pause.fill" : "play.fill")
+                                    Image(systemName: t.isRunning ? "pause.fill" : "play.fill")
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.bordered)
-                                .accessibilityLabel(t.running ? String(localized: "Mettre le minuteur en pause") : String(localized: "Reprendre le minuteur"))
+                                .accessibilityLabel(t.isRunning ? String(localized: "Mettre le minuteur en pause") : String(localized: "Reprendre le minuteur"))
                             }
                         }
                     }
@@ -293,6 +331,13 @@ struct CookingModeView: View {
                 }
             }
             .onReceive(ticker) { _ in tick() }
+            .onAppear { tick() }
+            .onChange(of: scenePhase) { _, phase in
+                // Retour au premier plan : même étape, minuteurs
+                // recalculés depuis leurs dates de fin (le temps
+                // en arrière-plan est compté).
+                if phase == .active { tick() }
+            }
         }
     }
 }

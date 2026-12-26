@@ -51,6 +51,7 @@ struct AddFoodView: View {
     @State private var pendingBulk = false
     @State private var pendingBulkZero = false
     @State private var browsingRecipes = false
+    @State private var modifyingRecipe: Recipe?
     /// Corrections locales de fiches (appliquées à l'affichage,
     /// journal jamais réécrit) et fiche en cours de correction.
     @State private var correctionStore = CorrectionStore.shared
@@ -1595,10 +1596,14 @@ struct AddFoodView: View {
                             Text("\(Units.energyText(r.m.kcal)) · 1 \(String(localized: "portion"))").font(.inter(.caption)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
+                        Button { modifyingRecipe = r } label: {
+                            Label("Modifier pour ce repas", systemImage: "pencil")
+                                .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Palette.primary)
+                        .accessibilityLabel("Modifier pour ce repas")
                         plusButton {
-                            store.add(Entry(date: day, meal: self.meal, name: r.title,
-                                            detail: "1 portion", m: r.m, source: "Recette",
-                                            categories: ["assiette:preparedMeal"]))
+                            store.addRecipe(recipe: r, date: day, meal: self.meal, portions: 1)
                             addedCount += 1
                         }
                     }
@@ -1611,6 +1616,14 @@ struct AddFoodView: View {
                 }
             }
             .sheet(isPresented: $browsingRecipes) { RecipeBrowserView() }
+            .sheet(item: $modifyingRecipe) { r in
+                if let occurrence = store.makeRecipeEntry(recipe: r, date: day, meal: self.meal, portions: 1).recipeOccurrence {
+                    RecipeOccurrenceEditorView(occurrence: occurrence, variantStore: store) { updated in
+                        store.addRecipeOccurrence(updated, date: day, meal: self.meal)
+                        addedCount += 1
+                    }
+                }
+            }
         }
     }
 

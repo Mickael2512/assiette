@@ -59,12 +59,16 @@ struct TodayView: View {
     @State private var day = Date()
     @State private var adding: Meal?
     @State private var pickingRecipe: Meal?
+    @State private var modifyingRecipe: Recipe?
     @State private var pickingSavedMeal: Meal?
     @State private var savingMeal: Meal?
     @State private var savedMealName = ""
     @State private var showCopyYesterday = false
     @State private var editingEntry: Entry?
     @State private var macroMeal: Meal?
+    @State private var creatingRecipeFromMeal: Meal?
+    @State private var creatingRecipeFromSavedMeal: SavedMeal?
+    @State private var showRecipePaywall = false
     @State private var showDayMacros = false
     /// Repas dépliés sur l'accueil (façon Yazio : repliés par défaut,
     /// tap sur la carte pour voir le détail des aliments).
@@ -150,8 +154,14 @@ struct TodayView: View {
     }
     func copyYesterday() {
         for e in yesterdayEntries {
-            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams, info: e.info))
+            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams, info: e.info, recipeOccurrence: e.recipeOccurrence))
         }
+    }
+
+    /// Limite gratuite des recettes, même règle que l'onglet
+    /// Recettes : au-delà de 10 recettes, paywall doux.
+    var atRecipeFreeLimit: Bool {
+        !PremiumAccess.effective && store.recipes.count >= 10
     }
 
     @ViewBuilder var summary: some View {
@@ -326,7 +336,7 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                     .swipeActions(edge: .leading) {
                         Button {
-                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams, info: e.info))
+                            store.add(Entry(date: day, meal: e.meal, name: e.name, detail: e.detail, m: e.m, source: e.source, brand: e.brand, categories: e.categories, portionGrams: e.portionGrams, info: e.info, recipeOccurrence: e.recipeOccurrence))
                         } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
                         .tint(Palette.primary)
                     }
@@ -359,6 +369,13 @@ struct TodayView: View {
                 } message: { _ in
                     Text("Vous pourrez ensuite le réajouter en un tap dans n'importe quel créneau.")
                 }
+                Button {
+                    if atRecipeFreeLimit { showRecipePaywall = true }
+                    else { creatingRecipeFromMeal = m }
+                } label: {
+                    Label("Transformer en recette", systemImage: "book.pages.fill")
+                }
+                .font(.inter(.subheadline))
                 Button { macroMeal = m } label: {
                     Label("Détail des macros", systemImage: "chart.bar.fill")
                 }
@@ -420,8 +437,9 @@ struct TodayView: View {
                         .foregroundStyle(Palette.muted)
                 }
                 ForEach(store.recipes) { r in
+                    HStack(spacing: 8) {
                     Button {
-                        store.add(Entry(date: day, meal: m, name: r.title, detail: "1 portion", m: r.m, source: "Recette", categories: ["assiette:preparedMeal"]))
+                        store.addRecipe(recipe: r, date: day, meal: m, portions: 1)
                         pickingRecipe = nil
                     } label: {
                         HStack {
@@ -434,6 +452,21 @@ struct TodayView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    Button { modifyingRecipe = r } label: {
+                        Label("Modifier pour ce repas", systemImage: "pencil")
+                            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Palette.primary)
+                    .accessibilityLabel("Modifier pour ce repas")
+                    }
+                }
+            }
+            .sheet(item: $modifyingRecipe) { r in
+                if let occurrence = store.makeRecipeEntry(recipe: r, date: day, meal: m, portions: 1).recipeOccurrence {
+                    RecipeOccurrenceEditorView(occurrence: occurrence, variantStore: store) { updated in
+                        store.addRecipeOccurrence(updated, date: day, meal: m)
+                        pickingRecipe = nil
+                    }
                 }
             }
             .navigationTitle("Ajouter une recette")
@@ -470,6 +503,14 @@ struct TodayView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button {
+                            if atRecipeFreeLimit { showRecipePaywall = true }
+                            else { creatingRecipeFromSavedMeal = meal }
+                        } label: {
+                            Label("Transformer en recette", systemImage: "book.pages.fill")
+                        }
+                    }
                 }
                 .onDelete { offsets in
                     let ids = offsets.map { store.savedMeals[$0].id }
@@ -681,6 +722,19 @@ struct TodayView: View {
             .sheet(item: $pickingRecipe) { recipePicker($0) }
             .sheet(item: $pickingSavedMeal) { savedMealPicker($0) }
             .sheet(item: $editingEntry) { EditEntryView(entry: $0) }
+            .sheet(item: $creatingRecipeFromMeal) { meal in
+                ManualRecipeCreatorView(
+                    prefillTitle: meal.title,
+                    prefillIngredients: store.list(day, meal).flatMap(structuredSnapshots(from:)),
+                    prefillServings: 1)
+            }
+            .sheet(item: $creatingRecipeFromSavedMeal) { meal in
+                ManualRecipeCreatorView(
+                    prefillTitle: meal.name,
+                    prefillIngredients: meal.items.flatMap(structuredSnapshots(from:)),
+                    prefillServings: 1)
+            }
+            .sheet(isPresented: $showRecipePaywall) { NavigationStack { PaywallView() } }
             .sheet(item: $macroMeal) { m in
                 MacroDetailView(title: m.title, macros: store.total(day, m),
                                 goalKcal: Double(m.suggestedKcal(dailyGoal: store.goal.kcal, among: visibleMeals)))

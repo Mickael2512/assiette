@@ -270,6 +270,31 @@ struct EditEntryView: View {
     }
 
     var body: some View {
+        // Entrée venue d'une recette : copie modifiable (portions,
+        // ingrédients remplaçables) plutôt que simple quantité.
+        // Les anciennes entrées sans copie gardent l'éditeur
+        // quantité ci-dessous, inchangé.
+        if let occurrence = entry.recipeOccurrence {
+            RecipeOccurrenceEditorView(
+                occurrence: occurrence,
+                subtitle: entry.meal.title,
+                variantStore: store) { updated in
+                store.update(Entry(
+                    id: entry.id, date: entry.date, meal: entry.meal,
+                    name: updated.title,
+                    detail: updated.portions == 1 ? "1 portion"
+                        : "\(portionLabel(updated.portions)) portions",
+                    m: updated.totalMacros, source: entry.source,
+                    brand: entry.brand, categories: entry.categories,
+                    portionGrams: entry.portionGrams, info: entry.info,
+                    recipeOccurrence: updated))
+            }
+        } else {
+            quantityEditor
+        }
+    }
+
+    var quantityEditor: some View {
         NavigationStack {
             Form {
                 Section {
@@ -412,7 +437,8 @@ struct EditEntryView: View {
                            name: entry.name, detail: detail,
                            m: newMacros, source: entry.source,
                            brand: entry.brand, categories: entryCategories,
-                           portionGrams: entry.portionGrams, info: entry.info))
+                           portionGrams: entry.portionGrams, info: entry.info,
+                           recipeOccurrence: entry.recipeOccurrence))
         dismiss()
     }
 }
