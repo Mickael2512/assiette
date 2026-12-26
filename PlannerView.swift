@@ -706,6 +706,32 @@ struct GoalStatusChip: View {
     }
 }
 
+/// Mini-chip d'écart compacte : point d'identité macro éventuel,
+/// texte court signé (« +63 kcal », « P −6 g »), fond pastel du
+/// statut, texte encre. Plusieurs tiennent sur une ligne.
+struct MiniDeltaChip: View {
+    let kind: GoalStatusKind
+    let label: String
+    var identityColor: Color? = nil
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let identityColor {
+                Circle().fill(identityColor).frame(width: 7, height: 7)
+            }
+            Image(systemName: kind.icon)
+                .font(.inter(.caption2, .semibold))
+                .foregroundStyle(kind.token)
+            Text(label)
+                .font(.inter(.caption, .semibold).monospacedDigit())
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(kind.token.opacity(0.14), in: Capsule())
+    }
+}
+
 /// Petite barre de progression avec zone cible visible : piste
 /// encre à 8 %, zone cible primary pastel entre objectif − tolérance
 /// et objectif + tolérance, remplissage dans le jeton du statut,
@@ -842,6 +868,8 @@ struct PlannerView: View {
     @State private var habitDraftContent: [Meal: PlannedMeal] = [:]
     /// Jours cochés pour l'habitude en cours d'édition, par repas.
     @State private var habitDraftWeekdays: [Meal: [Int]] = [:]
+    @State private var weekDetailsExpanded = false
+    @State private var expandedDays: Set<Int> = []
     @State private var sendMessage: String?
     @State private var sending = false
     /// Rafraîchit l'écran quand les repas actifs changent dans Répartition.
@@ -902,7 +930,7 @@ struct PlannerView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 12) {
                     weekSummarySection
                     if store.recipes.isEmpty && store.savedMeals.isEmpty {
                         card {
@@ -911,19 +939,21 @@ struct PlannerView: View {
                         }
                     }
                     ForEach(0..<7, id: \.self) { day in
-                        card {
-                            cardTitle("\(frDate(PlannerStore.date(for: day), "EEEE")) \(frDate(PlannerStore.date(for: day), "d MMM"))")
+                        card(spacing: 8, padding: 16) {
+                            dayHeader(day: day)
                             ForEach(activeMeals) { meal in
                                 slotRow(day: day, meal: meal)
                             }
-                            dayTotalRow(day: day)
+                            if expandedDays.contains(day) {
+                                dayDetails(day: day)
+                            }
                         }
                     }
                     habitsSection
                     shoppingSection
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 16)
+                .padding(.vertical, 12)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Palette.cream)
@@ -985,10 +1015,11 @@ struct PlannerView: View {
 
     /// Carte blanche de la charte : rayon 24, padding 18, ombre très
     /// légère en encre, sur fond crème.
-    func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) { content() }
+    func card<Content: View>(spacing: CGFloat = 12, padding: CGFloat = 18,
+                             @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: spacing) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
+            .padding(padding)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .shadow(color: Palette.ink.opacity(0.05), radius: 8, x: 0, y: 2)
     }
@@ -1009,7 +1040,7 @@ struct PlannerView: View {
         Image(systemName: meal.icon)
             .font(.inter(.subheadline, .semibold))
             .foregroundStyle(meal.color)
-            .frame(width: 30, height: 30)
+            .frame(width: 28, height: 28)
             .background(Palette.mealTint(meal).opacity(0.16), in: Circle())
     }
 
@@ -1137,19 +1168,93 @@ struct PlannerView: View {
         return all.filter { $0.assessment.kind != .inGoal }
     }
 
-    /// Chips macros en grille qui passe à la ligne selon la largeur
-    /// (Dynamic Type respecté, aucun libellé écrasé).
-    func macroChipsGrid(_ items: [(identity: Color, assessment: GoalAssessment)]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 8, alignment: .leading)],
-                  alignment: .leading, spacing: 8) {
-            ForEach(items.indices, id: \.self) { i in
-                GoalStatusChip(assessment: items[i].assessment, identityColor: items[i].identity)
+    /// Nombre groupé selon la locale (« 1 308 »), chiffres tabulaires
+    /// à l'affichage.
+    func groupedNumber(_ value: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale.current
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        f.usesGroupingSeparator = true
+        return f.string(from: NSNumber(value: value.rounded())) ?? "\(Int(value.rounded()))"
+    }
+
+    /// « 654/592 kcal » (ou kJ selon le réglage d'énergie).
+    func energyPairText(planned: Double, goal: Double) -> String {
+        "\(groupedNumber(Units.energyValue(planned)))/\(groupedNumber(Units.energyValue(goal))) \(Units.energy)"
+    }
+
+    /// Une seule ligne de valeurs : « 654/592 kcal · P 37/43 · L 39/16 · G 36/68 ».
+    func compactValuesText(planned: Macros, goal: Macros) -> String {
+        "\(energyPairText(planned: planned.kcal, goal: goal.kcal)) · P \(Int(planned.p.rounded()))/\(Int(goal.p.rounded())) · L \(Int(planned.l.rounded()))/\(Int(goal.l.rounded())) · G \(Int(planned.g.rounded()))/\(Int(goal.g.rounded()))"
+    }
+
+    /// Ligne objectif d'un repas vide : « Objectif 423 kcal · P 31 · L 12 · G 49 ».
+    func objectiveLineText(_ goal: Macros) -> String {
+        "\(String(localized: "Objectif")) \(groupedNumber(Units.energyValue(goal.kcal))) \(Units.energy) · P \(Int(goal.p.rounded())) · L \(Int(goal.l.rounded())) · G \(Int(goal.g.rounded()))"
+    }
+
+    /// Libellé court d'un statut pour en-tête : l'écart détaillé vit
+    /// dans les mini-chips ou les détails dépliés, pas dans l'en-tête.
+    func shortAssessment(_ assessment: GoalAssessment) -> GoalAssessment {
+        switch assessment.kind {
+        case .incomplete:
+            return GoalAssessment(kind: .incomplete, label: String(localized: "À compléter"))
+        case .inGoal:
+            return GoalAssessment(kind: .inGoal, label: String(localized: "Dans l’objectif"))
+        case .missing, .above:
+            return assessment
+        }
+    }
+
+    /// Écarts hors cible en mini-chips signées, une ligne qui wrappe :
+    /// « +63 kcal · P −6 g · L +23 g · G −32 g ». Tout dans la cible :
+    /// une seule mini-chip « Dans l'objectif ». Seuils inchangés :
+    /// calories ±tolérance, protéines minimum, lipides/glucides
+    /// tolérance symétrique avec plancher en grammes.
+    func deltaChips(planned: Macros, goal: Macros, kcalTolerance: Double,
+                    proteinTolerance: Double, fatCarbTolerance: Double) -> some View {
+        var items: [(identity: Color?, kind: GoalStatusKind, label: String)] = []
+        let kcalDiff = planned.kcal - goal.kcal
+        if abs(kcalDiff) > goal.kcal * kcalTolerance {
+            let sign = kcalDiff > 0 ? "+" : "−"
+            items.append((nil, kcalDiff > 0 ? .above : .missing,
+                          "\(sign)\(groupedNumber(abs(Units.energyValue(kcalDiff)))) \(Units.energy)"))
+        }
+        let macros: [(Color, String, Double, Double, Double, Bool)] = [
+            (Palette.coral, "P", planned.p, goal.p, proteinTolerance, true),
+            (Palette.amber, "L", planned.l, goal.l, fatCarbTolerance, false),
+            (Palette.teal, "G", planned.g, goal.g, fatCarbTolerance, false),
+        ]
+        for (identity, name, value, target, tolerance, isMinimum) in macros {
+            let assessment = macroAssessment(name: name, planned: value, goal: target,
+                                             tolerancePercent: tolerance, minimumGrams: 5,
+                                             isMinimumGoal: isMinimum)
+            guard assessment.kind != .inGoal else { continue }
+            let diff = Int((value - target).rounded())
+            items.append((identity, assessment.kind,
+                          "\(name) \(diff > 0 ? "+" : "−")\(abs(diff)) g"))
+        }
+        return Group {
+            if items.isEmpty {
+                MiniDeltaChip(kind: .inGoal, label: String(localized: "Dans l’objectif"))
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6, alignment: .leading)],
+                          alignment: .leading, spacing: 6) {
+                    ForEach(items.indices, id: \.self) { i in
+                        MiniDeltaChip(kind: items[i].kind, label: items[i].label,
+                                      identityColor: items[i].identity)
+                    }
+                }
             }
         }
     }
 
     // MARK: Résumé de la semaine et totaux du jour
 
+    /// Résumé semaine replié par défaut : une ligne valeurs, petite
+    /// barre, chip courte. Moyenne, macros, restant et explication
+    /// seulement dans « Détails », dépliable au tap.
     var weekSummarySection: some View {
         let total = weekPlannedMacros
         let average = total.scaled(1.0 / 7.0)
@@ -1159,71 +1264,124 @@ struct PlannerView: View {
             isComplete: isWeekComplete,
             incompleteVerb: String(localized: "À compléter"),
             incompleteRemaining: weekGoal.kcal - total.kcal)
-        return card {
-            cardTitle(String(localized: "Résumé de la semaine"))
-            summaryRow(label: String(localized: "Total planifié"), macros: total)
-            summaryRow(label: String(localized: "Moyenne par jour"), macros: average)
-            summaryRow(label: String(localized: "Objectif de la semaine"), macros: weekGoal)
-            Text(String(format: String(localized: "Restant : %@"),
-                        remainingLineText(goal: weekGoal, planned: total)))
-                .font(.inter(.caption).monospacedDigit())
-                .foregroundStyle(Palette.muted)
-            GoalProgressBar(planned: total.kcal, goal: weekGoal.kcal,
-                            tolerancePercent: 0.05, kind: assessment.kind)
-            HStack { GoalStatusChip(assessment: assessment); Spacer() }
-            if isWeekComplete {
-                macroChipsGrid(dayMacroAssessments(planned: average, goal: store.goal))
+        return card(spacing: 8, padding: 16) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { weekDetailsExpanded.toggle() }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text("\(String(localized: "Semaine")) · \(energyPairText(planned: total.kcal, goal: weekGoal.kcal))")
+                            .font(.inter(.headline, .semibold).monospacedDigit())
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                        Spacer(minLength: 4)
+                        GoalStatusChip(assessment: shortAssessment(assessment))
+                        Image(systemName: weekDetailsExpanded ? "chevron.up" : "chevron.down")
+                            .font(.inter(.caption, .semibold))
+                            .foregroundStyle(Palette.muted)
+                    }
+                    GoalProgressBar(planned: total.kcal, goal: weekGoal.kcal,
+                                    tolerancePercent: 0.05, kind: assessment.kind)
+                    HStack(spacing: 4) {
+                        Text("Détails")
+                            .font(.inter(.caption, .semibold))
+                            .foregroundStyle(Palette.muted)
+                        Spacer()
+                    }
+                }
+                .contentShape(Rectangle())
             }
-            Text("Le planifié ne compte dans le journal qu’après « J’ai mangé ça ».")
-                .font(.inter(.caption)).foregroundStyle(Palette.muted)
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "Résumé de la semaine"))
+            .accessibilityValue(weekDetailsExpanded ? String(localized: "Détails") : shortAssessment(assessment).label)
+            if weekDetailsExpanded {
+                cardDivider()
+                summaryRow(label: String(localized: "Total planifié"), macros: total)
+                summaryRow(label: String(localized: "Moyenne par jour"), macros: average)
+                summaryRow(label: String(localized: "Objectif de la semaine"), macros: weekGoal)
+                Text(String(format: String(localized: "Restant : %@"),
+                            remainingLineText(goal: weekGoal, planned: total)))
+                    .font(.inter(.caption).monospacedDigit())
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                if isWeekComplete {
+                    deltaChips(planned: average, goal: store.goal, kcalTolerance: 0.05,
+                               proteinTolerance: 0.05, fatCarbTolerance: 0.10)
+                }
+                Text("Le planifié ne compte dans le journal qu’après « J’ai mangé ça ».")
+                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
+            }
         }
     }
 
+    /// Ligne de détail empilée : libellé muted au-dessus, valeurs en
+    /// une ligne tabulaire, aucun retour ligne disgracieux.
     func summaryRow(label: String, macros: Macros) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 1) {
             Text(label)
-                .font(.inter(.subheadline, .medium))
-                .foregroundStyle(Palette.ink)
-            Spacer()
+                .font(.inter(.caption, .medium))
+                .foregroundStyle(Palette.muted)
             Text(macroLineText(macros))
                 .font(.inter(.footnote, .semibold).monospacedDigit())
                 .foregroundStyle(Palette.ink)
-                .multilineTextAlignment(.trailing)
+                .lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 
-    func dayTotalRow(day: Int) -> some View {
+    /// En-tête jour compact : date, « 654 / 1 690 kcal », un seul
+    /// chip statut. Tap = détails du jour (valeurs, restant, écarts).
+    func dayHeader(day: Int) -> some View {
         let planned = plannedMacros(day: day)
         let dayGoal = activeMeals.reduce(Macros()) { $0 + goal(for: $1) }
-        let complete = isDayComplete(day)
         let assessment = kcalAssessment(
             planned: planned.kcal, goal: dayGoal.kcal, tolerancePercent: 0.05,
-            isComplete: complete,
+            isComplete: isDayComplete(day),
             incompleteVerb: String(localized: "À compléter"))
-        return VStack(alignment: .leading, spacing: 8) {
-            cardDivider()
-            HStack(alignment: .firstTextBaseline) {
-                Text("Total du jour")
-                    .font(.inter(.subheadline, .semibold))
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Text(macroLineText(planned))
-                    .font(.inter(.footnote, .semibold).monospacedDigit())
-                    .foregroundStyle(Palette.ink)
-                    .multilineTextAlignment(.trailing)
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                if expandedDays.contains(day) { expandedDays.remove(day) }
+                else { expandedDays.insert(day) }
             }
-            Text(String(format: String(localized: "Objectif : %@"), macroLineText(dayGoal)))
-                .font(.inter(.caption).monospacedDigit())
-                .foregroundStyle(Palette.muted)
+        } label: {
+            HStack(spacing: 8) {
+                Text("\(frDate(PlannerStore.date(for: day), "EEEE")) \(frDate(PlannerStore.date(for: day), "d MMM"))")
+                    .font(.inter(.headline, .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Text(energyPairText(planned: planned.kcal, goal: dayGoal.kcal))
+                    .font(.inter(.subheadline, .semibold).monospacedDigit())
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                GoalStatusChip(assessment: shortAssessment(assessment))
+                Image(systemName: expandedDays.contains(day) ? "chevron.up" : "chevron.down")
+                    .font(.inter(.caption, .semibold))
+                    .foregroundStyle(Palette.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Détails du jour dépliés : une ligne valeurs, restant, écarts
+    /// en mini-chips si la journée est complète.
+    func dayDetails(day: Int) -> some View {
+        let planned = plannedMacros(day: day)
+        let dayGoal = activeMeals.reduce(Macros()) { $0 + goal(for: $1) }
+        return VStack(alignment: .leading, spacing: 6) {
+            cardDivider()
+            Text(compactValuesText(planned: planned, goal: dayGoal))
+                .font(.inter(.footnote, .semibold).monospacedDigit())
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
             Text(String(format: String(localized: "Restant : %@"),
                         remainingLineText(goal: dayGoal, planned: planned)))
                 .font(.inter(.caption).monospacedDigit())
                 .foregroundStyle(Palette.muted)
-            GoalProgressBar(planned: planned.kcal, goal: dayGoal.kcal,
-                            tolerancePercent: 0.05, kind: assessment.kind)
-            HStack { GoalStatusChip(assessment: assessment); Spacer() }
-            if complete {
-                macroChipsGrid(dayMacroAssessments(planned: planned, goal: dayGoal))
+                .lineLimit(1).minimumScaleFactor(0.8)
+            if isDayComplete(day) {
+                deltaChips(planned: planned, goal: dayGoal, kcalTolerance: 0.05,
+                           proteinTolerance: 0.05, fatCarbTolerance: 0.10)
             }
         }
     }
@@ -1235,87 +1393,85 @@ struct PlannerView: View {
         let planned = effective(day: day, meal: meal)
         let mealGoal = goal(for: meal)
         let plannedMacros = planned?.macros ?? Macros()
-        let assessment = kcalAssessment(
-            planned: plannedMacros.kcal, goal: mealGoal.kcal, tolerancePercent: 0.10,
-            isComplete: planned != nil,
-            incompleteVerb: String(localized: "À planifier"))
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Button { picking = Slot(day: day, meal: meal) } label: {
-                HStack(spacing: 10) {
-                    mealPastille(meal)
-                    Text(meal.title)
-                        .font(.inter(.body, .medium))
-                        .foregroundStyle(Palette.ink)
-                    Spacer()
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        mealPastille(meal)
+                        Text(meal.title)
+                            .font(.inter(.body, .medium))
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                        Spacer(minLength: 4)
+                        if planned == nil {
+                            Text("Choisir").foregroundStyle(Palette.muted)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.inter(.caption, .semibold))
+                            .foregroundStyle(Palette.muted)
+                    }
                     if let planned {
                         Text(planned.title)
+                            .font(.inter(.subheadline, .semibold))
                             .foregroundStyle(planned.recipeOccurrence == nil
                                              && planned.kind == .recipe
                                              && planned.macros.kcal == 0
                                              && store.recipes.first(where: { $0.id == planned.recipeID }) == nil
-                                             ? Palette.coral : Palette.muted)
-                            .lineLimit(2).multilineTextAlignment(.trailing)
+                                             ? Palette.coral : Palette.ink)
+                            .lineLimit(1).truncationMode(.tail)
+                            .padding(.leading, 36)
+                        Text(compactValuesText(planned: plannedMacros, goal: mealGoal))
+                            .font(.inter(.footnote).monospacedDigit())
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(.leading, 36)
                     } else {
-                        Text("Choisir").foregroundStyle(Palette.muted)
+                        Text(objectiveLineText(mealGoal))
+                            .font(.inter(.footnote).monospacedDigit())
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(.leading, 36)
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.inter(.caption, .semibold))
-                        .foregroundStyle(Palette.muted)
                 }
+                .contentShape(Rectangle())
             }.buttonStyle(.plain)
-            Text(String(format: String(localized: "Objectif : %@"), macroLineText(mealGoal)))
-                .font(.inter(.caption).monospacedDigit())
-                .foregroundStyle(Palette.muted)
-            Text(String(format: String(localized: "Planifié : %@"), macroLineText(plannedMacros)))
-                .font(.inter(.caption, .medium).monospacedDigit())
-                .foregroundStyle(Palette.ink)
-            Text(String(format: String(localized: "Restant : %@"),
-                        remainingLineText(goal: mealGoal, planned: plannedMacros)))
-                .font(.inter(.caption).monospacedDigit())
-                .foregroundStyle(Palette.muted)
-            HStack { GoalStatusChip(assessment: assessment); Spacer() }
             if planned != nil {
-                let problems = mealMacroProblems(planned: plannedMacros, goal: mealGoal)
-                if problems.isEmpty {
-                    HStack {
-                        GoalStatusChip(assessment: GoalAssessment(
-                            kind: .inGoal,
-                            label: String(format: String(localized: "Macros dans l’objectif · P %@%lld g"),
-                                          plannedMacros.p >= mealGoal.p ? "+" : "−",
-                                          Int(abs(plannedMacros.p - mealGoal.p).rounded()))))
-                        Spacer()
-                    }
-                } else {
-                    macroChipsGrid(problems)
-                }
-            }
-            if let planned {
-                slotActions(day: day, meal: meal, planned: planned)
+                deltaChips(planned: plannedMacros, goal: mealGoal, kcalTolerance: 0.10,
+                           proteinTolerance: 0.10, fatCarbTolerance: 0.15)
+                    .padding(.leading, 36)
+                slotActions(day: day, meal: meal, planned: planned!)
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder
     func slotActions(day: Int, meal: Meal, planned: PlannedMeal) -> some View {
         let leftovers = planner.isLeftovers(day: day, meal: meal, activeMeals: activeMeals)
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button { planner.toggleLeftovers(day: day, meal: meal, activeMeals: activeMeals) } label: {
                 Text(leftovers ? "Restes" : "Je cuisine")
                     .font(.inter(.caption, .semibold))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.horizontal, 10).frame(minHeight: 32)
                     .background((leftovers ? Palette.lavender : Palette.primary).opacity(0.14), in: Capsule())
                     .foregroundStyle(Palette.ink)
             }.buttonStyle(.plain)
             if planned.kind == .recipe, canValidate(planned) {
-                Button("Modifier pour ce repas") {
+                Button {
                     if let occ = occurrence(for: planned, day: day, meal: meal) {
                         editingOccurrence = OccurrenceEdit(day: day, meal: meal, occurrence: occ)
                     }
+                } label: {
+                    Text("Modifier")
+                        .font(.inter(.caption, .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.horizontal, 10).frame(minHeight: 32)
+                        .background(Palette.muted.opacity(0.12), in: Capsule())
+                        .foregroundStyle(Palette.ink)
                 }
-                .font(.inter(.caption, .semibold))
                 .buttonStyle(.plain)
-                .foregroundStyle(Palette.ink)
+                .accessibilityLabel("Modifier pour ce repas")
             }
             if planned.kind == .savedMeal {
                 HStack(spacing: 4) {
@@ -1378,14 +1534,14 @@ struct PlannerView: View {
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .foregroundStyle(Palette.ink)
             }
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, 10).frame(minHeight: 32)
             .background(Palette.primary.opacity(0.14), in: Capsule())
         } else {
             Button { validate(day: day, meal: meal, planned: planned) } label: {
                 Text("J’ai mangé ça")
                     .font(.inter(.caption, .semibold))
                     .lineLimit(1).minimumScaleFactor(0.8)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .padding(.horizontal, 10).frame(minHeight: 32)
                     .background(Palette.primary.opacity(0.14), in: Capsule())
                     .foregroundStyle(Palette.ink)
             }
@@ -1507,18 +1663,21 @@ struct PlannerView: View {
                         .foregroundStyle(Palette.ink)
                 }
                 Spacer()
-                if let content {
-                    Text(content.title)
-                        .foregroundStyle(Palette.muted)
-                        .lineLimit(2).multilineTextAlignment(.trailing)
-                } else {
+                if content == nil {
                     Text("Aucune habitude").foregroundStyle(Palette.muted)
                 }
             }
             if let content {
+                Text(content.title)
+                    .font(.inter(.subheadline, .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1).truncationMode(.tail)
+                    .padding(.leading, 36)
                 Text(macroLineText(content.macros))
                     .font(.inter(.caption).monospacedDigit())
                     .foregroundStyle(Palette.muted)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.leading, 36)
             }
             HStack(spacing: 6) {
                 ForEach(0..<7, id: \.self) { day in

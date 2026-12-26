@@ -341,3 +341,7 @@
 "Restant : %@" = "残り：%@";
 "Coché = déjà acheté, non envoyé dans Rappels." = "チェック済み = 購入済み、リマインダーに送信されません。";
 "Ajouter un repas" = "食事を追加";
+
+"Détails" = "詳細";
+
+"Dans l’objectif" = "目標内";
