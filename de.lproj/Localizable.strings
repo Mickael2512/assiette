@@ -337,3 +337,7 @@
 "%@ portions" = "%@ Portionen";
 "%lld aliment" = "%lld Lebensmittel";
 "Modifier pour ce repas" = "Für diese Mahlzeit bearbeiten";
+"Planifier dans Semaine" = "In Woche planen";
+"Restant : %@" = "Übrig: %@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "Angehakt = bereits gekauft, nicht an Erinnerungen gesendet.";
+"Ajouter un repas" = "Mahlzeit hinzufügen";

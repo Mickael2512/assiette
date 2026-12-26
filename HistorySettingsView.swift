@@ -89,11 +89,11 @@ struct HistoryView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                 : AnyLayout(HStackLayout(spacing: 0))
             statsLayout {
-                weekStat(value: "\(Int(avgKcal))", unit: "kcal / jour", label: "Moyenne")
+                weekStat(value: "\(Int(Units.energyValue(avgKcal).rounded()))", unit: "\(Units.energy) / \(String(localized: "jour"))", label: String(localized: "Moyenne"))
                 if !dynamicTypeSize.isAccessibilitySize { Divider().padding(.horizontal, 8) }
-                weekStat(value: "\(trackedDays.count)", unit: "/ 7 jours", label: "Jours suivis")
+                weekStat(value: "\(trackedDays.count)", unit: String(localized: "/ 7 jours"), label: String(localized: "Jours suivis"))
                 if !dynamicTypeSize.isAccessibilitySize { Divider().padding(.horizontal, 8) }
-                weekStat(value: "\(streak)", unit: streak > 1 ? "jours" : "jour", label: "Série")
+                weekStat(value: "\(streak)", unit: streak > 1 ? String(localized: "jours") : String(localized: "jour"), label: String(localized: "Série"))
             }
         }
         .padding(18)
@@ -1099,6 +1099,8 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Unités de mesure")
+        .onChange(of: unitEnergy) { _, _ in store.writeWidgetSnapshot() }
+        .onChange(of: unitPortion) { _, _ in store.writeWidgetSnapshot() }
     }
 
     // MARK: - Bases alimentaires

@@ -275,6 +275,7 @@ struct RecipeDetail: View {
     @State private var editing = false
     @State private var showShopping = false
     @State private var modifyingForMeal: Meal?
+    @State private var planning = false
 
     var body: some View {
         if let r = store.recipes.first(where: { $0.id == id }) { content(r) } else { Color.clear.onAppear { dismiss() } }
@@ -359,6 +360,10 @@ struct RecipeDetail: View {
                     }
                 } label: { Label("Ajouter au journal", systemImage: "plus.circle.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
+                Button { planning = true } label: {
+                    Label("Planifier dans Semaine", systemImage: "calendar").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered).controlSize(.large)
                 if let u = r.url, let link = URL(string: u) { Link("Voir la source", destination: link).font(.inter(.footnote)) }
             }.padding().frame(maxWidth: .infinity)
         }
@@ -383,8 +388,14 @@ struct RecipeDetail: View {
             }
         }
         .sheet(isPresented: $editing) { RecipeEditorView(recipe: r) }
+        .sheet(isPresented: $planning) {
+            RecipePlanSheet(recipe: r, initialPortions: Double(servingsShown ?? 1))
+        }
         .sheet(item: $modifyingForMeal) { m in
-            if let occurrence = store.makeRecipeEntry(recipe: r, date: Date(), meal: m, portions: 1).recipeOccurrence {
+            // Portions de départ : celles choisies sur la fiche
+            // (« Pour N personne ») si l'utilisateur les a réglées,
+            // sinon 1 portion comme avant.
+            if let occurrence = store.makeRecipeEntry(recipe: r, date: Date(), meal: m, portions: Double(servingsShown ?? 1)).recipeOccurrence {
                 RecipeOccurrenceEditorView(occurrence: occurrence, variantStore: store) { updated in
                     store.addRecipeOccurrence(updated, date: Date(), meal: m)
                 }
@@ -401,6 +412,110 @@ struct RecipeDetail: View {
     }
 }
 
+
+/// Planification d'une recette depuis sa fiche : jour de la
+/// semaine en cours, repas actif (Répartition des calories),
+/// portions, avec « Modifier pour ce repas » avant de planifier.
+/// Pose une exception pour ce seul jour dans le planificateur
+/// partagé ; la recette de base n'est jamais modifiée et le
+/// planifié ne compte au journal qu'après « J'ai mangé ça ».
+struct RecipePlanSheet: View {
+    let recipe: Recipe
+    @Environment(Store.self) var store
+    @EnvironmentObject private var planner: PlannerStore
+    @Environment(\.dismiss) var dismiss
+    @State private var day: Int
+    @State private var meal: Meal
+    @State private var portions: Double
+    @State private var modifying = false
+
+    init(recipe: Recipe, initialPortions: Double = 1) {
+        self.recipe = recipe
+        let weekday = Calendar.current.component(.weekday, from: Date())
+        _day = State(initialValue: (weekday + 5) % 7) // lundi = 0
+        _meal = State(initialValue: .lunch)
+        _portions = State(initialValue: min(max(initialPortions, 0.25), 10))
+    }
+
+    var activeMeals: [Meal] { MealPlan.activeMeals(fasting: store.fasting) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(recipe.title).font(.inter(.headline))
+                    Text("Le planifié ne compte dans le journal qu’après « J’ai mangé ça ».")
+                        .font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                }
+                Section("Jour") {
+                    Picker("Jour", selection: $day) {
+                        ForEach(0..<7, id: \.self) { d in
+                            Text("\(frDate(PlannerStore.date(for: d), "EEEE")) \(frDate(PlannerStore.date(for: d), "d MMM"))")
+                                .tag(d)
+                        }
+                    }.pickerStyle(.inline).labelsHidden()
+                }
+                Section("Repas") {
+                    Picker("Repas", selection: $meal) {
+                        ForEach(activeMeals) { m in Text(m.title).tag(m) }
+                    }.pickerStyle(.segmented).labelsHidden()
+                    Stepper(value: $portions, in: 0.25...10, step: 0.25) {
+                        Text(portions == 1 ? "1 portion"
+                             : "\(portionLabel(portions)) portions")
+                            .font(.inter(.body, .medium))
+                    }
+                }
+                Section {
+                    Button { modifying = true } label: {
+                        Label("Modifier pour ce repas", systemImage: "pencil")
+                    }
+                    Button { plan(occurrence()) } label: {
+                        Label("Planifier dans Semaine", systemImage: "calendar")
+                            .font(.inter(.body, .semibold))
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden).background(Palette.cream)
+            .navigationTitle("Planifier dans Semaine").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+            }
+            .onAppear {
+                if !activeMeals.contains(meal), let first = activeMeals.first {
+                    meal = first
+                }
+            }
+            .sheet(isPresented: $modifying) {
+                if let occurrence = occurrence() {
+                    RecipeOccurrenceEditorView(
+                        occurrence: occurrence,
+                        subtitle: "\(frDate(PlannerStore.date(for: day), "EEEE")) — \(meal.title)") { updated in
+                        plan(updated)
+                    }
+                }
+            }
+        }
+    }
+
+    func occurrence() -> RecipeOccurrence? {
+        store.makeRecipeEntry(recipe: recipe,
+                              date: PlannerStore.date(for: day),
+                              meal: meal, portions: portions).recipeOccurrence
+    }
+
+    func plan(_ occurrence: RecipeOccurrence?) {
+        guard let occurrence else { return }
+        planner.setException(
+            PlannedMeal(kind: .recipe, recipeID: recipe.id,
+                        title: occurrence.title,
+                        macros: occurrence.totalMacros,
+                        recipeOccurrence: occurrence),
+            day: day, meal: meal)
+        dismiss()
+    }
+}
 
 /// Liste de courses d'une recette : portions ajustables, ingrédients
 /// cochables (coché = à acheter), envoi des cochés vers Rappels.
@@ -443,7 +558,7 @@ struct RecipeShoppingSheet: View {
                                     .foregroundStyle(excluded.contains(i) ? Palette.muted : Palette.primary)
                                 Text(scaledIngredient(ing, from: recipe.servings, to: servings))
                                     .strikethrough(excluded.contains(i))
-                                    .foregroundStyle(excluded.contains(i) ? Palette.muted : .primary)
+                                    .foregroundStyle(excluded.contains(i) ? Palette.muted : Palette.ink)
                             }
                         }.buttonStyle(.plain)
                     }
@@ -452,7 +567,7 @@ struct RecipeShoppingSheet: View {
                     Button {
                         sending = true
                         Task {
-                            message = await ShoppingList.sendToReminders(lines: lines)
+                            message = await ShoppingList.sendToReminders(lines: lines).message
                             sending = false
                         }
                     } label: {
@@ -1108,7 +1223,7 @@ func scaledIngredient(_ line: String, from base: Int, to target: Int) -> String 
     let rounded = (scaled * 10).rounded() / 10
     let formatted = rounded == rounded.rounded()
         ? String(Int(rounded))
-        : Units.decimal(Double(rounded), digits: 0)
+        : Units.decimal(Double(rounded), digits: 1)
     return formatted + String(line[range.upperBound...])
 }
 
@@ -2055,6 +2170,7 @@ struct RecipeOccurrenceEditorView: View {
                         onSave(occurrence)
                         dismiss()
                     }.bold()
+                    .disabled(occurrence.ingredients.isEmpty)
                 }
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
             }

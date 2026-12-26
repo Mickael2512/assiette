@@ -337,3 +337,7 @@
 "%@ portions" = "%@ servings";
 "%lld aliment" = "%lld food";
 "Modifier pour ce repas" = "Edit for this meal";
+"Planifier dans Semaine" = "Plan in Week";
+"Restant : %@" = "Remaining: %@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "Checked = already bought, not sent to Reminders.";
+"Ajouter un repas" = "Add a meal";

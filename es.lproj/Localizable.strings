@@ -337,3 +337,7 @@
 "%@ portions" = "%@ raciones";
 "%lld aliment" = "%lld alimento";
 "Modifier pour ce repas" = "Modificar para esta comida";
+"Planifier dans Semaine" = "Planificar en Semana";
+"Restant : %@" = "Restante: %@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "Marcado = ya comprado, no enviado a Recordatorios.";
+"Ajouter un repas" = "Añadir una comida";

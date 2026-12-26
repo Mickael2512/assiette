@@ -53,12 +53,12 @@ enum ShoppingList {
         let eventStore = EKEventStore()
         let status = EKEventStore.authorizationStatus(for: .reminder)
         if status == .denied || status == .restricted {
-            return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
+            return (String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone."), false)
         }
         do {
             let granted = try await eventStore.requestFullAccessToReminders()
             guard granted else {
-                return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
+                return (String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone."), false)
             }
             if let existing = availableLists(eventStore).first(where: {
                 $0.title.trimmingCharacters(in: .whitespaces).localizedCaseInsensitiveCompare("Courses") == .orderedSame
@@ -80,18 +80,18 @@ enum ShoppingList {
         }
     }
 
-    static func sendToReminders(lines: [String]) async -> String {
-        guard !lines.isEmpty else { return String(localized: "Rien à envoyer : la liste est vide.") }
+    static func sendToReminders(lines: [String]) async -> (message: String, sent: Bool) {
+        guard !lines.isEmpty else { return (String(localized: "Rien à envoyer : la liste est vide."), false) }
         let eventStore = EKEventStore()
         let status = EKEventStore.authorizationStatus(for: .reminder)
         if status == .denied || status == .restricted {
-            return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
+            return (String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone."), false)
         }
         do {
             let granted = try await eventStore.requestFullAccessToReminders()
-            guard granted else { return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.") }
+            guard granted else { return (String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone."), false) }
             guard let list = destinationList(eventStore) else {
-                return String(localized: "Aucune liste de rappels disponible. Choisissez-en une dans Réglages → Liste de courses.")
+                return (String(localized: "Aucune liste de rappels disponible. Choisissez-en une dans Réglages → Liste de courses."), false)
             }
             for line in lines {
                 let reminder = EKReminder(eventStore: eventStore)
@@ -100,9 +100,9 @@ enum ShoppingList {
                 try eventStore.save(reminder, commit: false)
             }
             try eventStore.commit()
-            return String(localized: "Liste envoyée dans Rappels (\(lines.count) article).")
+            return (String(localized: "Liste envoyée dans Rappels (\(lines.count) article)."), true)
         } catch {
-            return String(localized: "Envoi impossible, réessayez.")
+            return (String(localized: "Envoi impossible, réessayez."), false)
         }
     }
 }
@@ -324,12 +324,23 @@ final class PlannerStore: ObservableObject {
     init() { load() }
 
     func load() {
-        guard let d = try? Data(contentsOf: Self.url),
-              let decoded = try? JSONDecoder().decode(PlannerData.self, from: d) else { return }
-        data = decoded
+        guard let d = try? Data(contentsOf: Self.url) else { return }
+        if let decoded = try? JSONDecoder().decode(PlannerData.self, from: d) {
+            data = decoded
+        } else {
+            // Fichier illisible : copie de secours avant tout
+            // écrasement, jamais de perte silencieuse du plan.
+            let backup = URL.documentsDirectory.appending(path: "planner-illisible.json")
+            try? d.write(to: backup, options: .atomic)
+        }
     }
 
     func save() {
+        // Sauvegarde de la version précédente avant écrasement.
+        if let previous = try? Data(contentsOf: Self.url) {
+            let backup = URL.documentsDirectory.appending(path: "planner-backup.json")
+            try? previous.write(to: backup, options: .atomic)
+        }
         if let d = try? JSONEncoder().encode(data) { try? d.write(to: Self.url, options: .atomic) }
     }
 
@@ -348,6 +359,24 @@ final class PlannerStore: ObservableObject {
     }
 
     static func slotKey(day: Int, meal: Meal) -> String { "\(day)-\(meal.rawValue)" }
+
+    /// Clé de validation datée par semaine (lundi ISO + emplacement) :
+    /// la même habitude la semaine suivante n'est pas « déjà ajoutée »
+    /// parce que l'entrée de la semaine précédente existe encore.
+    static func validatedKey(day: Int, meal: Meal) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return "\(f.string(from: weekStart()))|\(slotKey(day: day, meal: meal))"
+    }
+
+    /// Efface la validation d'un emplacement, clé datée et ancienne
+    /// clé non datée (fichiers d'avant ce correctif).
+    func clearValidated(day: Int, meal: Meal) {
+        data.validatedEntryIDs[Self.validatedKey(day: day, meal: meal)] = nil
+        data.validatedEntryIDs[Self.slotKey(day: day, meal: meal)] = nil
+    }
 
     // MARK: Ancien plan déjeuner/dîner (lecture seule ici)
 
@@ -379,8 +408,18 @@ final class PlannerStore: ObservableObject {
     /// précédente est réinitialisée pour cet emplacement.
     func setException(_ content: PlannedMeal, day: Int, meal: Meal) {
         let key = Self.slotKey(day: day, meal: meal)
+        // Ré-enregistrer le même contenu (ouvrir « Modifier pour ce
+        // repas » puis Enregistrer sans changement) ne doit pas faire
+        // réapparaître « J'ai mangé ça » et créer un doublon journal.
+        let previous = data.planned[key]
+            ?? template(for: meal).flatMap { $0.weekdays.contains(day) ? $0.content : nil }
         data.planned[key] = content
-        data.validatedEntryIDs[key] = nil
+        if !Self.sameContent(previous, content) {
+            clearValidated(day: day, meal: meal)
+            // Nouveau contenu : l'ancien choix Je cuisine/Restes ne
+            // doit pas le faire disparaître des courses en silence.
+            data.leftovers[key] = nil
+        }
         save()
     }
 
@@ -395,7 +434,8 @@ final class PlannerStore: ObservableObject {
     func removeException(day: Int, meal: Meal) {
         let key = Self.slotKey(day: day, meal: meal)
         data.planned[key] = nil
-        data.validatedEntryIDs[key] = nil
+        clearValidated(day: day, meal: meal)
+        data.leftovers[key] = nil
         save()
     }
 
@@ -414,18 +454,23 @@ final class PlannerStore: ObservableObject {
         for day in 0..<7 {
             let key = Self.slotKey(day: day, meal: meal)
             if template.weekdays.contains(day) {
-                if data.planned[key] != nil {
+                if let exception = data.planned[key] {
                     data.planned[key] = nil
-                    data.validatedEntryIDs[key] = nil
+                    if !Self.sameContent(exception, template.content) {
+                        clearValidated(day: day, meal: meal)
+                        data.leftovers[key] = nil
+                    }
                 } else if contentChanged || previous == nil
                             || !(previous?.weekdays.contains(day) ?? false) {
                     // Nouveau contenu d'habitude, ou jour qui passe de
                     // « rien / ancien plan » à l'habitude.
-                    data.validatedEntryIDs[key] = nil
+                    clearValidated(day: day, meal: meal)
+                    data.leftovers[key] = nil
                 }
             } else if previous?.weekdays.contains(day) == true, data.planned[key] == nil {
                 // Le jour sort de l'habitude : son contenu change.
-                data.validatedEntryIDs[key] = nil
+                clearValidated(day: day, meal: meal)
+                data.leftovers[key] = nil
             }
         }
         save()
@@ -441,6 +486,15 @@ final class PlannerStore: ObservableObject {
         return da == db
     }
 
+    /// Signature stable du contenu planifié (forme persistée),
+    /// pour distinguer deux occurrences modifiées d'une même recette.
+    static func contentSignature(_ content: PlannedMeal) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(content) else { return content.title }
+        return data.base64EncodedString()
+    }
+
     /// Retire l'habitude : les exceptions déjà posées restent,
     /// les jours qui suivaient l'habitude redeviennent libres
     /// (ou reviennent à l'ancien plan pour déjeuner/dîner).
@@ -450,7 +504,8 @@ final class PlannerStore: ObservableObject {
         for day in previous.weekdays {
             let key = Self.slotKey(day: day, meal: meal)
             if data.planned[key] == nil {
-                data.validatedEntryIDs[key] = nil
+                clearValidated(day: day, meal: meal)
+                data.leftovers[key] = nil
             }
         }
         save()
@@ -459,11 +514,18 @@ final class PlannerStore: ObservableObject {
     // MARK: Validation « J'ai mangé ça »
 
     func validatedIDs(day: Int, meal: Meal) -> [UUID] {
-        data.validatedEntryIDs[Self.slotKey(day: day, meal: meal)] ?? []
+        // Clé datée de la semaine en cours ; repli ancienne clé non
+        // datée pour les fichiers existants (isValidated vérifie en
+        // plus la date de l'entrée, donc pas de blocage la semaine
+        // suivante).
+        data.validatedEntryIDs[Self.validatedKey(day: day, meal: meal)]
+            ?? data.validatedEntryIDs[Self.slotKey(day: day, meal: meal)]
+            ?? []
     }
 
     func markValidated(day: Int, meal: Meal, entryIDs: [UUID]) {
-        data.validatedEntryIDs[Self.slotKey(day: day, meal: meal)] = entryIDs
+        data.validatedEntryIDs[Self.validatedKey(day: day, meal: meal)] = entryIDs
+        data.validatedEntryIDs[Self.slotKey(day: day, meal: meal)] = nil
         save()
     }
 
@@ -487,9 +549,13 @@ final class PlannerStore: ObservableObject {
     func contentKey(day: Int, meal: Meal) -> String? {
         func key(of content: PlannedMeal) -> String? {
             if content.isCleared { return nil }
-            if let id = content.recipeID { return "recette-\(id.uuidString)" }
-            if let id = content.savedMealID { return "repas-\(id.uuidString)" }
-            return content.title.isEmpty ? nil : "titre-\(content.title.lowercased())"
+            // Même recette mais occurrence modifiée différemment
+            // (saumon au lieu du poulet) = contenu différent pour
+            // Je cuisine/Restes et les courses.
+            let signature = Self.contentSignature(content)
+            if let id = content.recipeID { return "recette-\(id.uuidString)-\(signature)" }
+            if let id = content.savedMealID { return "repas-\(id.uuidString)-\(signature)" }
+            return content.title.isEmpty ? nil : "titre-\(content.title.lowercased())-\(signature)"
         }
         if let e = exception(day: day, meal: meal) { return key(of: e) }
         if let t = template(for: meal), t.weekdays.contains(day) { return key(of: t.content) }
@@ -503,22 +569,29 @@ final class PlannerStore: ObservableObject {
     /// (comportement historique). Petit déjeuner/collation : chaque
     /// occurrence est « Je cuisine » par défaut, car le repas est
     /// consommé chaque jour ; bascule manuelle en Restes possible.
-    func isLeftovers(day: Int, meal: Meal) -> Bool {
+    func isLeftovers(day: Int, meal: Meal,
+                     activeMeals: [Meal] = [.lunch, .dinner]) -> Bool {
         if let manual = data.leftovers[Self.slotKey(day: day, meal: meal)] { return manual }
         if meal == .breakfast || meal == .snack { return false }
         guard let key = contentKey(day: day, meal: meal) else { return false }
+        // Première occurrence du même contenu parmi les repas
+        // ACTIFS seulement (un déjeuner désactivé ne met pas le
+        // dîner en Restes), en sautant les occurrences mises
+        // manuellement en Restes : il reste toujours un
+        // « Je cuisine » qui génère les courses.
         for d in 0..<7 {
-            for m in [Meal.lunch, Meal.dinner] {
-                if contentKey(day: d, meal: m) == key {
-                    return !(d == day && m == meal)
-                }
+            for m in [Meal.lunch, Meal.dinner] where activeMeals.contains(m) {
+                guard contentKey(day: d, meal: m) == key else { continue }
+                if data.leftovers[Self.slotKey(day: d, meal: m)] == true { continue }
+                return !(d == day && m == meal)
             }
         }
         return false
     }
 
-    func toggleLeftovers(day: Int, meal: Meal) {
-        data.leftovers[Self.slotKey(day: day, meal: meal)] = !isLeftovers(day: day, meal: meal)
+    func toggleLeftovers(day: Int, meal: Meal, activeMeals: [Meal] = [.lunch, .dinner]) {
+        data.leftovers[Self.slotKey(day: day, meal: meal)] =
+            !isLeftovers(day: day, meal: meal, activeMeals: activeMeals)
         save()
     }
 
@@ -647,13 +720,15 @@ struct GoalProgressBar: View {
         GeometryReader { geo in
             let width = geo.size.width
             let upper = max(goal * (1 + tolerancePercent) * 1.15, planned * 1.05, 1)
-            let zoneStart = width * min(max(goal * (1 - tolerancePercent) / upper, 0), 1)
-            let zoneEnd = width * min(max(goal * (1 + tolerancePercent) / upper, 0), 1)
-            let fillEnd = width * min(max(planned / upper, 0), 1)
-            let markerX = width * min(max(goal / upper, 0), 1)
+            // Ratios Double convertis explicitement : CGFloat * Double
+            // (variable) n'est pas un opérateur valide.
+            let zoneStart = width * CGFloat(min(max(goal * (1 - tolerancePercent) / upper, 0), 1))
+            let zoneEnd = width * CGFloat(min(max(goal * (1 + tolerancePercent) / upper, 0), 1))
+            let fillEnd = width * CGFloat(min(max(planned / upper, 0), 1))
+            let markerX = width * CGFloat(min(max(goal / upper, 0), 1))
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.ink.opacity(0.08)).frame(height: 8)
-                Capsule().fill(Palette.primary.opacity(0.25))
+                Capsule().fill(Palette.primary.opacity(0.16))
                     .frame(width: max(zoneEnd - zoneStart, 0), height: 8)
                     .offset(x: zoneStart)
                 Capsule().fill(kind.token.opacity(0.85))
@@ -673,6 +748,19 @@ struct GoalProgressBar: View {
 // MARK: - Fabrication des contenus planifiés
 
 /// Ligne macros lisible, grammes toujours : « 650 kcal · P 40 g · L 20 g · G 70 g ».
+/// Restant signé objectif − planifié (kcal et macros) : négatif =
+/// déjà au-dessus. Macros() borne à zéro, d'où ce texte dédié.
+func remainingLineText(goal: Macros, planned: Macros) -> String {
+    func signed(_ v: Double) -> String {
+        let r = Int(v.rounded())
+        return r > 0 ? "+\(r)" : "\(r)"
+    }
+    let kcal = goal.kcal - planned.kcal
+    let kcalText = kcal >= 0 ? Units.energyText(kcal)
+        : "-\(Units.energyText(-kcal))"
+    return "\(kcalText) · P \(signed(goal.p - planned.p)) g · L \(signed(goal.l - planned.l)) g · G \(signed(goal.g - planned.g)) g"
+}
+
 func macroLineText(_ m: Macros) -> String {
     "\(Units.energyText(m.kcal)) · P \(Int(m.p.rounded())) g · L \(Int(m.l.rounded())) g · G \(Int(m.g.rounded())) g"
 }
@@ -746,7 +834,7 @@ func plannedMeal(from savedMeal: SavedMeal, factor: Double) -> PlannedMeal {
 
 struct PlannerView: View {
     @Environment(Store.self) var store
-    @StateObject private var planner = PlannerStore()
+    @EnvironmentObject private var planner: PlannerStore
     @State private var picking: Slot?
     @State private var pickingHabit: HabitSlot?
     @State private var editingOccurrence: OccurrenceEdit?
@@ -929,7 +1017,12 @@ struct PlannerView: View {
     /// Tant qu'un repas actif est vide, l'état reste neutre
     /// « À compléter », sans jugement manque/dépassement.
     func isDayComplete(_ day: Int) -> Bool {
-        activeMeals.allSatisfy { effective(day: day, meal: $0) != nil }
+        // Contenu présent ET valide : une recette supprimée ou un
+        // repas enregistré vide ne rend pas la journée « complète ».
+        activeMeals.allSatisfy { meal in
+            guard let planned = effective(day: day, meal: meal) else { return false }
+            return canValidate(planned)
+        }
     }
 
     var isWeekComplete: Bool {
@@ -1071,6 +1164,10 @@ struct PlannerView: View {
             summaryRow(label: String(localized: "Total planifié"), macros: total)
             summaryRow(label: String(localized: "Moyenne par jour"), macros: average)
             summaryRow(label: String(localized: "Objectif de la semaine"), macros: weekGoal)
+            Text(String(format: String(localized: "Restant : %@"),
+                        remainingLineText(goal: weekGoal, planned: total)))
+                .font(.inter(.caption).monospacedDigit())
+                .foregroundStyle(Palette.muted)
             GoalProgressBar(planned: total.kcal, goal: weekGoal.kcal,
                             tolerancePercent: 0.05, kind: assessment.kind)
             HStack { GoalStatusChip(assessment: assessment); Spacer() }
@@ -1116,6 +1213,10 @@ struct PlannerView: View {
                     .multilineTextAlignment(.trailing)
             }
             Text(String(format: String(localized: "Objectif : %@"), macroLineText(dayGoal)))
+                .font(.inter(.caption).monospacedDigit())
+                .foregroundStyle(Palette.muted)
+            Text(String(format: String(localized: "Restant : %@"),
+                        remainingLineText(goal: dayGoal, planned: planned)))
                 .font(.inter(.caption).monospacedDigit())
                 .foregroundStyle(Palette.muted)
             GoalProgressBar(planned: planned.kcal, goal: dayGoal.kcal,
@@ -1168,6 +1269,10 @@ struct PlannerView: View {
             Text(String(format: String(localized: "Planifié : %@"), macroLineText(plannedMacros)))
                 .font(.inter(.caption, .medium).monospacedDigit())
                 .foregroundStyle(Palette.ink)
+            Text(String(format: String(localized: "Restant : %@"),
+                        remainingLineText(goal: mealGoal, planned: plannedMacros)))
+                .font(.inter(.caption).monospacedDigit())
+                .foregroundStyle(Palette.muted)
             HStack { GoalStatusChip(assessment: assessment); Spacer() }
             if planned != nil {
                 let problems = mealMacroProblems(planned: plannedMacros, goal: mealGoal)
@@ -1193,9 +1298,9 @@ struct PlannerView: View {
 
     @ViewBuilder
     func slotActions(day: Int, meal: Meal, planned: PlannedMeal) -> some View {
-        let leftovers = planner.isLeftovers(day: day, meal: meal)
+        let leftovers = planner.isLeftovers(day: day, meal: meal, activeMeals: activeMeals)
         HStack(spacing: 8) {
-            Button { planner.toggleLeftovers(day: day, meal: meal) } label: {
+            Button { planner.toggleLeftovers(day: day, meal: meal, activeMeals: activeMeals) } label: {
                 Text(leftovers ? "Restes" : "Je cuisine")
                     .font(.inter(.caption, .semibold))
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -1203,7 +1308,7 @@ struct PlannerView: View {
                     .foregroundStyle(Palette.ink)
             }.buttonStyle(.plain)
             if planned.kind == .recipe, canValidate(planned) {
-                Button("Modifier") {
+                Button("Modifier pour ce repas") {
                     if let occ = occurrence(for: planned, day: day, meal: meal) {
                         editingOccurrence = OccurrenceEdit(day: day, meal: meal, occurrence: occ)
                     }
@@ -1249,7 +1354,16 @@ struct PlannerView: View {
     func isValidated(day: Int, meal: Meal) -> Bool {
         let ids = planner.validatedIDs(day: day, meal: meal)
         guard !ids.isEmpty else { return false }
-        return ids.contains { id in store.entries.contains { $0.id == id } }
+        // L'entrée doit exister ET dater du jour planifié de cette
+        // semaine : une validation de la semaine précédente (ancienne
+        // clé non datée) ne bloque pas la nouvelle semaine.
+        let target = PlannerStore.date(for: day)
+        return ids.contains { id in
+            store.entries.contains {
+                $0.id == id && $0.meal == meal
+                    && Calendar.current.isDate($0.date, inSameDayAs: target)
+            }
+        }
     }
 
     @ViewBuilder
@@ -1300,8 +1414,8 @@ struct PlannerView: View {
     func validate(day: Int, meal: Meal, planned: PlannedMeal) {
         guard !isValidated(day: day, meal: meal), canValidate(planned) else { return }
         let base = PlannerStore.date(for: day)
-        let date = Calendar.current.date(byAdding: .hour,
-                                         value: Int(meal.typicalHour),
+        let date = Calendar.current.date(byAdding: .minute,
+                                         value: Int((meal.typicalHour * 60).rounded()),
                                          to: base) ?? base
         var entryIDs: [UUID] = []
         switch planned.kind {
@@ -1501,7 +1615,7 @@ struct PlannerView: View {
         for day in 0..<7 {
             for meal in activeMeals where includedInShopping(meal) {
                 guard let planned = effective(day: day, meal: meal),
-                      !planner.isLeftovers(day: day, meal: meal) else { continue }
+                      !planner.isLeftovers(day: day, meal: meal, activeMeals: activeMeals) else { continue }
                 out.append((day: day, meal: meal, planned: planned))
             }
         }
@@ -1604,7 +1718,11 @@ struct PlannerView: View {
             case .recipe:
                 let isLunchDinner = occurrence.meal == .lunch || occurrence.meal == .dinner
                 if isLunchDinner {
-                    let dedupKey = planned.recipeID?.uuidString ?? planned.title.lowercased()
+                    // Même recette deux fois en « Je cuisine » avec
+                    // des occurrences modifiées différentes : les deux
+                    // comptent. Contenu strictement identique : une fois.
+                    let dedupKey = (planned.recipeID?.uuidString ?? planned.title.lowercased())
+                        + "-" + PlannerStore.contentSignature(planned)
                     guard !seenLunchDinnerRecipes.contains(dedupKey) else { continue }
                     seenLunchDinnerRecipes.insert(dedupKey)
                 }
@@ -1648,9 +1766,10 @@ struct PlannerView: View {
             let bucket = buckets[key]!
             let display: String
             if let grams = bucket.grams {
+                // Grammes déjà agrégés sur toutes les occurrences :
+                // pas de « ×N » en plus, il laisserait croire que le
+                // total affiché est celui d'une seule occurrence.
                 display = "\(bucket.name) : \(gramsText(grams))"
-                    + (bucket.savedCount > 1 && bucket.savedCount == bucket.count
-                       ? " ×\(bucket.count)" : "")
             } else {
                 let base = bucket.fallback ?? bucket.name
                 display = bucket.count > 1 ? "\(base) ×\(bucket.count)" : base
@@ -1689,14 +1808,14 @@ struct PlannerView: View {
     var shoppingSection: some View {
         card {
             cardTitle(String(localized: "Liste de courses"))
-            if activeMeals.contains(.breakfast) && hasPlanned(.breakfast) {
+            if activeMeals.contains(.breakfast) {
                 Toggle("Inclure le petit déjeuner", isOn: Binding(
                     get: { planner.data.includeBreakfastShopping },
                     set: { planner.setIncludeBreakfastShopping($0) }))
                     .font(.inter(.body)).foregroundStyle(Palette.ink)
                     .tint(Palette.primary)
             }
-            if activeMeals.contains(.snack) && hasPlanned(.snack) {
+            if activeMeals.contains(.snack) {
                 Toggle("Inclure la collation", isOn: Binding(
                     get: { planner.data.includeSnackShopping },
                     set: { planner.setIncludeSnackShopping($0) }))
@@ -1728,6 +1847,8 @@ struct PlannerView: View {
                         }
                     }.buttonStyle(.plain)
                 }
+                Text("Coché = déjà acheté, non envoyé dans Rappels.")
+                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
                 if shoppingList.contains(where: { $0.checked }) {
                     Button("Tout décocher") { planner.clearChecked() }
                         .font(.inter(.subheadline, .semibold))
@@ -1758,7 +1879,15 @@ struct PlannerView: View {
             sendMessage = "Rien à envoyer : la liste est vide ou tout est déjà coché."
             return
         }
-        sendMessage = await ShoppingList.sendToReminders(lines: items.map { $0.display })
+        let result = await ShoppingList.sendToReminders(lines: items.map { $0.display })
+        sendMessage = result.message
+        if result.sent {
+            // Lignes envoyées cochées : un second tap ne recrée pas
+            // les mêmes rappels. Décocher réautorise un renvoi.
+            for item in items where !item.checked {
+                planner.toggleChecked(item.key)
+            }
+        }
     }
 }
 

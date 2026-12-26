@@ -200,13 +200,13 @@ struct MealsWidgetView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(NSLocalizedString("Repas du jour", comment: ""))
                     .font(.headline).foregroundStyle(WPalette.ink)
-                mealRow("sunrise.fill", NSLocalizedString("Petit déjeuner", comment: ""),
+                mealRow(s, "sunrise.fill", NSLocalizedString("Petit déjeuner", comment: ""),
                         s.breakfastKcal ?? 0, s.kcalGoal * 0.25, WPalette.amber)
-                mealRow("sun.max.fill", NSLocalizedString("Déjeuner", comment: ""),
+                mealRow(s, "sun.max.fill", NSLocalizedString("Déjeuner", comment: ""),
                         s.lunchKcal ?? 0, s.kcalGoal * 0.35, WPalette.primary)
-                mealRow("moon.fill", NSLocalizedString("Dîner", comment: ""),
+                mealRow(s, "moon.fill", NSLocalizedString("Dîner", comment: ""),
                         s.dinnerKcal ?? 0, s.kcalGoal * 0.30, WPalette.lavender)
-                mealRow("carrot.fill", NSLocalizedString("Collation", comment: ""),
+                mealRow(s, "carrot.fill", NSLocalizedString("Collation", comment: ""),
                         s.snackKcal ?? 0, s.kcalGoal * 0.10, WPalette.coral)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -215,7 +215,7 @@ struct MealsWidgetView: View {
         }
     }
 
-    func mealRow(_ icon: String, _ name: String, _ kcal: Double,
+    func mealRow(_ s: WidgetSnapshot, _ icon: String, _ name: String, _ kcal: Double,
                  _ suggested: Double, _ color: Color) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon).foregroundStyle(color).frame(width: 20)
@@ -245,13 +245,13 @@ struct MealShortcutsWidgetView: View {
                 // modèles plus petits, sans déborder.
                 let ring = min(68, max(48, (geo.size.height - 16) * 0.47))
                 HStack(spacing: 0) {
-                    mealColumn("sunrise.fill", "breakfast", s.breakfastKcal ?? 0,
+                    mealColumn(s, "sunrise.fill", "breakfast", s.breakfastKcal ?? 0,
                                s.kcalGoal * 0.25, WPalette.amber, ring: ring)
-                    mealColumn("sun.max.fill", "lunch", s.lunchKcal ?? 0,
+                    mealColumn(s, "sun.max.fill", "lunch", s.lunchKcal ?? 0,
                                s.kcalGoal * 0.35, WPalette.primary, ring: ring)
-                    mealColumn("moon.fill", "dinner", s.dinnerKcal ?? 0,
+                    mealColumn(s, "moon.fill", "dinner", s.dinnerKcal ?? 0,
                                s.kcalGoal * 0.30, WPalette.lavender, ring: ring)
-                    mealColumn("carrot.fill", "snack", s.snackKcal ?? 0,
+                    mealColumn(s, "carrot.fill", "snack", s.snackKcal ?? 0,
                                s.kcalGoal * 0.10, WPalette.coral, ring: ring)
                 }
                 .padding(.horizontal, 10)
@@ -263,7 +263,7 @@ struct MealShortcutsWidgetView: View {
         }
     }
 
-    func mealColumn(_ icon: String, _ meal: String, _ kcal: Double,
+    func mealColumn(_ s: WidgetSnapshot, _ icon: String, _ meal: String, _ kcal: Double,
                     _ suggested: Double, _ color: Color, ring: CGFloat) -> some View {
         Link(destination: URL(string: "assiette://add?meal=\(meal)")!) {
             VStack(spacing: 7) {

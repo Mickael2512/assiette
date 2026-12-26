@@ -337,3 +337,7 @@
 "%@ portions" = "%@ portions";
 "%lld aliment" = "%lld aliment";
 "Modifier pour ce repas" = "Modifier pour ce repas";
+"Planifier dans Semaine" = "Planifier dans Semaine";
+"Restant : %@" = "Restant : %@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "Coché = déjà acheté, non envoyé dans Rappels.";
+"Ajouter un repas" = "Ajouter un repas";

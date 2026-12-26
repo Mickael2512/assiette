@@ -337,3 +337,7 @@
 "%@ portions" = "%@ サービング";
 "%lld aliment" = "%lld 食品";
 "Modifier pour ce repas" = "この食事の内容を変更する";
+"Planifier dans Semaine" = "週に計画する";
+"Restant : %@" = "残り：%@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "チェック済み = 購入済み、リマインダーに送信されません。";
+"Ajouter un repas" = "食事を追加";

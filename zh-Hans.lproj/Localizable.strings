@@ -337,3 +337,7 @@
 "%@ portions" = "%@ 份";
 "%lld aliment" = "%lld 食品";
 "Modifier pour ce repas" = "修改此餐食";
+"Planifier dans Semaine" = "在周计划中安排";
+"Restant : %@" = "剩余：%@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "勾选 = 已购买，不发送到提醒事项。";
+"Ajouter un repas" = "添加一餐";

@@ -454,7 +454,7 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                     Button { modifyingRecipe = r } label: {
                         Label("Modifier pour ce repas", systemImage: "pencil")
-                            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                            .font(.inter(.caption, .semibold)).frame(minHeight: 44)
                     }
                     .buttonStyle(.plain).foregroundStyle(Palette.primary)
                     .accessibilityLabel("Modifier pour ce repas")

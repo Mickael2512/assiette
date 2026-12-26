@@ -50,6 +50,10 @@ struct PendingRecipe: Identifiable {
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    /// Planificateur partagé : Semaine et fiche Recettes (« Planifier
+    /// dans Semaine ») lisent/écrivent la même instance, jamais deux
+    /// copies qui s'écraseraient au premier enregistrement.
+    @StateObject private var planner = PlannerStore()
     @State private var pendingImport: PendingRecipe?
     @State private var pendingPaywall = false
     /// Onglet courant, en mémoire seulement : lancement à froid =
@@ -76,6 +80,7 @@ struct RootView: View {
             SettingsView().tag(4)
                 .tabItem { Label("Réglages", systemImage: "gearshape.fill") }
         }
+        .environmentObject(planner)
         .onAppear {
             checkPendingShare()
             // Corrections anonymes en attente : envoi opportuniste.

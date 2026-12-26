@@ -144,7 +144,13 @@ func foodWordsMatch(_ name: FoodNameWords, _ keyword: String) -> Bool {
     for i in name.words.indices where name.words[i] == first
         || name.words[i] == first + "s" {
         let tail = Array(name.words.dropFirst(i + 1).prefix(rest.count))
-        if tail == rest { return true }
+        // Pluriel simple sur chaque mot : « haricot vert » doit
+        // correspondre à « haricots verts », pas seulement au
+        // premier mot au pluriel.
+        if tail.count == rest.count,
+           zip(tail, rest).allSatisfy({ $0 == $1 || $0 == $1 + "s" }) {
+            return true
+        }
     }
     return false
 }
@@ -220,7 +226,9 @@ func foodWordsMatch(_ name: FoodNameWords, _ k: [String]) -> Bool {
     let rest = Array(k.dropFirst())
     for i in name.words.indices where name.words[i] == first
         || name.words[i] == first + "s" {
-        if Array(name.words.dropFirst(i + 1).prefix(rest.count)) == rest {
+        let tail = Array(name.words.dropFirst(i + 1).prefix(rest.count))
+        if tail.count == rest.count,
+           zip(tail, rest).allSatisfy({ $0 == $1 || $0 == $1 + "s" }) {
             return true
         }
     }

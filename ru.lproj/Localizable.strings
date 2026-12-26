@@ -337,3 +337,7 @@
 "%@ portions" = "%@ порций";
 "%lld aliment" = "%lld продовольствие";
 "Modifier pour ce repas" = "Изменить для этого блюда";
+"Planifier dans Semaine" = "Запланировать в Неделе";
+"Restant : %@" = "Осталось: %@";
+"Coché = déjà acheté, non envoyé dans Rappels." = "Отмечено = уже куплено, не отправляется в Напоминания.";
+"Ajouter un repas" = "Добавить приём пищи";

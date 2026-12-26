@@ -837,7 +837,9 @@ struct Entry: Codable, Identifiable {
         categories = try c.decodeIfPresent([String].self, forKey: .categories)
         portionGrams = try c.decodeIfPresent(Double.self, forKey: .portionGrams)
         info = try c.decodeIfPresent(FoodInfo.self, forKey: .info)
-        recipeOccurrence = try c.decodeIfPresent(RecipeOccurrence.self, forKey: .recipeOccurrence)
+        // Occurrence illisible (champ futur, corruption) : dégrader
+        // vers l'ancien éditeur plutôt que perdre l'entrée entière.
+        recipeOccurrence = (try? c.decodeIfPresent(RecipeOccurrence.self, forKey: .recipeOccurrence)) ?? nil
     }
 
     func encode(to encoder: Encoder) throws {
@@ -892,6 +894,42 @@ struct Recipe: Codable, Identifiable {
     var cooked = 0
     var lastCooked: Date?
     var created = Date()
+}
+
+extension Recipe {
+    enum CodingKeys: String, CodingKey {
+        case id, title, servings, ingredients, steps, m, image, imageFile
+        case url, category, isFavorite, prepMinutes, cookMinutes
+        case structuredIngredients, cooked, lastCooked, created
+    }
+
+    /// Décodage tolérant : ingrédients structurés illisibles =
+    /// recette conservée sans eux (repli lignes de texte), jamais
+    /// recette perdue. Anciennes recettes sans les champs récents
+    /// se chargent avec leurs défauts.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func opt<T: Decodable>(_ type: T.Type, _ key: CodingKeys) -> T? {
+            (try? c.decodeIfPresent(type, forKey: key)) ?? nil
+        }
+        id = opt(UUID.self, .id) ?? UUID()
+        title = try c.decode(String.self, forKey: .title)
+        servings = opt(Int.self, .servings) ?? 1
+        ingredients = opt([String].self, .ingredients) ?? []
+        steps = opt([String].self, .steps) ?? []
+        m = opt(Macros.self, .m) ?? Macros()
+        image = opt(Data.self, .image)
+        imageFile = opt(String.self, .imageFile)
+        url = opt(String.self, .url)
+        category = opt(String.self, .category)
+        isFavorite = opt(Bool.self, .isFavorite)
+        prepMinutes = opt(Int.self, .prepMinutes)
+        cookMinutes = opt(Int.self, .cookMinutes)
+        structuredIngredients = opt([RecipeIngredientSnapshot].self, .structuredIngredients)
+        cooked = opt(Int.self, .cooked) ?? 0
+        lastCooked = opt(Date.self, .lastCooked)
+        created = opt(Date.self, .created) ?? Date()
+    }
 }
 
 struct Cand: Identifiable {
@@ -957,6 +995,28 @@ struct SavedMealItem: Codable {
     /// au journal à chaque réajout. Optionnel, anciens repas types
     /// inchangés.
     var recipeOccurrence: RecipeOccurrence? = nil
+}
+
+extension SavedMealItem {
+    enum CodingKeys: String, CodingKey {
+        case name, detail, m, source, brand, categories, portionGrams, info, recipeOccurrence
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func opt<T: Decodable>(_ type: T.Type, _ key: CodingKeys) -> T? {
+            (try? c.decodeIfPresent(type, forKey: key)) ?? nil
+        }
+        name = try c.decode(String.self, forKey: .name)
+        detail = opt(String.self, .detail) ?? ""
+        m = opt(Macros.self, .m) ?? Macros()
+        source = opt(String.self, .source) ?? ""
+        brand = opt(String.self, .brand)
+        categories = opt([String].self, .categories)
+        portionGrams = opt(Double.self, .portionGrams)
+        info = opt(FoodInfo.self, .info)
+        recipeOccurrence = opt(RecipeOccurrence.self, .recipeOccurrence)
+    }
 }
 
 /// Un repas type, enregistré depuis un créneau du journal : il se réajoute
@@ -1271,7 +1331,10 @@ private struct LossyArray<Element: Decodable>: Decodable {
 
     /// Petit snapshot du jour pour le widget, dans le groupe d'apps.
     /// Silencieux si le groupe n'est pas accessible (LiveContainer).
-    private func writeWidgetSnapshot() {
+    /// Réécrit le snapshot widget (aussi appelé quand l'unité
+    /// d'énergie/portion change dans Réglages, pour que le widget
+    /// suive immédiatement).
+    func writeWidgetSnapshot() {
         guard let dir = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: "group.app.assiette.ios") else { return }
         let t = total(Date())
