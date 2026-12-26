@@ -119,10 +119,10 @@ struct HistoryView: View {
                     Section("Calories, 7 derniers jours") {
                         Chart {
                             ForEach(week) { w in
-                                BarMark(x: .value(String(localized: "Jour"), w.id, unit: .day), y: .value(Units.energy, Units.energyValue(w.kcal)))
+                                BarMark(x: .value("Jour", w.id, unit: .day), y: .value(LocalizedStringKey(Units.energy), Units.energyValue(w.kcal)))
                                     .foregroundStyle(w.kcal > store.goal.kcal ? Palette.amber : Palette.primary).cornerRadius(5)
                             }
-                            RuleMark(y: .value(String(localized: "Objectif"), Units.energyValue(store.goal.kcal))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Palette.muted)
+                            RuleMark(y: .value("Objectif", Units.energyValue(store.goal.kcal))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Palette.muted)
                         }
                         .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow).locale(Locale.current)) } }
                         .frame(height: 160)
@@ -155,10 +155,10 @@ struct HistoryView: View {
                             }
                         }
                         Chart(recentWeights) { w in
-                            LineMark(x: .value(String(localized: "Jour"), w.date, unit: .day), y: .value(Units.weight, Units.weightValue(w.kg)))
+                            LineMark(x: .value("Jour", w.date, unit: .day), y: .value(LocalizedStringKey(Units.weight), Units.weightValue(w.kg)))
                                 .interpolationMethod(.catmullRom)
                                 .foregroundStyle(Palette.teal)
-                            PointMark(x: .value(String(localized: "Jour"), w.date, unit: .day), y: .value(Units.weight, Units.weightValue(w.kg)))
+                            PointMark(x: .value("Jour", w.date, unit: .day), y: .value(LocalizedStringKey(Units.weight), Units.weightValue(w.kg)))
                                 .foregroundStyle(Palette.teal)
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
