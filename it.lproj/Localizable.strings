@@ -345,3 +345,11 @@
 "Détails" = "Dettagli";
 
 "Dans l’objectif" = "In obiettivo";
+
+"Petit déjeuner type" = "Colazione abituale";
+
+"Collation type" = "Spuntino abituale";
+
+"Aucun repas type" = "Nessun pasto abituale";
+
+"Modifier un jour seul ne change pas le repas type." = "Modificare un singolo giorno non cambia il pasto abituale.";

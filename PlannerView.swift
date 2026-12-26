@@ -864,10 +864,6 @@ struct PlannerView: View {
     @State private var picking: Slot?
     @State private var pickingHabit: HabitSlot?
     @State private var editingOccurrence: OccurrenceEdit?
-    /// Contenu d'habitude choisi mais pas encore appliqué, par repas.
-    @State private var habitDraftContent: [Meal: PlannedMeal] = [:]
-    /// Jours cochés pour l'habitude en cours d'édition, par repas.
-    @State private var habitDraftWeekdays: [Meal: [Int]] = [:]
     @State private var weekDetailsExpanded = false
     @State private var expandedDays: Set<Int> = []
     @State private var sendMessage: String?
@@ -932,6 +928,7 @@ struct PlannerView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     weekSummarySection
+                    habitsSection
                     if store.recipes.isEmpty && store.savedMeals.isEmpty {
                         card {
                             Text("Ajoutez d’abord des recettes dans l’onglet Recettes ou enregistrez un repas, puis revenez ici planifier votre semaine.")
@@ -949,7 +946,6 @@ struct PlannerView: View {
                             }
                         }
                     }
-                    habitsSection
                     shoppingSection
                 }
                 .padding(.horizontal, 16)
@@ -978,13 +974,23 @@ struct PlannerView: View {
             }
             .sheet(item: $pickingHabit) { habit in
                 PlannedContentPickerSheet(
-                    title: String(format: String(localized: "Habitude — %@"), habit.meal.title),
+                    title: habit.meal == .breakfast
+                        ? String(localized: "Petit déjeuner type")
+                        : String(localized: "Collation type"),
                     meal: habit.meal,
                     date: Date(),
                     canClear: false,
                     canRevert: false,
                     revertLabel: String(localized: "Revenir au plan d’origine"),
-                    onPick: { content in habitDraftContent[habit.meal] = content },
+                    onPick: { content in
+                        // Application immédiate : pas de brouillon ni de
+                        // bouton Appliquer sur la carte. Jours existants
+                        // conservés, aucun jour pré-coché au premier choix.
+                        planner.applyTemplate(
+                            PlannedTemplate(content: content,
+                                            weekdays: planner.template(for: habit.meal)?.weekdays ?? []),
+                            for: habit.meal)
+                    },
                     onClear: {},
                     onRevert: {})
             }
@@ -1614,57 +1620,77 @@ struct PlannerView: View {
 
     // MARK: Habitudes petit déjeuner / collation
 
+    /// Carte « Repas types » juste sous le résumé semaine, avant les
+    /// jours : c'est là qu'on choisit le petit déjeuner / la collation
+    /// qui pré-remplit la semaine. Compacte : deux lignes avant choix,
+    /// jours seulement après un choix, application immédiate.
     @ViewBuilder
     var habitsSection: some View {
         let habitMeals = [Meal.breakfast, Meal.snack].filter { activeMeals.contains($0) }
         if !habitMeals.isEmpty {
-            card {
-                cardTitle(String(localized: "Habitudes"))
+            card(spacing: 8, padding: 16) {
+                cardTitle(String(localized: "Repas types"))
                 ForEach(habitMeals) { meal in
                     habitRow(meal: meal)
                 }
-                Text("Une habitude remplit les jours choisis. Choisir autre chose, modifier ou retirer un jour précis crée une exception pour ce jour seulement, sans changer l’habitude ni les autres jours.")
+                Text("Modifier un jour seul ne change pas le repas type.")
                     .font(.inter(.caption)).foregroundStyle(Palette.muted)
             }
         }
     }
 
     func habitWeekdays(for meal: Meal) -> [Int] {
-        habitDraftWeekdays[meal] ?? planner.template(for: meal)?.weekdays ?? [0, 1, 2, 3, 4]
+        planner.template(for: meal)?.weekdays ?? []
     }
 
+    /// Cocher/décocher un jour applique immédiatement le
+    /// pré-remplissage, sans bouton de confirmation.
     func toggleHabitWeekday(_ day: Int, for meal: Meal) {
-        var days = habitWeekdays(for: meal)
+        guard let template = planner.template(for: meal) else { return }
+        var days = template.weekdays
         if days.contains(day) {
             days.removeAll { $0 == day }
         } else {
             days.append(day)
         }
-        habitDraftWeekdays[meal] = days.sorted()
+        planner.applyTemplate(PlannedTemplate(content: template.content,
+                                              weekdays: days.sorted()),
+                              for: meal)
     }
 
     @ViewBuilder
     func habitRow(meal: Meal) -> some View {
         let template = planner.template(for: meal)
-        let draft = habitDraftContent[meal]
-        let content = draft ?? template?.content
+        let content = template?.content
         let weekdays = habitWeekdays(for: meal)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
                 mealPastille(meal)
-                Text(meal.title)
+                Text(meal == .breakfast
+                     ? String(localized: "Petit déjeuner type")
+                     : String(localized: "Collation type"))
                     .font(.inter(.body, .medium))
                     .foregroundStyle(Palette.ink)
-                if draft != nil {
-                    Text("À appliquer")
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                Button { pickingHabit = HabitSlot(meal: meal) } label: {
+                    Text(content == nil ? "Choisir" : "Modifier")
                         .font(.inter(.caption, .semibold))
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Palette.amber.opacity(0.16), in: Capsule())
+                        .lineLimit(1)
+                        .padding(.horizontal, 10).frame(minHeight: 32)
+                        .background(Palette.primary.opacity(0.14), in: Capsule())
                         .foregroundStyle(Palette.ink)
                 }
-                Spacer()
-                if content == nil {
-                    Text("Aucune habitude").foregroundStyle(Palette.muted)
+                .buttonStyle(.plain)
+                if content != nil {
+                    Button { removeHabit(meal: meal) } label: {
+                        Image(systemName: "trash")
+                            .font(.inter(.caption, .semibold))
+                            .foregroundStyle(Palette.coral)
+                            .frame(width: 32, height: 32)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Retirer")
                 }
             }
             if let content {
@@ -1674,75 +1700,38 @@ struct PlannerView: View {
                     .lineLimit(1).truncationMode(.tail)
                     .padding(.leading, 36)
                 Text(macroLineText(content.macros))
-                    .font(.inter(.caption).monospacedDigit())
+                    .font(.inter(.footnote).monospacedDigit())
                     .foregroundStyle(Palette.muted)
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.leading, 36)
-            }
-            HStack(spacing: 6) {
-                ForEach(0..<7, id: \.self) { day in
-                    let selected = weekdays.contains(day)
-                    Button { toggleHabitWeekday(day, for: meal) } label: {
-                        Text(frDate(PlannerStore.date(for: day), "EEEEE"))
-                            .font(.inter(.caption, .semibold))
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: 34, height: 30)
-                            .background(selected ? Palette.primary.opacity(0.16)
-                                                 : Palette.muted.opacity(0.12),
-                                        in: Capsule())
-                            .overlay(Capsule().stroke(selected ? Palette.primary
-                                                               : Palette.ink.opacity(0.08),
-                                                      lineWidth: selected ? 1.5 : 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(frDate(PlannerStore.date(for: day), "EEEE"))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            HStack(spacing: 12) {
-                Button { pickingHabit = HabitSlot(meal: meal) } label: {
-                    Text(content == nil ? "Choisir" : "Modifier l’habitude")
-                }
-                .font(.inter(.subheadline, .semibold))
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.ink)
-                Button("Appliquer") { applyHabit(meal: meal) }
-                    .font(.inter(.subheadline, .semibold))
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
-                    .disabled(content == nil || weekdays.isEmpty)
-                    .opacity(content == nil || weekdays.isEmpty ? 0.4 : 1)
-                Spacer()
-                if template != nil || draft != nil {
-                    Button { removeHabit(meal: meal) } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "trash").foregroundStyle(Palette.coral)
-                            Text("Retirer l’habitude").foregroundStyle(Palette.ink)
+                HStack(spacing: 6) {
+                    ForEach(0..<7, id: \.self) { day in
+                        let selected = weekdays.contains(day)
+                        Button { toggleHabitWeekday(day, for: meal) } label: {
+                            Text(frDate(PlannerStore.date(for: day), "EEEEE"))
+                                .font(.inter(.caption, .semibold))
+                                .foregroundStyle(Palette.ink)
+                                .frame(width: 34, height: 30)
+                                .background(selected ? Palette.primary.opacity(0.16)
+                                                     : Palette.muted.opacity(0.12),
+                                            in: Capsule())
+                                .overlay(Capsule().stroke(selected ? Palette.primary
+                                                                   : Palette.ink.opacity(0.08),
+                                                          lineWidth: selected ? 1.5 : 1))
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(frDate(PlannerStore.date(for: day), "EEEE"))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                    .font(.inter(.subheadline))
-                    .buttonStyle(.plain)
                 }
+                .padding(.leading, 36)
             }
-            Text("Appliquer remplace les exceptions des jours choisis seulement.")
-                .font(.inter(.caption)).foregroundStyle(Palette.muted)
         }
         .padding(.vertical, 2)
     }
 
-    func applyHabit(meal: Meal) {
-        guard let content = habitDraftContent[meal] ?? planner.template(for: meal)?.content,
-              !habitWeekdays(for: meal).isEmpty else { return }
-        planner.applyTemplate(PlannedTemplate(content: content, weekdays: habitWeekdays(for: meal)),
-                              for: meal)
-        habitDraftContent[meal] = nil
-        habitDraftWeekdays[meal] = nil
-    }
-
     func removeHabit(meal: Meal) {
         planner.removeTemplate(for: meal)
-        habitDraftContent[meal] = nil
-        habitDraftWeekdays[meal] = nil
     }
 
     // MARK: Liste de courses

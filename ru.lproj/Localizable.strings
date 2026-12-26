@@ -345,3 +345,11 @@
 "Détails" = "Подробнее";
 
 "Dans l’objectif" = "В цели";
+
+"Petit déjeuner type" = "Обычный завтрак";
+
+"Collation type" = "Обычный перекус";
+
+"Aucun repas type" = "Нет обычного приёма пищи";
+
+"Modifier un jour seul ne change pas le repas type." = "Изменение одного дня не меняет обычный приём пищи.";

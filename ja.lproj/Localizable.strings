@@ -345,3 +345,11 @@
 "Détails" = "詳細";
 
 "Dans l’objectif" = "目標内";
+
+"Petit déjeuner type" = "いつもの朝食";
+
+"Collation type" = "いつもの間食";
+
+"Aucun repas type" = "いつもの食事なし";
+
+"Modifier un jour seul ne change pas le repas type." = "1日だけ変更しても、いつもの食事は変わりません。";

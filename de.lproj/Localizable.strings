@@ -345,3 +345,11 @@
 "Détails" = "Details";
 
 "Dans l’objectif" = "Im Ziel";
+
+"Petit déjeuner type" = "Typisches Frühstück";
+
+"Collation type" = "Typischer Snack";
+
+"Aucun repas type" = "Keine typische Mahlzeit";
+
+"Modifier un jour seul ne change pas le repas type." = "Einen einzelnen Tag zu ändern, ändert die typische Mahlzeit nicht.";

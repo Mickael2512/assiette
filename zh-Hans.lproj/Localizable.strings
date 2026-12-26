@@ -345,3 +345,11 @@
 "Détails" = "详情";
 
 "Dans l’objectif" = "达标";
+
+"Petit déjeuner type" = "固定早餐";
+
+"Collation type" = "固定加餐";
+
+"Aucun repas type" = "未设置固定餐";
+
+"Modifier un jour seul ne change pas le repas type." = "只修改某一天不会改变固定餐。";
