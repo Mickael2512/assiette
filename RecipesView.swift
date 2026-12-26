@@ -1600,7 +1600,7 @@ struct StructuredIngredientPickerView: View {
 
     /// Quantité de l'aliment choisi : unité logique, grammes
     /// toujours affichés, macros recalculées en direct.
-    @ViewBuilder func quantitySection(_ candidate: StructuredPickCandidate) -> some View {
+    @ViewBuilder fileprivate func quantitySection(_ candidate: StructuredPickCandidate) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 2) {
                 Text(candidate.name).font(.inter(.headline))
@@ -1658,7 +1658,7 @@ struct StructuredIngredientPickerView: View {
         }
     }
 
-    func units(for candidate: StructuredPickCandidate) -> [PortionUnit] {
+    fileprivate func units(for candidate: StructuredPickCandidate) -> [PortionUnit] {
         var list = availableUnits(for: candidate.name,
                                   portionGrams: candidate.portionGrams,
                                   brand: candidate.brand,
@@ -1667,23 +1667,23 @@ struct StructuredIngredientPickerView: View {
         return list
     }
 
-    func gramsPerUnit(for candidate: StructuredPickCandidate, unit: PortionUnit) -> Double? {
+    fileprivate func candidateGramsPerUnit(for candidate: StructuredPickCandidate, unit: PortionUnit) -> Double? {
         if unit == .portion { return candidate.portionGrams }
         return gramsPerUnit(unit, foodName: candidate.name,
                             brand: candidate.brand, categories: candidate.categories)
     }
 
-    func grams(for candidate: StructuredPickCandidate) -> Double {
+    fileprivate func grams(for candidate: StructuredPickCandidate) -> Double {
         if unit == .gramme { return qty }
-        guard let gpu = gramsPerUnit(for: candidate, unit: unit), gpu > 0 else { return qty }
+        guard let gpu = candidateGramsPerUnit(for: candidate, unit: unit), gpu > 0 else { return qty }
         return qty * gpu
     }
 
-    func previewMacros(_ candidate: StructuredPickCandidate) -> Macros {
+    fileprivate func previewMacros(_ candidate: StructuredPickCandidate) -> Macros {
         candidate.per100?.scaled(grams(for: candidate) / 100) ?? Macros()
     }
 
-    func select(_ candidate: StructuredPickCandidate) {
+    fileprivate func select(_ candidate: StructuredPickCandidate) {
         picked = candidate
         errorText = ""
         if candidate.per100 == nil {
@@ -1707,16 +1707,16 @@ struct StructuredIngredientPickerView: View {
     }
 
     /// Changer d'unité convertit à poids constant, grammes inchangés.
-    func switchUnit(to newUnit: PortionUnit, candidate: StructuredPickCandidate) {
+    fileprivate func switchUnit(to newUnit: PortionUnit, candidate: StructuredPickCandidate) {
         guard newUnit != unit else { return }
         let currentGrams = grams(for: candidate)
-        guard let gpu = gramsPerUnit(for: candidate, unit: newUnit), gpu > 0 else { return }
+        guard let gpu = candidateGramsPerUnit(for: candidate, unit: newUnit), gpu > 0 else { return }
         unit = newUnit
         qty = min(max(currentGrams / gpu, newUnit.range.lowerBound), newUnit.range.upperBound)
         qtyText = formatQty(qty)
     }
 
-    func confirm(_ candidate: StructuredPickCandidate) {
+    fileprivate func confirm(_ candidate: StructuredPickCandidate) {
         let displayName = (!candidate.brand.isEmpty
                            && !candidate.name.localizedCaseInsensitiveContains(candidate.brand))
             ? "\(candidate.name) · \(candidate.brand)" : candidate.name

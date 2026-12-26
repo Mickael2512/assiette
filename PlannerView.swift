@@ -53,12 +53,12 @@ enum ShoppingList {
         let eventStore = EKEventStore()
         let status = EKEventStore.authorizationStatus(for: .reminder)
         if status == .denied || status == .restricted {
-            return (String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone."), false)
+            return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
         }
         do {
             let granted = try await eventStore.requestFullAccessToReminders()
             guard granted else {
-                return (String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone."), false)
+                return String(localized: "Autorisez l'accès aux rappels dans Réglages de l'iPhone.")
             }
             if let existing = availableLists(eventStore).first(where: {
                 $0.title.trimmingCharacters(in: .whitespaces).localizedCaseInsensitiveCompare("Courses") == .orderedSame
