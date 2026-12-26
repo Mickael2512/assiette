@@ -1,5 +1,5 @@
 import SwiftUI
-// relance build traductions DeepL (file macOS)
+// relance build correctifs 329 (runner macOS non assigne, run 330 annule en file)
 import EventKit
 
 /// Envoi d'une liste de courses vers l'app Rappels. Destination :
