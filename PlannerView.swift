@@ -1,5 +1,5 @@
 import SwiftUI
-// relance build correctifs 329 (runner macOS non assigne, run 330 annule en file)
+// relance build Repas types (run 333 annule en file sans runner macOS, 15m01)
 import EventKit
 
 /// Envoi d'une liste de courses vers l'app Rappels. Destination :
