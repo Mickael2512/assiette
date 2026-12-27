@@ -414,8 +414,9 @@ struct RecipeDetail: View {
 
 
 /// Planification d'une recette depuis sa fiche : jour de la
-/// semaine en cours, repas actif (Répartition des calories),
-/// portions, avec « Modifier pour ce repas » avant de planifier.
+/// semaine en cours, déjeuner ou dîner seulement (Semaine ne
+/// planifie que les plats), portions, avec « Modifier pour ce
+/// repas » avant de planifier.
 /// Pose une exception pour ce seul jour dans le planificateur
 /// partagé ; la recette de base n'est jamais modifiée et le
 /// planifié ne compte au journal qu'après « J'ai mangé ça ».
@@ -437,7 +438,9 @@ struct RecipePlanSheet: View {
         _portions = State(initialValue: min(max(initialPortions, 0.25), 10))
     }
 
-    var activeMeals: [Meal] { MealPlan.activeMeals(fasting: store.fasting) }
+    /// Semaine : déjeuner et dîner seulement, indépendamment de
+    /// Répartition des calories.
+    let plannedMeals: [Meal] = [.lunch, .dinner]
 
     var body: some View {
         NavigationStack {
@@ -457,7 +460,7 @@ struct RecipePlanSheet: View {
                 }
                 Section("Repas") {
                     Picker("Repas", selection: $meal) {
-                        ForEach(activeMeals) { m in Text(m.title).tag(m) }
+                        ForEach(plannedMeals) { m in Text(m.title).tag(m) }
                     }.pickerStyle(.segmented).labelsHidden()
                     Stepper(value: $portions, in: 0.25...10, step: 0.25) {
                         Text(portions == 1 ? "1 portion"
@@ -480,11 +483,6 @@ struct RecipePlanSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
-                }
-            }
-            .onAppear {
-                if !activeMeals.contains(meal), let first = activeMeals.first {
-                    meal = first
                 }
             }
             .sheet(isPresented: $modifying) {

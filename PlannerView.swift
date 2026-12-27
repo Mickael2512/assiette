@@ -1,5 +1,4 @@
 import SwiftUI
-// relance build Repas types 2 (runs 333/334 annules en file sans runner macOS)
 import EventKit
 
 /// Envoi d'une liste de courses vers l'app Rappels. Destination :
@@ -107,15 +106,17 @@ enum ShoppingList {
     }
 }
 
-/// Plan de la semaine (lundi-dimanche) : chaque repas actif du plan de
-/// repas peut recevoir une recette ou un repas enregistré, avec objectif,
-/// planifié et restant par repas, habitudes récurrentes pour le petit
-/// déjeuner et la collation, validation « J'ai mangé ça » vers le journal
-/// et liste de courses qui en découle.
+/// Plan de la semaine (lundi-dimanche) : déjeuner et dîner seulement,
+/// pour planifier les plats et la liste de courses. Aucune simulation
+/// calories/macros/objectifs ici : elle vit dans l'Accueil, et le petit
+/// déjeuner / la collation n'apparaissent pas dans Semaine.
+/// Validation « J'ai mangé ça » vers le journal et courses qui en découlent.
 /// Persisté dans Documents/planner.json (indépendant de assiette.json).
 /// Les anciens plans déjeuner/dîner (`days`) sont lus tels quels et
 /// restent la base tant qu'aucune exception ne les remplace : aucune
-/// donnée existante n'est réécrite ni supprimée par la migration.
+/// donnée existante n'est réécrite ni supprimée. D'anciennes données
+/// petit déjeuner/collation éventuelles restent dans le fichier pour
+/// compatibilité, ignorées par cet écran et par les courses.
 struct PlannerSlot: Codable {
     var lunch: UUID?
     var dinner: UUID?
@@ -134,8 +135,8 @@ struct PlannerSlot: Codable {
 enum PlannedMealKind: String, Codable {
     case recipe
     case savedMeal
-    /// Exception explicite « rien ce jour-là » : elle masque l'habitude
-    /// et l'ancien plan pour ce seul jour, sans les supprimer.
+    /// Exception explicite « rien ce jour-là » : elle masque l'ancien
+    /// plan pour ce seul jour, sans le supprimer.
     case cleared
 }
 
@@ -223,8 +224,9 @@ struct PlannedMeal: Codable {
     }
 }
 
-/// Habitude récurrente pour un repas (petit déjeuner ou collation) :
-/// un contenu et les jours de semaine où il s'applique (0 = lundi).
+/// Ancien repas type récurrent (petit déjeuner/collation), conservé
+/// uniquement pour décoder et réécrire les fichiers planner existants
+/// sans perte. Semaine ne l'affiche plus et les courses l'ignorent.
 struct PlannedTemplate: Codable {
     var content: PlannedMeal
     var weekdays: [Int]
@@ -267,16 +269,15 @@ struct PlannerData: Codable {
     var servings: [String: Int] = [:]
     /// Exceptions explicites par emplacement « jour-meal »
     /// (jour 0 = lundi), y compris les emplacements effacés
-    /// (`kind == .cleared`). Une exception prime sur l'habitude et
-    /// sur l'ancien plan, pour ce seul jour.
+    /// (`kind == .cleared`). Une exception prime sur l'ancien plan,
+    /// pour ce seul jour.
     var planned: [String: PlannedMeal] = [:]
-    /// Habitudes récurrentes par repas, clé = meal (« breakfast »…).
+    /// Anciens modèles récurrents par repas : compatibilité fichier
+    /// seulement, ignorés par Semaine et les courses.
     var templates: [String: PlannedTemplate] = [:]
-    /// Inclure le petit déjeuner planifié dans les courses.
-    /// Désactivé par défaut : la programmation et les objectifs
-    /// restent inchangés, seuls les ingrédients sont absents.
+    /// Anciens interrupteurs courses petit déjeuner/collation :
+    /// compatibilité fichier seulement, plus aucun effet.
     var includeBreakfastShopping: Bool = false
-    /// Inclure la collation planifiée dans les courses.
     var includeSnackShopping: Bool = false
     /// Entrées du journal créées par « J'ai mangé ça », par
     /// emplacement « jour-meal » : sert à ne pas ajouter deux fois
@@ -361,7 +362,7 @@ final class PlannerStore: ObservableObject {
     static func slotKey(day: Int, meal: Meal) -> String { "\(day)-\(meal.rawValue)" }
 
     /// Clé de validation datée par semaine (lundi ISO + emplacement) :
-    /// la même habitude la semaine suivante n'est pas « déjà ajoutée »
+    /// le même plat la semaine suivante n'est pas « déjà ajouté »
     /// parce que l'entrée de la semaine précédente existe encore.
     static func validatedKey(day: Int, meal: Meal) -> String {
         let f = DateFormatter()
@@ -395,7 +396,7 @@ final class PlannerStore: ObservableObject {
         save()
     }
 
-    // MARK: Exceptions et habitudes
+    // MARK: Exceptions par jour
 
     /// Exception explicite pour cet emplacement, si elle existe
     /// (y compris une exception effacée).
@@ -412,7 +413,6 @@ final class PlannerStore: ObservableObject {
         // repas » puis Enregistrer sans changement) ne doit pas faire
         // réapparaître « J'ai mangé ça » et créer un doublon journal.
         let previous = data.planned[key]
-            ?? template(for: meal).flatMap { $0.weekdays.contains(day) ? $0.content : nil }
         data.planned[key] = content
         if !Self.sameContent(previous, content) {
             clearValidated(day: day, meal: meal)
@@ -424,55 +424,18 @@ final class PlannerStore: ObservableObject {
     }
 
     /// Retire le contenu planifié de ce jour : exception effacée,
-    /// l'habitude et l'ancien plan restent intacts pour les autres jours.
+    /// l'ancien plan reste intact pour les autres jours.
     func clearSlot(day: Int, meal: Meal) {
         setException(.cleared, day: day, meal: meal)
     }
 
-    /// Supprime l'exception : l'emplacement retombe sur l'habitude
-    /// du jour, sinon sur l'ancien plan déjeuner/dîner.
+    /// Supprime l'exception : l'emplacement retombe sur l'ancien
+    /// plan déjeuner/dîner.
     func removeException(day: Int, meal: Meal) {
         let key = Self.slotKey(day: day, meal: meal)
         data.planned[key] = nil
         clearValidated(day: day, meal: meal)
         data.leftovers[key] = nil
-        save()
-    }
-
-    func template(for meal: Meal) -> PlannedTemplate? {
-        data.templates[meal.rawValue]
-    }
-
-    /// Applique une habitude : elle remplace les exceptions des
-    /// seuls jours choisis (ces jours suivent l'habitude), les
-    /// exceptions des autres jours sont conservées. Les validations
-    /// des emplacements dont le contenu change sont réinitialisées.
-    func applyTemplate(_ template: PlannedTemplate, for meal: Meal) {
-        let previous = data.templates[meal.rawValue]
-        let contentChanged = !Self.sameContent(previous?.content, template.content)
-        data.templates[meal.rawValue] = template
-        for day in 0..<7 {
-            let key = Self.slotKey(day: day, meal: meal)
-            if template.weekdays.contains(day) {
-                if let exception = data.planned[key] {
-                    data.planned[key] = nil
-                    if !Self.sameContent(exception, template.content) {
-                        clearValidated(day: day, meal: meal)
-                        data.leftovers[key] = nil
-                    }
-                } else if contentChanged || previous == nil
-                            || !(previous?.weekdays.contains(day) ?? false) {
-                    // Nouveau contenu d'habitude, ou jour qui passe de
-                    // « rien / ancien plan » à l'habitude.
-                    clearValidated(day: day, meal: meal)
-                    data.leftovers[key] = nil
-                }
-            } else if previous?.weekdays.contains(day) == true, data.planned[key] == nil {
-                // Le jour sort de l'habitude : son contenu change.
-                clearValidated(day: day, meal: meal)
-                data.leftovers[key] = nil
-            }
-        }
         save()
     }
 
@@ -495,22 +458,6 @@ final class PlannerStore: ObservableObject {
         return data.base64EncodedString()
     }
 
-    /// Retire l'habitude : les exceptions déjà posées restent,
-    /// les jours qui suivaient l'habitude redeviennent libres
-    /// (ou reviennent à l'ancien plan pour déjeuner/dîner).
-    func removeTemplate(for meal: Meal) {
-        guard let previous = data.templates[meal.rawValue] else { return }
-        data.templates[meal.rawValue] = nil
-        for day in previous.weekdays {
-            let key = Self.slotKey(day: day, meal: meal)
-            if data.planned[key] == nil {
-                clearValidated(day: day, meal: meal)
-                data.leftovers[key] = nil
-            }
-        }
-        save()
-    }
-
     // MARK: Validation « J'ai mangé ça »
 
     func validatedIDs(day: Int, meal: Meal) -> [UUID] {
@@ -526,18 +473,6 @@ final class PlannerStore: ObservableObject {
     func markValidated(day: Int, meal: Meal, entryIDs: [UUID]) {
         data.validatedEntryIDs[Self.validatedKey(day: day, meal: meal)] = entryIDs
         data.validatedEntryIDs[Self.slotKey(day: day, meal: meal)] = nil
-        save()
-    }
-
-    // MARK: Courses petit déjeuner / collation
-
-    func setIncludeBreakfastShopping(_ on: Bool) {
-        data.includeBreakfastShopping = on
-        save()
-    }
-
-    func setIncludeSnackShopping(_ on: Bool) {
-        data.includeSnackShopping = on
         save()
     }
 
@@ -558,29 +493,23 @@ final class PlannerStore: ObservableObject {
             return content.title.isEmpty ? nil : "titre-\(content.title.lowercased())-\(signature)"
         }
         if let e = exception(day: day, meal: meal) { return key(of: e) }
-        if let t = template(for: meal), t.weekdays.contains(day) { return key(of: t.content) }
         if let id = recipeID(day: day, meal: meal) { return "recette-\(id.uuidString)" }
         return nil
     }
 
     /// Vrai si l'emplacement est en mode Restes : choix manuel, sinon
-    /// automatique. Déjeuner/dîner : première occurrence du même
-    /// contenu dans la semaine = Je cuisine, suivantes = Restes
-    /// (comportement historique). Petit déjeuner/collation : chaque
-    /// occurrence est « Je cuisine » par défaut, car le repas est
-    /// consommé chaque jour ; bascule manuelle en Restes possible.
+    /// automatique. Première occurrence du même contenu dans la
+    /// semaine = Je cuisine, suivantes = Restes (comportement
+    /// historique déjeuner/dîner).
     func isLeftovers(day: Int, meal: Meal,
-                     activeMeals: [Meal] = [.lunch, .dinner]) -> Bool {
+                     plannedMeals: [Meal] = [.lunch, .dinner]) -> Bool {
         if let manual = data.leftovers[Self.slotKey(day: day, meal: meal)] { return manual }
-        if meal == .breakfast || meal == .snack { return false }
         guard let key = contentKey(day: day, meal: meal) else { return false }
-        // Première occurrence du même contenu parmi les repas
-        // ACTIFS seulement (un déjeuner désactivé ne met pas le
-        // dîner en Restes), en sautant les occurrences mises
-        // manuellement en Restes : il reste toujours un
-        // « Je cuisine » qui génère les courses.
+        // Première occurrence du même contenu parmi déjeuner/dîner,
+        // en sautant les occurrences mises manuellement en Restes :
+        // il reste toujours un « Je cuisine » qui génère les courses.
         for d in 0..<7 {
-            for m in [Meal.lunch, Meal.dinner] where activeMeals.contains(m) {
+            for m in [Meal.lunch, Meal.dinner] where plannedMeals.contains(m) {
                 guard contentKey(day: d, meal: m) == key else { continue }
                 if data.leftovers[Self.slotKey(day: d, meal: m)] == true { continue }
                 return !(d == day && m == meal)
@@ -589,9 +518,9 @@ final class PlannerStore: ObservableObject {
         return false
     }
 
-    func toggleLeftovers(day: Int, meal: Meal, activeMeals: [Meal] = [.lunch, .dinner]) {
+    func toggleLeftovers(day: Int, meal: Meal, plannedMeals: [Meal] = [.lunch, .dinner]) {
         data.leftovers[Self.slotKey(day: day, meal: meal)] =
-            !isLeftovers(day: day, meal: meal, activeMeals: activeMeals)
+            !isLeftovers(day: day, meal: meal, plannedMeals: plannedMeals)
         save()
     }
 
@@ -619,12 +548,6 @@ struct Slot: Identifiable, Hashable {
     var id: String { "\(day)-\(meal.rawValue)" }
 }
 
-/// Choix du contenu d'une habitude pour un repas.
-struct HabitSlot: Identifiable {
-    let meal: Meal
-    var id: String { meal.rawValue }
-}
-
 /// Édition de la recette planifiée d'un emplacement : l'éditeur
 /// travaille sur une copie indépendante, l'enregistrement pose une
 /// exception pour ce seul jour.
@@ -644,152 +567,7 @@ struct ShoppingItem {
 }
 
 
-/// État d'un indicateur d'objectif. Jamais porté par la couleur
-/// seule : chaque état a son icône, son libellé et son écart chiffré.
-/// Jetons de la charte uniquement : dans l'objectif = primary,
-/// manque = amber, au-dessus = coral, à compléter = neutre muted.
-enum GoalStatusKind {
-    case incomplete
-    case inGoal
-    case missing
-    case above
-
-    var token: Color {
-        switch self {
-        case .incomplete: return Palette.muted
-        case .inGoal: return Palette.primary
-        case .missing: return Palette.amber
-        case .above: return Palette.coral
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .incomplete: return "circle.dashed"
-        case .inGoal: return "checkmark.circle.fill"
-        case .missing: return "arrow.down.circle.fill"
-        case .above: return "arrow.up.circle.fill"
-        }
-    }
-}
-
-/// Verdict chiffré d'un indicateur : état + libellé complet
-/// (« Il manque 7 g », « 9 g au-dessus », « Dans l'objectif · écart 30 kcal »).
-struct GoalAssessment {
-    let kind: GoalStatusKind
-    let label: String
-}
-
-/// Chip de statut : fond pastel du jeton (14 % sur blanc), texte
-/// toujours encre, icône dans le jeton. `identityColor` ajoute une
-/// pastille d'identité macro (protéines corail, lipides ambre,
-/// glucides sarcelle) sans la confondre avec la couleur de statut.
-struct GoalStatusChip: View {
-    let assessment: GoalAssessment
-    var identityColor: Color? = nil
-
-    var body: some View {
-        HStack(spacing: 5) {
-            if let identityColor {
-                Circle().fill(identityColor).frame(width: 8, height: 8)
-            }
-            Image(systemName: assessment.kind.icon)
-                .font(.inter(.caption, .semibold))
-                .foregroundStyle(assessment.kind.token)
-            Text(assessment.label)
-                .font(.inter(.caption, .semibold).monospacedDigit())
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1).minimumScaleFactor(0.85)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(assessment.kind.token.opacity(0.14), in: Capsule())
-    }
-}
-
-/// Mini-chip d'écart compacte : point d'identité macro éventuel,
-/// texte court signé (« +63 kcal », « P −6 g »), fond pastel du
-/// statut, texte encre. Plusieurs tiennent sur une ligne.
-struct MiniDeltaChip: View {
-    let kind: GoalStatusKind
-    let label: String
-    var identityColor: Color? = nil
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let identityColor {
-                Circle().fill(identityColor).frame(width: 7, height: 7)
-            }
-            Image(systemName: kind.icon)
-                .font(.inter(.caption2, .semibold))
-                .foregroundStyle(kind.token)
-            Text(label)
-                .font(.inter(.caption, .semibold).monospacedDigit())
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(kind.token.opacity(0.14), in: Capsule())
-    }
-}
-
-/// Petite barre de progression avec zone cible visible : piste
-/// encre à 8 %, zone cible primary pastel entre objectif − tolérance
-/// et objectif + tolérance, remplissage dans le jeton du statut,
-/// marqueur cible net en encre. Aucun texte sur la barre.
-struct GoalProgressBar: View {
-    let planned: Double
-    let goal: Double
-    let tolerancePercent: Double
-    let kind: GoalStatusKind
-
-    var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let upper = max(goal * (1 + tolerancePercent) * 1.15, planned * 1.05, 1)
-            // Ratios Double convertis explicitement : CGFloat * Double
-            // (variable) n'est pas un opérateur valide.
-            let zoneStart = width * CGFloat(min(max(goal * (1 - tolerancePercent) / upper, 0), 1))
-            let zoneEnd = width * CGFloat(min(max(goal * (1 + tolerancePercent) / upper, 0), 1))
-            let fillEnd = width * CGFloat(min(max(planned / upper, 0), 1))
-            let markerX = width * CGFloat(min(max(goal / upper, 0), 1))
-            ZStack(alignment: .leading) {
-                Capsule().fill(Palette.ink.opacity(0.08)).frame(height: 8)
-                Capsule().fill(Palette.primary.opacity(0.16))
-                    .frame(width: max(zoneEnd - zoneStart, 0), height: 8)
-                    .offset(x: zoneStart)
-                Capsule().fill(kind.token.opacity(0.85))
-                    .frame(width: max(fillEnd, planned > 0 ? 8 : 0), height: 8)
-                Rectangle().fill(Palette.ink)
-                    .frame(width: 2, height: 12)
-                    .offset(x: min(max(markerX - 1, 0), max(width - 2, 0)))
-            }
-        }
-        .frame(height: 12)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(format: String(localized: "Planifié %@ sur un objectif de %@"),
-                                   Units.energyText(planned), Units.energyText(goal)))
-    }
-}
-
 // MARK: - Fabrication des contenus planifiés
-
-/// Ligne macros lisible, grammes toujours : « 650 kcal · P 40 g · L 20 g · G 70 g ».
-/// Restant signé objectif − planifié (kcal et macros) : négatif =
-/// déjà au-dessus. Macros() borne à zéro, d'où ce texte dédié.
-func remainingLineText(goal: Macros, planned: Macros) -> String {
-    func signed(_ v: Double) -> String {
-        let r = Int(v.rounded())
-        return r > 0 ? "+\(r)" : "\(r)"
-    }
-    let kcal = goal.kcal - planned.kcal
-    let kcalText = kcal >= 0 ? Units.energyText(kcal)
-        : "-\(Units.energyText(-kcal))"
-    return "\(kcalText) · P \(signed(goal.p - planned.p)) g · L \(signed(goal.l - planned.l)) g · G \(signed(goal.g - planned.g)) g"
-}
-
-func macroLineText(_ m: Macros) -> String {
-    "\(Units.energyText(m.kcal)) · P \(Int(m.p.rounded())) g · L \(Int(m.l.rounded())) g · G \(Int(m.g.rounded())) g"
-}
 
 /// Grammes affichés tels quels, jamais convertis en kilos.
 func gramsText(_ g: Double) -> String {
@@ -862,36 +640,21 @@ struct PlannerView: View {
     @Environment(Store.self) var store
     @EnvironmentObject private var planner: PlannerStore
     @State private var picking: Slot?
-    @State private var pickingHabit: HabitSlot?
     @State private var editingOccurrence: OccurrenceEdit?
-    @State private var weekDetailsExpanded = false
-    @State private var expandedDays: Set<Int> = []
     @State private var sendMessage: String?
     @State private var sending = false
-    /// Rafraîchit l'écran quand les repas actifs changent dans Répartition.
-    @AppStorage(MealPlan.versionKey) private var mealPlanVersion = 0
 
-    /// Repas affichés : seuls les repas actifs du plan de repas.
-    /// Petit déjeuner et collation n'apparaissent que s'ils sont activés.
-    var activeMeals: [Meal] {
-        _ = mealPlanVersion
-        return MealPlan.activeMeals(fasting: store.fasting)
-    }
-
-    /// Objectif du repas : part de l'objectif du jour selon la répartition.
-    func goal(for meal: Meal) -> Macros {
-        store.goal.scaled(meal.share(among: activeMeals))
-    }
+    /// Semaine planifie les plats : déjeuner et dîner seulement,
+    /// toujours, indépendamment de Répartition des calories.
+    /// Petit déjeuner et collation vivent dans l'Accueil.
+    let plannedMeals: [Meal] = [.lunch, .dinner]
 
     /// Contenu effectif d'un emplacement : exception explicite si elle
-    /// existe (effacée = rien), sinon habitude si le jour est choisi,
-    /// sinon ancien plan déjeuner/dîner lu tel quel.
+    /// existe (effacée = rien), sinon ancien plan déjeuner/dîner lu
+    /// tel quel.
     func effective(day: Int, meal: Meal) -> PlannedMeal? {
         if let exception = planner.exception(day: day, meal: meal) {
             return exception.isCleared ? nil : exception
-        }
-        if let template = planner.template(for: meal), template.weekdays.contains(day) {
-            return template.content.isCleared ? nil : template.content
         }
         if let id = planner.recipeID(day: day, meal: meal) {
             if let recipe = store.recipes.first(where: { $0.id == id }) {
@@ -915,20 +678,10 @@ struct PlannerView: View {
                                      meal: meal, portions: 1).recipeOccurrence
     }
 
-    func plannedMacros(day: Int) -> Macros {
-        activeMeals.reduce(Macros()) { $0 + (effective(day: day, meal: $1)?.macros ?? Macros()) }
-    }
-
-    var weekPlannedMacros: Macros {
-        (0..<7).reduce(Macros()) { $0 + plannedMacros(day: $1) }
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
-                    weekSummarySection
-                    habitsSection
+                VStack(spacing: 10) {
                     if store.recipes.isEmpty && store.savedMeals.isEmpty {
                         card {
                             Text("Ajoutez d’abord des recettes dans l’onglet Recettes ou enregistrez un repas, puis revenez ici planifier votre semaine.")
@@ -936,13 +689,10 @@ struct PlannerView: View {
                         }
                     }
                     ForEach(0..<7, id: \.self) { day in
-                        card(spacing: 8, padding: 16) {
+                        card(spacing: 6, padding: 14) {
                             dayHeader(day: day)
-                            ForEach(activeMeals) { meal in
+                            ForEach(plannedMeals) { meal in
                                 slotRow(day: day, meal: meal)
-                            }
-                            if expandedDays.contains(day) {
-                                dayDetails(day: day)
                             }
                         }
                     }
@@ -961,43 +711,18 @@ struct PlannerView: View {
                     date: PlannerStore.date(for: slot.day),
                     canClear: effective(day: slot.day, meal: slot.meal) != nil,
                     canRevert: planner.exception(day: slot.day, meal: slot.meal) != nil
-                        && (planner.recipeID(day: slot.day, meal: slot.meal) != nil
-                            || (planner.template(for: slot.meal)?.weekdays.contains(slot.day) ?? false)),
-                    revertLabel: planner.recipeID(day: slot.day, meal: slot.meal) != nil
-                        ? String(localized: "Revenir au plan d’origine")
-                        : String(localized: "Revenir à l’habitude"),
+                        && planner.recipeID(day: slot.day, meal: slot.meal) != nil,
+                    revertLabel: String(localized: "Revenir au plan d’origine"),
                     onPick: { content in
                         planner.setException(content, day: slot.day, meal: slot.meal)
                     },
                     onClear: { planner.clearSlot(day: slot.day, meal: slot.meal) },
                     onRevert: { planner.removeException(day: slot.day, meal: slot.meal) })
             }
-            .sheet(item: $pickingHabit) { habit in
-                PlannedContentPickerSheet(
-                    title: habit.meal == .breakfast
-                        ? String(localized: "Petit déjeuner type")
-                        : String(localized: "Collation type"),
-                    meal: habit.meal,
-                    date: Date(),
-                    canClear: false,
-                    canRevert: false,
-                    revertLabel: String(localized: "Revenir au plan d’origine"),
-                    onPick: { content in
-                        // Application immédiate : pas de brouillon ni de
-                        // bouton Appliquer sur la carte. Jours existants
-                        // conservés, aucun jour pré-coché au premier choix.
-                        planner.applyTemplate(
-                            PlannedTemplate(content: content,
-                                            weekdays: planner.template(for: habit.meal)?.weekdays ?? []),
-                            for: habit.meal)
-                    },
-                    onClear: {},
-                    onRevert: {})
-            }
             .sheet(item: $editingOccurrence) { edit in
                 PlannedRecipeOccurrenceEditorView(occurrence: edit.occurrence) { updated in
                     // Substitution pour ce seul jour : exception, sans
-                    // toucher la recette de base, l'habitude ni les autres jours.
+                    // toucher la recette de base ni les autres jours.
                     planner.setException(
                         PlannedMeal(kind: .recipe,
                                     recipeID: updated.recipeID
@@ -1017,7 +742,7 @@ struct PlannerView: View {
         }
     }
 
-    // MARK: Cartes et indicateurs d'objectif
+    // MARK: Cartes
 
     /// Carte blanche de la charte : rayon 24, padding 18, ombre très
     /// légère en encre, sur fond crème.
@@ -1036,10 +761,6 @@ struct PlannerView: View {
             .foregroundStyle(Palette.ink)
     }
 
-    func cardDivider() -> some View {
-        Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 1)
-    }
-
     /// Pastille d'identité d'un repas : icône dans la teinte du repas
     /// en pastel, jamais en fond plein sous du texte.
     func mealPastille(_ meal: Meal) -> some View {
@@ -1050,355 +771,22 @@ struct PlannerView: View {
             .background(Palette.mealTint(meal).opacity(0.16), in: Circle())
     }
 
-    /// Journée complète : tous les repas actifs sont planifiés.
-    /// Tant qu'un repas actif est vide, l'état reste neutre
-    /// « À compléter », sans jugement manque/dépassement.
-    func isDayComplete(_ day: Int) -> Bool {
-        // Contenu présent ET valide : une recette supprimée ou un
-        // repas enregistré vide ne rend pas la journée « complète ».
-        activeMeals.allSatisfy { meal in
-            guard let planned = effective(day: day, meal: meal) else { return false }
-            return canValidate(planned)
-        }
-    }
-
-    var isWeekComplete: Bool {
-        (0..<7).allSatisfy { isDayComplete($0) }
-    }
-
-    /// Indicateur calories. Tolérances : ±5 % pour une journée et
-    /// pour la moyenne de la semaine, ±10 % pour un repas.
-    /// Incomplet : état neutre avec le reste à placer chiffré
-    /// (`incompleteRemaining` permet le total semaine plutôt que la
-    /// moyenne) ; complet : dans l'objectif / il manque / au-dessus,
-    /// toujours avec l'écart chiffré.
-    func kcalAssessment(planned: Double, goal: Double, tolerancePercent: Double,
-                        isComplete: Bool, incompleteVerb: String,
-                        incompleteRemaining: Double? = nil) -> GoalAssessment {
-        let diff = planned - goal
-        if !isComplete {
-            let remaining = incompleteRemaining ?? -diff
-            if remaining > 0 {
-                return GoalAssessment(kind: .incomplete, label: String(
-                    format: String(localized: "%@ — reste %@ à placer"),
-                    incompleteVerb, Units.energyText(remaining)))
-            }
-            if remaining < 0 {
-                return GoalAssessment(kind: .incomplete, label: String(
-                    format: String(localized: "%@ — déjà %@ au-dessus"),
-                    incompleteVerb, Units.energyText(-remaining)))
-            }
-            return GoalAssessment(kind: .incomplete, label: String(
-                format: String(localized: "%@ — objectif déjà atteint"), incompleteVerb))
-        }
-        if abs(diff) <= goal * tolerancePercent {
-            return GoalAssessment(kind: .inGoal, label: String(
-                format: String(localized: "Dans l’objectif · écart %@"),
-                Units.energyText(abs(diff))))
-        }
-        if diff < 0 {
-            return GoalAssessment(kind: .missing, label: String(
-                format: String(localized: "Il manque %@"), Units.energyText(-diff)))
-        }
-        return GoalAssessment(kind: .above, label: String(
-            format: String(localized: "%@ au-dessus"), Units.energyText(diff)))
-    }
-
-    /// Indicateur d'une macro en grammes. Protéines : objectif
-    /// minimum, au-dessus n'est jamais « trop ». Lipides/glucides :
-    /// tolérance symétrique. L'écart toléré est le maximum du
-    /// pourcentage et du plancher en grammes, pour ne pas alerter
-    /// sur de petites cibles.
-    func macroAssessment(name: String, planned: Double, goal: Double,
-                         tolerancePercent: Double, minimumGrams: Double,
-                         isMinimumGoal: Bool) -> GoalAssessment {
-        let diff = planned - goal
-        let tolerance = max(goal * tolerancePercent, minimumGrams)
-        if diff < -tolerance {
-            return GoalAssessment(kind: .missing, label: String(
-                format: String(localized: "%@ : il manque %lld g"),
-                name, Int((-diff).rounded())))
-        }
-        if !isMinimumGoal, diff > tolerance {
-            return GoalAssessment(kind: .above, label: String(
-                format: String(localized: "%@ : %lld g au-dessus"),
-                name, Int(diff.rounded())))
-        }
-        if isMinimumGoal, diff >= 0 {
-            return GoalAssessment(kind: .inGoal, label: String(
-                format: String(localized: "%@ dans l’objectif · +%lld g"),
-                name, Int(diff.rounded())))
-        }
-        return GoalAssessment(kind: .inGoal, label: String(
-            format: String(localized: "%@ dans l’objectif · écart %lld g"),
-            name, Int(abs(diff).rounded())))
-    }
-
-    /// Les trois macros d'une journée (ou d'une moyenne de semaine)
-    /// complète, avec pastille d'identité : protéines corail,
-    /// lipides ambre, glucides sarcelle. Seuils journée : protéines
-    /// manque si écart > max(5 %, 5 g) sous l'objectif minimum ;
-    /// lipides/glucides hors tolérance si écart > max(10 %, 5 g).
-    func dayMacroAssessments(planned: Macros, goal: Macros)
-        -> [(identity: Color, assessment: GoalAssessment)] {
-        [
-            (Palette.coral, macroAssessment(name: "P", planned: planned.p, goal: goal.p,
-                                            tolerancePercent: 0.05, minimumGrams: 5,
-                                            isMinimumGoal: true)),
-            (Palette.amber, macroAssessment(name: "L", planned: planned.l, goal: goal.l,
-                                            tolerancePercent: 0.10, minimumGrams: 5,
-                                            isMinimumGoal: false)),
-            (Palette.teal, macroAssessment(name: "G", planned: planned.g, goal: goal.g,
-                                           tolerancePercent: 0.10, minimumGrams: 5,
-                                           isMinimumGoal: false)),
-        ]
-    }
-
-    /// Macros d'un repas hors tolérance seulement, pour ne pas
-    /// surcharger la ligne. Seuils repas : protéines manque si écart
-    /// > max(10 %, 5 g) sous l'objectif minimum ; lipides/glucides
-    /// hors tolérance si écart > max(15 %, 5 g).
-    func mealMacroProblems(planned: Macros, goal: Macros)
-        -> [(identity: Color, assessment: GoalAssessment)] {
-        let all: [(identity: Color, assessment: GoalAssessment)] = [
-            (Palette.coral, macroAssessment(name: "P", planned: planned.p, goal: goal.p,
-                                            tolerancePercent: 0.10, minimumGrams: 5,
-                                            isMinimumGoal: true)),
-            (Palette.amber, macroAssessment(name: "L", planned: planned.l, goal: goal.l,
-                                            tolerancePercent: 0.15, minimumGrams: 5,
-                                            isMinimumGoal: false)),
-            (Palette.teal, macroAssessment(name: "G", planned: planned.g, goal: goal.g,
-                                           tolerancePercent: 0.15, minimumGrams: 5,
-                                           isMinimumGoal: false)),
-        ]
-        return all.filter { $0.assessment.kind != .inGoal }
-    }
-
-    /// Nombre groupé selon la locale (« 1 308 »), chiffres tabulaires
-    /// à l'affichage.
-    func groupedNumber(_ value: Double) -> String {
-        let f = NumberFormatter()
-        f.locale = Locale.current
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        f.usesGroupingSeparator = true
-        return f.string(from: NSNumber(value: value.rounded())) ?? "\(Int(value.rounded()))"
-    }
-
-    /// « 654/592 kcal » (ou kJ selon le réglage d'énergie).
-    func energyPairText(planned: Double, goal: Double) -> String {
-        "\(groupedNumber(Units.energyValue(planned)))/\(groupedNumber(Units.energyValue(goal))) \(Units.energy)"
-    }
-
-    /// Une seule ligne de valeurs : « 654/592 kcal · P 37/43 · L 39/16 · G 36/68 ».
-    func compactValuesText(planned: Macros, goal: Macros) -> String {
-        "\(energyPairText(planned: planned.kcal, goal: goal.kcal)) · P \(Int(planned.p.rounded()))/\(Int(goal.p.rounded())) · L \(Int(planned.l.rounded()))/\(Int(goal.l.rounded())) · G \(Int(planned.g.rounded()))/\(Int(goal.g.rounded()))"
-    }
-
-    /// Ligne objectif d'un repas vide : « Objectif 423 kcal · P 31 · L 12 · G 49 ».
-    func objectiveLineText(_ goal: Macros) -> String {
-        "\(String(localized: "Objectif")) \(groupedNumber(Units.energyValue(goal.kcal))) \(Units.energy) · P \(Int(goal.p.rounded())) · L \(Int(goal.l.rounded())) · G \(Int(goal.g.rounded()))"
-    }
-
-    /// Libellé court d'un statut pour en-tête : l'écart détaillé vit
-    /// dans les mini-chips ou les détails dépliés, pas dans l'en-tête.
-    func shortAssessment(_ assessment: GoalAssessment) -> GoalAssessment {
-        switch assessment.kind {
-        case .incomplete:
-            return GoalAssessment(kind: .incomplete, label: String(localized: "À compléter"))
-        case .inGoal:
-            return GoalAssessment(kind: .inGoal, label: String(localized: "Dans l’objectif"))
-        case .missing, .above:
-            return assessment
-        }
-    }
-
-    /// Écarts hors cible en mini-chips signées, une ligne qui wrappe :
-    /// « +63 kcal · P −6 g · L +23 g · G −32 g ». Tout dans la cible :
-    /// une seule mini-chip « Dans l'objectif ». Seuils inchangés :
-    /// calories ±tolérance, protéines minimum, lipides/glucides
-    /// tolérance symétrique avec plancher en grammes.
-    func deltaChips(planned: Macros, goal: Macros, kcalTolerance: Double,
-                    proteinTolerance: Double, fatCarbTolerance: Double) -> some View {
-        var items: [(identity: Color?, kind: GoalStatusKind, label: String)] = []
-        let kcalDiff = planned.kcal - goal.kcal
-        if abs(kcalDiff) > goal.kcal * kcalTolerance {
-            let sign = kcalDiff > 0 ? "+" : "−"
-            items.append((nil, kcalDiff > 0 ? .above : .missing,
-                          "\(sign)\(groupedNumber(abs(Units.energyValue(kcalDiff)))) \(Units.energy)"))
-        }
-        let macros: [(Color, String, Double, Double, Double, Bool)] = [
-            (Palette.coral, "P", planned.p, goal.p, proteinTolerance, true),
-            (Palette.amber, "L", planned.l, goal.l, fatCarbTolerance, false),
-            (Palette.teal, "G", planned.g, goal.g, fatCarbTolerance, false),
-        ]
-        for (identity, name, value, target, tolerance, isMinimum) in macros {
-            let assessment = macroAssessment(name: name, planned: value, goal: target,
-                                             tolerancePercent: tolerance, minimumGrams: 5,
-                                             isMinimumGoal: isMinimum)
-            guard assessment.kind != .inGoal else { continue }
-            let diff = Int((value - target).rounded())
-            items.append((identity, assessment.kind,
-                          "\(name) \(diff > 0 ? "+" : "−")\(abs(diff)) g"))
-        }
-        return Group {
-            if items.isEmpty {
-                MiniDeltaChip(kind: .inGoal, label: String(localized: "Dans l’objectif"))
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6, alignment: .leading)],
-                          alignment: .leading, spacing: 6) {
-                    ForEach(items.indices, id: \.self) { i in
-                        MiniDeltaChip(kind: items[i].kind, label: items[i].label,
-                                      identityColor: items[i].identity)
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: Résumé de la semaine et totaux du jour
-
-    /// Résumé semaine replié par défaut : une ligne valeurs, petite
-    /// barre, chip courte. Moyenne, macros, restant et explication
-    /// seulement dans « Détails », dépliable au tap.
-    var weekSummarySection: some View {
-        let total = weekPlannedMacros
-        let average = total.scaled(1.0 / 7.0)
-        let weekGoal = store.goal.scaled(7)
-        let assessment = kcalAssessment(
-            planned: average.kcal, goal: store.goal.kcal, tolerancePercent: 0.05,
-            isComplete: isWeekComplete,
-            incompleteVerb: String(localized: "À compléter"),
-            incompleteRemaining: weekGoal.kcal - total.kcal)
-        return card(spacing: 8, padding: 16) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { weekDetailsExpanded.toggle() }
-            } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Text("\(String(localized: "Semaine")) · \(energyPairText(planned: total.kcal, goal: weekGoal.kcal))")
-                            .font(.inter(.headline, .semibold).monospacedDigit())
-                            .foregroundStyle(Palette.ink)
-                            .lineLimit(1).minimumScaleFactor(0.75)
-                        Spacer(minLength: 4)
-                        GoalStatusChip(assessment: shortAssessment(assessment))
-                        Image(systemName: weekDetailsExpanded ? "chevron.up" : "chevron.down")
-                            .font(.inter(.caption, .semibold))
-                            .foregroundStyle(Palette.muted)
-                    }
-                    GoalProgressBar(planned: total.kcal, goal: weekGoal.kcal,
-                                    tolerancePercent: 0.05, kind: assessment.kind)
-                    HStack(spacing: 4) {
-                        Text("Détails")
-                            .font(.inter(.caption, .semibold))
-                            .foregroundStyle(Palette.muted)
-                        Spacer()
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "Résumé de la semaine"))
-            .accessibilityValue(weekDetailsExpanded ? String(localized: "Détails") : shortAssessment(assessment).label)
-            if weekDetailsExpanded {
-                cardDivider()
-                summaryRow(label: String(localized: "Total planifié"), macros: total)
-                summaryRow(label: String(localized: "Moyenne par jour"), macros: average)
-                summaryRow(label: String(localized: "Objectif de la semaine"), macros: weekGoal)
-                Text(String(format: String(localized: "Restant : %@"),
-                            remainingLineText(goal: weekGoal, planned: total)))
-                    .font(.inter(.caption).monospacedDigit())
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                if isWeekComplete {
-                    deltaChips(planned: average, goal: store.goal, kcalTolerance: 0.05,
-                               proteinTolerance: 0.05, fatCarbTolerance: 0.10)
-                }
-                Text("Le planifié ne compte dans le journal qu’après « J’ai mangé ça ».")
-                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
-            }
-        }
-    }
-
-    /// Ligne de détail empilée : libellé muted au-dessus, valeurs en
-    /// une ligne tabulaire, aucun retour ligne disgracieux.
-    func summaryRow(label: String, macros: Macros) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label)
-                .font(.inter(.caption, .medium))
-                .foregroundStyle(Palette.muted)
-            Text(macroLineText(macros))
-                .font(.inter(.footnote, .semibold).monospacedDigit())
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
-        }
-    }
-
-    /// En-tête jour compact : date, « 654 / 1 690 kcal », un seul
-    /// chip statut. Tap = détails du jour (valeurs, restant, écarts).
+    /// En-tête jour : la date, rien d'autre.
     func dayHeader(day: Int) -> some View {
-        let planned = plannedMacros(day: day)
-        let dayGoal = activeMeals.reduce(Macros()) { $0 + goal(for: $1) }
-        let assessment = kcalAssessment(
-            planned: planned.kcal, goal: dayGoal.kcal, tolerancePercent: 0.05,
-            isComplete: isDayComplete(day),
-            incompleteVerb: String(localized: "À compléter"))
-        return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                if expandedDays.contains(day) { expandedDays.remove(day) }
-                else { expandedDays.insert(day) }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Text("\(frDate(PlannerStore.date(for: day), "EEEE")) \(frDate(PlannerStore.date(for: day), "d MMM"))")
-                    .font(.inter(.headline, .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                Text(energyPairText(planned: planned.kcal, goal: dayGoal.kcal))
-                    .font(.inter(.subheadline, .semibold).monospacedDigit())
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                GoalStatusChip(assessment: shortAssessment(assessment))
-                Image(systemName: expandedDays.contains(day) ? "chevron.up" : "chevron.down")
-                    .font(.inter(.caption, .semibold))
-                    .foregroundStyle(Palette.muted)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Détails du jour dépliés : une ligne valeurs, restant, écarts
-    /// en mini-chips si la journée est complète.
-    func dayDetails(day: Int) -> some View {
-        let planned = plannedMacros(day: day)
-        let dayGoal = activeMeals.reduce(Macros()) { $0 + goal(for: $1) }
-        return VStack(alignment: .leading, spacing: 6) {
-            cardDivider()
-            Text(compactValuesText(planned: planned, goal: dayGoal))
-                .font(.inter(.footnote, .semibold).monospacedDigit())
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Text(String(format: String(localized: "Restant : %@"),
-                        remainingLineText(goal: dayGoal, planned: planned)))
-                .font(.inter(.caption).monospacedDigit())
-                .foregroundStyle(Palette.muted)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            if isDayComplete(day) {
-                deltaChips(planned: planned, goal: dayGoal, kcalTolerance: 0.05,
-                           proteinTolerance: 0.05, fatCarbTolerance: 0.10)
-            }
-        }
+        Text("\(frDate(PlannerStore.date(for: day), "EEEE")) \(frDate(PlannerStore.date(for: day), "d MMM"))")
+            .font(.inter(.headline, .semibold))
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1).minimumScaleFactor(0.8)
     }
 
     // MARK: Ligne d'un repas planifié
 
+    /// Ligne d'un repas : icône, nom, Choisir si vide ; si planifié,
+    /// titre du plat sur une ligne et ses kcal en muted. Aucune
+    /// macro, aucun objectif : la simulation vit dans l'Accueil.
     @ViewBuilder
     func slotRow(day: Int, meal: Meal) -> some View {
         let planned = effective(day: day, meal: meal)
-        let mealGoal = goal(for: meal)
-        let plannedMacros = planned?.macros ?? Macros()
         VStack(alignment: .leading, spacing: 4) {
             Button { picking = Slot(day: day, meal: meal) } label: {
                 VStack(alignment: .leading, spacing: 3) {
@@ -1417,45 +805,38 @@ struct PlannerView: View {
                             .foregroundStyle(Palette.muted)
                     }
                     if let planned {
-                        Text(planned.title)
-                            .font(.inter(.subheadline, .semibold))
-                            .foregroundStyle(planned.recipeOccurrence == nil
-                                             && planned.kind == .recipe
-                                             && planned.macros.kcal == 0
-                                             && store.recipes.first(where: { $0.id == planned.recipeID }) == nil
-                                             ? Palette.coral : Palette.ink)
-                            .lineLimit(1).truncationMode(.tail)
-                            .padding(.leading, 36)
-                        Text(compactValuesText(planned: plannedMacros, goal: mealGoal))
-                            .font(.inter(.footnote).monospacedDigit())
-                            .foregroundStyle(Palette.muted)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .padding(.leading, 36)
-                    } else {
-                        Text(objectiveLineText(mealGoal))
-                            .font(.inter(.footnote).monospacedDigit())
-                            .foregroundStyle(Palette.muted)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .padding(.leading, 36)
+                        HStack(spacing: 8) {
+                            Text(planned.title)
+                                .font(.inter(.subheadline, .semibold))
+                                .foregroundStyle(planned.recipeOccurrence == nil
+                                                 && planned.kind == .recipe
+                                                 && planned.macros.kcal == 0
+                                                 && store.recipes.first(where: { $0.id == planned.recipeID }) == nil
+                                                 ? Palette.coral : Palette.ink)
+                                .lineLimit(1).truncationMode(.tail)
+                            Spacer(minLength: 4)
+                            Text(Units.energyText(planned.macros.kcal))
+                                .font(.inter(.footnote).monospacedDigit())
+                                .foregroundStyle(Palette.muted)
+                                .lineLimit(1)
+                        }
+                        .padding(.leading, 36)
                     }
                 }
                 .contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if planned != nil {
-                deltaChips(planned: plannedMacros, goal: mealGoal, kcalTolerance: 0.10,
-                           proteinTolerance: 0.10, fatCarbTolerance: 0.15)
-                    .padding(.leading, 36)
-                slotActions(day: day, meal: meal, planned: planned!)
+            if let planned {
+                slotActions(day: day, meal: meal, planned: planned)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 
     @ViewBuilder
     func slotActions(day: Int, meal: Meal, planned: PlannedMeal) -> some View {
-        let leftovers = planner.isLeftovers(day: day, meal: meal, activeMeals: activeMeals)
+        let leftovers = planner.isLeftovers(day: day, meal: meal, plannedMeals: plannedMeals)
         HStack(spacing: 6) {
-            Button { planner.toggleLeftovers(day: day, meal: meal, activeMeals: activeMeals) } label: {
+            Button { planner.toggleLeftovers(day: day, meal: meal, plannedMeals: plannedMeals) } label: {
                 Text(leftovers ? "Restes" : "Je cuisine")
                     .font(.inter(.caption, .semibold))
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -1618,164 +999,36 @@ struct PlannerView: View {
         planner.markValidated(day: day, meal: meal, entryIDs: entryIDs)
     }
 
-    // MARK: Habitudes petit déjeuner / collation
-
-    /// Carte « Repas types » juste sous le résumé semaine, avant les
-    /// jours : c'est là qu'on choisit le petit déjeuner / la collation
-    /// qui pré-remplit la semaine. Compacte : deux lignes avant choix,
-    /// jours seulement après un choix, application immédiate.
-    @ViewBuilder
-    var habitsSection: some View {
-        let habitMeals = [Meal.breakfast, Meal.snack].filter { activeMeals.contains($0) }
-        if !habitMeals.isEmpty {
-            card(spacing: 8, padding: 16) {
-                cardTitle(String(localized: "Repas types"))
-                ForEach(habitMeals) { meal in
-                    habitRow(meal: meal)
-                }
-                Text("Modifier un jour seul ne change pas le repas type.")
-                    .font(.inter(.caption)).foregroundStyle(Palette.muted)
-            }
-        }
-    }
-
-    func habitWeekdays(for meal: Meal) -> [Int] {
-        planner.template(for: meal)?.weekdays ?? []
-    }
-
-    /// Cocher/décocher un jour applique immédiatement le
-    /// pré-remplissage, sans bouton de confirmation.
-    func toggleHabitWeekday(_ day: Int, for meal: Meal) {
-        guard let template = planner.template(for: meal) else { return }
-        var days = template.weekdays
-        if days.contains(day) {
-            days.removeAll { $0 == day }
-        } else {
-            days.append(day)
-        }
-        planner.applyTemplate(PlannedTemplate(content: template.content,
-                                              weekdays: days.sorted()),
-                              for: meal)
-    }
-
-    @ViewBuilder
-    func habitRow(meal: Meal) -> some View {
-        let template = planner.template(for: meal)
-        let content = template?.content
-        let weekdays = habitWeekdays(for: meal)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                mealPastille(meal)
-                Text(meal == .breakfast
-                     ? String(localized: "Petit déjeuner type")
-                     : String(localized: "Collation type"))
-                    .font(.inter(.body, .medium))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1).minimumScaleFactor(0.85)
-                Spacer(minLength: 4)
-                Button { pickingHabit = HabitSlot(meal: meal) } label: {
-                    Text(content == nil ? "Choisir" : "Modifier")
-                        .font(.inter(.caption, .semibold))
-                        .lineLimit(1)
-                        .padding(.horizontal, 10).frame(minHeight: 32)
-                        .background(Palette.primary.opacity(0.14), in: Capsule())
-                        .foregroundStyle(Palette.ink)
-                }
-                .buttonStyle(.plain)
-                if content != nil {
-                    Button { removeHabit(meal: meal) } label: {
-                        Image(systemName: "trash")
-                            .font(.inter(.caption, .semibold))
-                            .foregroundStyle(Palette.coral)
-                            .frame(width: 32, height: 32)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Retirer")
-                }
-            }
-            if let content {
-                Text(content.title)
-                    .font(.inter(.subheadline, .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1).truncationMode(.tail)
-                    .padding(.leading, 36)
-                Text(macroLineText(content.macros))
-                    .font(.inter(.footnote).monospacedDigit())
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .padding(.leading, 36)
-                HStack(spacing: 6) {
-                    ForEach(0..<7, id: \.self) { day in
-                        let selected = weekdays.contains(day)
-                        Button { toggleHabitWeekday(day, for: meal) } label: {
-                            Text(frDate(PlannerStore.date(for: day), "EEEEE"))
-                                .font(.inter(.caption, .semibold))
-                                .foregroundStyle(Palette.ink)
-                                .frame(width: 34, height: 30)
-                                .background(selected ? Palette.primary.opacity(0.16)
-                                                     : Palette.muted.opacity(0.12),
-                                            in: Capsule())
-                                .overlay(Capsule().stroke(selected ? Palette.primary
-                                                                   : Palette.ink.opacity(0.08),
-                                                          lineWidth: selected ? 1.5 : 1))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(frDate(PlannerStore.date(for: day), "EEEE"))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .padding(.leading, 36)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    func removeHabit(meal: Meal) {
-        planner.removeTemplate(for: meal)
-    }
-
     // MARK: Liste de courses
-
-    /// Le repas entre-t-il dans les courses ? Déjeuner et dîner
-    /// toujours (s'ils sont actifs) ; petit déjeuner et collation
-    /// seulement si l'interrupteur correspondant est activé.
-    func includedInShopping(_ meal: Meal) -> Bool {
-        switch meal {
-        case .lunch, .dinner: return true
-        case .breakfast: return planner.data.includeBreakfastShopping
-        case .snack: return planner.data.includeSnackShopping
-        }
-    }
 
     func hasPlanned(_ meal: Meal) -> Bool {
         (0..<7).contains { effective(day: $0, meal: meal) != nil }
     }
 
     var hasAnyPlanned: Bool {
-        activeMeals.contains { hasPlanned($0) }
+        plannedMeals.contains { hasPlanned($0) }
     }
 
-    /// Occurrences à cuisiner : contenu planifié, repas inclus dans
-    /// les courses, mode « Je cuisine ». Les Restes ne génèrent pas
-    /// de courses.
+    /// Occurrences à cuisiner : déjeuner/dîner planifiés en mode
+    /// « Je cuisine ». Les Restes ne génèrent pas de courses.
     var cookOccurrences: [(day: Int, meal: Meal, planned: PlannedMeal)] {
         var out: [(day: Int, meal: Meal, planned: PlannedMeal)] = []
         for day in 0..<7 {
-            for meal in activeMeals where includedInShopping(meal) {
+            for meal in plannedMeals {
                 guard let planned = effective(day: day, meal: meal),
-                      !planner.isLeftovers(day: day, meal: meal, activeMeals: activeMeals) else { continue }
+                      !planner.isLeftovers(day: day, meal: meal, plannedMeals: plannedMeals) else { continue }
                 out.append((day: day, meal: meal, planned: planned))
             }
         }
         return out
     }
 
-    /// Recettes du déjeuner/dîner à cuisiner cette semaine, une fois
+    /// Recettes à cuisiner cette semaine, une fois
     /// chacune : portions à cuisiner réglables pour les courses.
     var cookRecipes: [Recipe] {
         var seen = Set<UUID>()
         var out: [Recipe] = []
-        for occurrence in cookOccurrences where occurrence.meal == .lunch || occurrence.meal == .dinner {
+        for occurrence in cookOccurrences {
             guard occurrence.planned.kind == .recipe,
                   let id = occurrence.planned.recipeID, !seen.contains(id),
                   let recipe = store.recipes.first(where: { $0.id == id }) else { continue }
@@ -1785,13 +1038,11 @@ struct PlannerView: View {
         return out
     }
 
-    /// Ingrédients agrégés des repas à cuisiner. Les grammes connus
-    /// sont additionnés par ingrédient (même petit déjeuner 5 jours
-    /// = quantité × 5, affichée en grammes totaux) ; sans grammes
-    /// connus, la ligne d'origine est regroupée avec un compteur.
-    /// Déjeuner/dîner : une recette à cuisiner ne compte qu'une fois,
-    /// aux portions à cuisiner. Petit déjeuner/collation : chaque
-    /// occurrence compte, aux quantités planifiées telles quelles.
+    /// Ingrédients agrégés des plats à cuisiner. Les grammes connus
+    /// sont additionnés par ingrédient ; sans grammes connus, la
+    /// ligne d'origine est regroupée avec un compteur. Une recette
+    /// à cuisiner ne compte qu'une fois, aux portions à cuisiner ;
+    /// deux occurrences modifiées différemment comptent toutes les deux.
     var shoppingList: [ShoppingItem] {
         struct Bucket {
             var name: String
@@ -1864,32 +1115,28 @@ struct PlannerView: View {
             let planned = occurrence.planned
             switch planned.kind {
             case .recipe:
-                let isLunchDinner = occurrence.meal == .lunch || occurrence.meal == .dinner
-                if isLunchDinner {
-                    // Même recette deux fois en « Je cuisine » avec
-                    // des occurrences modifiées différentes : les deux
-                    // comptent. Contenu strictement identique : une fois.
-                    let dedupKey = (planned.recipeID?.uuidString ?? planned.title.lowercased())
-                        + "-" + PlannerStore.contentSignature(planned)
-                    guard !seenLunchDinnerRecipes.contains(dedupKey) else { continue }
-                    seenLunchDinnerRecipes.insert(dedupKey)
-                }
+                // Même recette deux fois en « Je cuisine » avec des
+                // occurrences modifiées différentes : les deux
+                // comptent. Contenu strictement identique : une fois.
+                let dedupKey = (planned.recipeID?.uuidString ?? planned.title.lowercased())
+                    + "-" + PlannerStore.contentSignature(planned)
+                guard !seenLunchDinnerRecipes.contains(dedupKey) else { continue }
+                seenLunchDinnerRecipes.insert(dedupKey)
                 let recipe = planned.recipeID.flatMap { id in
                     store.recipes.first(where: { $0.id == id })
                 }
                 if let snapshot = planned.recipeOccurrence {
-                    if isLunchDinner, let recipe {
+                    if let recipe {
                         let cookServings = planner.servings(for: recipe)
                         let factor = Double(cookServings) / max(snapshot.portions, 0.01)
                         addSnapshot(snapshot, factor: factor, cookServings: cookServings)
                     } else {
-                        // Petit déjeuner/collation : quantités planifiées telles quelles.
                         addSnapshot(snapshot, factor: 1, cookServings: nil)
                     }
                 } else if let recipe {
                     // Ancien plan déjeuner/dîner : lignes d'origine,
                     // mises à l'échelle des portions à cuisiner.
-                    let target = isLunchDinner ? planner.servings(for: recipe) : 1
+                    let target = planner.servings(for: recipe)
                     for line in recipe.ingredients {
                         addLine(scaledIngredient(line, from: recipe.servings, to: target))
                     }
@@ -1956,20 +1203,6 @@ struct PlannerView: View {
     var shoppingSection: some View {
         card {
             cardTitle(String(localized: "Liste de courses"))
-            if activeMeals.contains(.breakfast) {
-                Toggle("Inclure le petit déjeuner", isOn: Binding(
-                    get: { planner.data.includeBreakfastShopping },
-                    set: { planner.setIncludeBreakfastShopping($0) }))
-                    .font(.inter(.body)).foregroundStyle(Palette.ink)
-                    .tint(Palette.primary)
-            }
-            if activeMeals.contains(.snack) {
-                Toggle("Inclure la collation", isOn: Binding(
-                    get: { planner.data.includeSnackShopping },
-                    set: { planner.setIncludeSnackShopping($0) }))
-                    .font(.inter(.body)).foregroundStyle(Palette.ink)
-                    .tint(Palette.primary)
-            }
             if shoppingList.isEmpty {
                 Text(hasAnyPlanned
                      ? "Rien à acheter pour les repas inclus dans les courses."
