@@ -120,7 +120,7 @@ struct MacroDetailView: View {
     }
 
     /// En-tête de section (« Autre », « Vitamines », « Minéraux »).
-    func sectionHeader(_ name: String) -> some View {
+    func sectionHeader(_ name: LocalizedStringKey) -> some View {
         HStack {
             Text(name).font(.inter(.headline))
             Spacer()
@@ -130,7 +130,7 @@ struct MacroDetailView: View {
 
     /// Sous-ligne indentée d'une macro principale (fibres, sucre,
     /// graisses saturées…), sans % ni objectif.
-    func subRow(name: String, value: String) -> some View {
+    func subRow(name: LocalizedStringKey, value: String) -> some View {
         HStack {
             Text(name)
             Spacer()
@@ -141,7 +141,7 @@ struct MacroDetailView: View {
     }
 
     /// Ligne d'un nutriment détaillé, sans % ni objectif.
-    func detailRow(name: String, value: String) -> some View {
+    func detailRow(name: LocalizedStringKey, value: String) -> some View {
         HStack {
             Text(name)
             Spacer()
@@ -168,4 +168,5 @@ struct MacroDetailView: View {
         Units.decimal1(v)
     }
 }
+
 

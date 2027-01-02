@@ -332,7 +332,7 @@ struct RecipeBrowserView: View {
                 }.presentationDetents([.medium])
             }
             .alert("Import", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK") { if message?.hasPrefix("Recette importée") == true { dismiss() } }
+                Button("OK") { if message?.hasPrefix(String(localized: "Recette importée")) == true { dismiss() } }
             } message: { Text(message ?? "") }
             .onAppear { if url == nil, let first = sites.first { url = URL(string: first.home) } }
         }
@@ -340,12 +340,19 @@ struct RecipeBrowserView: View {
 
     func importCurrent() async {
         guard let u = currentURL else { return }
+        // Limite gratuite revérifiée au moment de l'import, pas
+        // seulement à l'ouverture du navigateur. Les recettes
+        // existantes restent lisibles et cuisinables sans Premium.
+        guard PremiumAccess.canAddRecipe(currentCount: store.recipes.count) else {
+            message = String(localized: "Vous avez atteint les 10 recettes incluses en gratuit. Vos recettes restent lisibles et cuisinables ; Premium permet d'en ajouter sans limite.")
+            return
+        }
         importing = true
         defer { importing = false }
         do {
             let (dto, img) = try await Importer.fromURL(u.absoluteString)
             guard dto.error == nil, let title = dto.title, !(dto.ingredients ?? []).isEmpty else {
-                message = dto.error ?? "Aucune recette détectée sur cette page. Ouvrez d'abord la fiche complète de la recette, puis réessayez."
+                message = dto.error ?? String(localized: "Aucune recette détectée sur cette page. Ouvrez d'abord la fiche complète de la recette, puis réessayez.")
                 return
             }
             let r = Recipe(title: title, servings: max(1, dto.servings ?? 2),
@@ -355,9 +362,9 @@ struct RecipeBrowserView: View {
                            prepMinutes: (dto.prepMinutes ?? 0) > 0 ? dto.prepMinutes : nil,
                            cookMinutes: (dto.cookMinutes ?? 0) > 0 ? dto.cookMinutes : nil)
             store.put(r)
-            message = "Recette importée : \(title)"
+            message = String(format: String(localized: "Recette importée : %@"), title)
         } catch {
-            message = (error as? LocalizedError)?.errorDescription ?? "Import impossible sur cette page."
+            message = (error as? LocalizedError)?.errorDescription ?? String(localized: "Import impossible sur cette page.")
         }
     }
 }
@@ -451,3 +458,4 @@ struct WebView: UIViewRepresentable {
         }
     }
 }
+

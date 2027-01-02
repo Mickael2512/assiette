@@ -219,7 +219,7 @@ struct TodayView: View {
             .accessibilityLabel(String(format: budget >= t.kcal ? String(localized: "Budget du jour : %lld calories consommées sur %lld, %lld restantes") : String(localized: "Budget du jour : %lld calories consommées sur %lld, %lld en trop"), Int(t.kcal), Int(budget), Int(abs(budget - t.kcal))))
     }
 
-    func macroPill(_ name: String, _ v: Double, _ goal: Double, _ color: Color) -> some View {
+    func macroPill(_ name: LocalizedStringKey, _ v: Double, _ goal: Double, _ color: Color) -> some View {
         VStack(spacing: 4) {
             Text(name).font(.inter(.caption, .semibold)).foregroundStyle(color)
             Text("\(Int(v)) / \(Int(goal)) g").font(.inter(.footnote, .semibold).monospacedDigit()).foregroundStyle(Palette.ink)
@@ -706,7 +706,7 @@ struct TodayView: View {
             }
             .listSectionSpacing(10)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"))
+            .navigationTitle(Calendar.current.isDateInToday(day) ? String(localized: "Aujourd’hui") : frDate(day, "EEEE d MMM"))
             .scrollContentBackground(.hidden)
             .background(Palette.cream)
             .navigationBarTitleDisplayMode(.inline)
@@ -746,7 +746,7 @@ struct TodayView: View {
                 AnalysisView(title: "Analyse de la journée", prompt: dayAnalysisPrompt())
             }
             .sheet(isPresented: $showDayMacros) {
-                MacroDetailView(title: Calendar.current.isDateInToday(day) ? "Aujourd’hui" : frDate(day, "EEEE d MMM"),
+                MacroDetailView(title: Calendar.current.isDateInToday(day) ? String(localized: "Aujourd’hui") : frDate(day, "EEEE d MMM"),
                                 macros: store.total(day), goal: store.goal)
             }
             .alert("Reprendre les repas d'hier ?", isPresented: $showCopyYesterday) {
@@ -778,7 +778,7 @@ struct AnalysisDTO: Decodable {
 
 /// Feuille d'analyse IA (journée ou repas) : points forts, déséquilibres, conseils.
 struct AnalysisView: View {
-    let title: String
+    let title: LocalizedStringKey
     let prompt: String
     @Environment(\.dismiss) var dismiss
     @State private var result: AnalysisDTO?
@@ -821,7 +821,7 @@ struct AnalysisView: View {
         }
     }
 
-    func block(_ title: String, _ icon: String, _ color: Color, _ items: [String]) -> some View {
+    func block(_ title: LocalizedStringKey, _ icon: String, _ color: Color, _ items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: icon).font(.inter(.headline)).foregroundStyle(color)
             ForEach(items, id: \.self) { item in
@@ -843,12 +843,13 @@ struct AnalysisView: View {
         } catch let e as AIError {
             error = e.errorDescription
         } catch {
-            self.error = "L'analyse n'a pas abouti, réessayez."
+            self.error = String(localized: "L'analyse n'a pas abouti, réessayez.")
         }
     }
 }
 
 // Relance build (échec infra GitHub, aucun runner macOS attribué).
+
 
 
 

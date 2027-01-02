@@ -153,7 +153,7 @@ struct RecipesView: View {
     /// Gratuit : 10 recettes. Au-delà, ajout = Premium ; lecture et
     /// cuisine des recettes existantes toujours libres.
     var atFreeLimit: Bool {
-        !PremiumAccess.effective && store.recipes.count >= 10
+        !PremiumAccess.canAddRecipe(currentCount: store.recipes.count)
     }
     @State private var browsingWeb = false
     /// Pile de navigation liée, en mémoire seulement : la recette
@@ -288,7 +288,7 @@ struct RecipeDetail: View {
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
-    func block<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View {
+    func block<C: View>(_ t: LocalizedStringKey, @ViewBuilder _ c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) { Text(t).font(.inter(.title3, .bold)); c() }
             .frame(maxWidth: .infinity, alignment: .leading).padding(18)
             .card(22)
@@ -1075,11 +1075,45 @@ struct ImportView: View {
     @State private var prefillImage: Data?
     @State private var autoStarted = false
     @State private var showPaywall = false
+    @State private var importedTitle: String?
+
+    /// Import d'un partage réseau/web : retour visible en cours,
+    /// réussi, échec ; l'élément de file n'est retiré que sur succès
+    /// (onShareImported) ou abandon explicite (onShareDiscarded).
+    let isShareImport: Bool
+    let shareRemaining: Int
+    var onShareImported: ((String) -> Void)? = nil
+    var onShareDiscarded: (() -> Void)? = nil
+    var onShareLater: (() -> Void)? = nil
+    var onShowRecipes: (() -> Void)? = nil
+    var onNextShare: (() -> Void)? = nil
 
     /// Pré-remplissage depuis l'extension de partage (URL, texte, image).
-    init(prefill: String = "", prefillImage: Data? = nil) {
+    init(prefill: String = "", prefillImage: Data? = nil,
+         isShareImport: Bool = false, shareRemaining: Int = 0,
+         onShareImported: ((String) -> Void)? = nil,
+         onShareDiscarded: (() -> Void)? = nil,
+         onShareLater: (() -> Void)? = nil,
+         onShowRecipes: (() -> Void)? = nil,
+         onNextShare: (() -> Void)? = nil) {
         _text = State(initialValue: prefill)
         _prefillImage = State(initialValue: prefillImage)
+        self.isShareImport = isShareImport
+        self.shareRemaining = shareRemaining
+        self.onShareImported = onShareImported
+        self.onShareDiscarded = onShareDiscarded
+        self.onShareLater = onShareLater
+        self.onShowRecipes = onShowRecipes
+        self.onNextShare = onNextShare
+    }
+
+    func retryShare() {
+        if let d = prefillImage, let img = UIImage(data: d),
+           text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            bookImage(img)
+        } else {
+            importText()
+        }
     }
 
     func bookImage(_ img: UIImage) {
@@ -1089,14 +1123,14 @@ struct ImportView: View {
         }
     }
 
-    func save(_ d: RecipeDTO, _ img: Data?, _ url: String?) async throws {
-        var d = await Importer.sane(d)
+    func save(_ d: RecipeDTO, _ img: Data?, _ url: String?, freeWebRecipeImport: Bool = false) async throws {
+        var d = await Importer.sane(d, freeWebRecipeImport: freeWebRecipeImport)
         if (d.kcal ?? 0) == 0, let ings = d.ingredients, !ings.isEmpty {
             struct Est: Decodable { var kcal: Double?; var p: Double?; var l: Double?; var g: Double? }
             let q = "Estime les valeurs nutritionnelles PAR PORTION (\(d.servings ?? 2) portions) de cette recette : " + ings.joined(separator: " ; ") + ". JSON uniquement : {\"kcal\":0,\"p\":0,\"l\":0,\"g\":0}, nombres seuls, jamais 0."
-            if let m = try? await AI.json(Est.self, prompt: q) { d.kcal = m.kcal; d.p = m.p; d.l = m.l; d.g = m.g }
+            if let m = try? await AI.json(Est.self, prompt: q, freeWebRecipeImport: freeWebRecipeImport) { d.kcal = m.kcal; d.p = m.p; d.l = m.l; d.g = m.g }
         }
-        guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? "Recette introuvable. Collez la description du lien.") }
+        guard let t = d.title, !t.isEmpty else { throw AIError.bad(d.error ?? String(localized: "Recette introuvable. Collez la description du lien.")) }
         var recipe = Recipe(title: t, servings: max(1, d.servings ?? 2), ingredients: d.ingredients ?? [], steps: d.steps ?? [],
                             m: Macros(kcal: d.kcal ?? 0, p: d.p ?? 0, l: d.l ?? 0, g: d.g ?? 0), image: nil, url: url, category: inferredRecipeCategory(title: t),
                             prepMinutes: (d.prepMinutes ?? 0) > 0 ? d.prepMinutes : nil,
@@ -1104,7 +1138,14 @@ struct ImportView: View {
         // L'image est stockée en fichier, pas dans le journal JSON.
         if let img { recipe.imageFile = Store.saveRecipeImage(img, for: recipe.id) }
         store.put(recipe)
-        dismiss()
+        if isShareImport {
+            // Succès visible, pas de fermeture silencieuse : la file
+            // est purgée maintenant, l'utilisateur choisit la suite.
+            importedTitle = t
+            onShareImported?(t)
+        } else {
+            dismiss()
+        }
     }
     func run(_ job: @escaping () async throws -> Void) {
         busy = true; err = ""
@@ -1125,7 +1166,11 @@ struct ImportView: View {
             if let url = Importer.firstURL(in: t) {
                 let caption = t.replacingOccurrences(of: url, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let (d, img) = try await Importer.fromURL(url, sharedText: caption.isEmpty ? nil : caption)
-                try await save(d, img, url)
+                // Lien web simple : gratuit (limite 10 vérifiée à
+                // l'entrée et au partage). Lien social : Premium,
+                // déjà filtré ci-dessus en gratuit.
+                try await save(d, img, url,
+                               freeWebRecipeImport: !SocialRecipeLink.isSocial(urlString: url))
             } else { try await save(try await AI.json(RecipeDTO.self, prompt: Importer.prompt(t)), nil, nil) }
         }
     }
@@ -1136,7 +1181,7 @@ struct ImportView: View {
     func book(_ item: PhotosPickerItem?) {
         guard let item else { return }
         run {
-            guard let d = try await item.loadTransferable(type: Data.self), let img = UIImage(data: d) else { throw AIError.bad("Photo illisible.") }
+            guard let d = try await item.loadTransferable(type: Data.self), let img = UIImage(data: d) else { throw AIError.bad(String(localized: "Photo illisible.")) }
             let dto = try await AI.json(RecipeDTO.self, prompt: "Lis la recette sur cette photo de livre. " + Importer.fmt, image: img)
             try await save(dto, img.resized(900).jpegData(compressionQuality: 0.8), nil)
         }
@@ -1145,6 +1190,24 @@ struct ImportView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if isShareImport, let importedTitle {
+                    Section {
+                        Label(String(format: String(localized: "Recette importée : %@"), importedTitle),
+                              systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(Palette.primary)
+                        Button("Voir mes recettes") {
+                            onShowRecipes?()
+                            dismiss()
+                        }
+                        if shareRemaining > 0 {
+                            Button("Recette suivante") {
+                                dismiss()
+                                onNextShare?()
+                            }
+                        }
+                        Button("Fermer") { dismiss() }
+                    }
+                } else {
                 Picker("", selection: $mode) { Text("Lien").tag(0); Text("Photo").tag(1); Text("Frigo").tag(2) }
                     .pickerStyle(.segmented).listRowBackground(Color.clear)
                 if mode == 0 {
@@ -1165,13 +1228,46 @@ struct ImportView: View {
                         Button("Créer une recette", action: fridge).disabled(text.isEmpty || busy)
                     }
                 }
-                if busy { HStack { ProgressView(); Text("Préparation de votre recette…").foregroundStyle(Palette.muted) } }
-                if !err.isEmpty { Text(err).foregroundStyle(.red) }
+                if busy {
+                    HStack {
+                        ProgressView()
+                        Text(isShareImport ? "Import de la recette partagée…" : "Préparation de votre recette…")
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+                if !err.isEmpty {
+                    Section {
+                        Text(err).foregroundStyle(.red)
+                        if isShareImport {
+                            Text("Vérifiez que les ingrédients et les étapes sont écrits dans la description de la publication. Une recette seulement dite ou montrée dans la vidéo ne peut pas être récupérée.")
+                                .foregroundStyle(Palette.muted)
+                            Button("Réessayer", action: retryShare).disabled(busy)
+                            Button("Abandonner cette recette", role: .destructive) {
+                                onShareDiscarded?()
+                                dismiss()
+                            }
+                            Button("Plus tard") {
+                                onShareLater?()
+                                dismiss()
+                            }
+                        }
+                    }
+                }
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDismissToolbar()
-            .navigationTitle("Nouvelle recette").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .navigationTitle(isShareImport ? "Recette partagée" : "Nouvelle recette").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fermer") {
+                        // Partage non importé : reste en file pour la
+                        // prochaine ouverture, pas perdu.
+                        if isShareImport && importedTitle == nil { onShareLater?() }
+                        dismiss()
+                    }
+                }
+            }
             .onChange(of: photo) { _, item in book(item) }
             .task {
                 // Partage explicite vers assiette : import direct, sans
@@ -1270,8 +1366,8 @@ extension Store {
             baseMacrosPerPortion: recipe.m, steps: recipe.steps,
             category: category)
         return Entry(date: date, meal: meal, name: recipe.title,
-                     detail: safePortions == 1 ? "1 portion"
-                         : "\(portionLabel(safePortions)) portions",
+                     detail: safePortions == 1 ? String(localized: "1 portion")
+                         : String(format: String(localized: "%@ portions"), portionLabel(safePortions)),
                      m: occurrence.totalMacros, source: "Recette",
                      categories: [category == "Desserts"
                                   ? "assiette:dessert" : "assiette:preparedMeal"],
@@ -1287,8 +1383,8 @@ extension Store {
     /// telle quelle, sans revenir à la recette de base.
     func addRecipeOccurrence(_ occurrence: RecipeOccurrence, date: Date, meal: Meal) {
         add(Entry(date: date, meal: meal, name: occurrence.title,
-                  detail: occurrence.portions == 1 ? "1 portion"
-                      : "\(portionLabel(occurrence.portions)) portions",
+                  detail: occurrence.portions == 1 ? String(localized: "1 portion")
+                      : String(format: String(localized: "%@ portions"), portionLabel(occurrence.portions)),
                   m: occurrence.totalMacros, source: "Recette",
                   categories: [occurrence.category == "Desserts"
                                ? "assiette:dessert" : "assiette:preparedMeal"],
@@ -1301,8 +1397,8 @@ extension Store {
     static func recipeFallbackIngredient(recipe: Recipe, portions: Double) -> RecipeIngredientSnapshot {
         RecipeIngredientSnapshot(
             name: recipe.title,
-            quantityText: portions == 1 ? "1 portion"
-                : "\(portionLabel(portions)) portions",
+            quantityText: portions == 1 ? String(localized: "1 portion")
+                : String(format: String(localized: "%@ portions"), portionLabel(portions)),
             grams: nil, per100: nil,
             macros: recipe.m.scaled(portions),
             isEstimated: true, originalLine: nil)
@@ -1327,7 +1423,7 @@ func structuredGramsIn(_ detail: String) -> Double? {
 /// ils sont connus (« 200 g de Poulet »), sinon nom et quantité.
 func structuredIngredientLine(_ ingredient: RecipeIngredientSnapshot) -> String {
     if let grams = ingredient.grams, grams > 0 {
-        return "\(formatQty(grams)) g de \(ingredient.name)"
+        return String(format: String(localized: "%@ g de %@"), formatQty(grams), ingredient.name)
     }
     return "\(ingredient.name) — \(ingredient.quantityText)"
 }
@@ -1956,7 +2052,7 @@ struct StructuredIngredientQuantityEditorView: View {
         }
     }
 
-    func macroField(_ label: String, text: Binding<String>, unit: String) -> some View {
+    func macroField(_ label: LocalizedStringKey, text: Binding<String>, unit: String) -> some View {
         HStack {
             Text(label)
             Spacer()
@@ -2256,7 +2352,7 @@ struct RecipeOccurrenceEditorView: View {
     /// toute nouvelle recette.
     func saveAsNewRecipe() {
         guard let store = variantStore else { return }
-        if !PremiumAccess.effective && store.recipes.count >= 10 {
+        if !PremiumAccess.canAddRecipe(currentCount: store.recipes.count) {
             showPaywall = true
             return
         }
@@ -2531,7 +2627,7 @@ struct ManualRecipeCreatorView: View {
     func save() {
         guard canSave else { return }
         // Même limite gratuite que les autres parcours de création.
-        if !PremiumAccess.effective && store.recipes.count >= 10 {
+        if !PremiumAccess.canAddRecipe(currentCount: store.recipes.count) {
             showPaywall = true
             return
         }
@@ -2551,3 +2647,4 @@ struct ManualRecipeCreatorView: View {
         dismiss()
     }
 }
+

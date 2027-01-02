@@ -66,9 +66,19 @@ enum AIQuota {
     static let textLimit = 10
     private static let lock = NSLock()
 
+    /// Environnement StoreKit de l'installation : production seulement
+    /// si l'AppTransaction vérifiée le dit. Sandbox, Xcode, inconnu
+    /// (LiveContainer) = essai. Sert au plafond local et à l'en-tête
+    /// envoyé au relais pour ses quotas différenciés.
+    static func isProduction() async -> Bool {
+        if case .verified(let t) = try? await AppTransaction.shared {
+            return t.environment == .production
+        }
+        return false
+    }
+
     static func consume(photo: Bool) async throws {
-        if case .verified(let t) = try? await AppTransaction.shared,
-           t.environment == .production { return }
+        if await isProduction() { return }
         lock.lock(); defer { lock.unlock() }
         let d = UserDefaults.standard
         let f = DateFormatter()
@@ -95,9 +105,17 @@ enum AI {
     /// (analyses et envoi anonyme de corrections).
     static let appToken = "f4d565b80991ec83c812a34a5783554f0e3f754b5a0c868f"
 
-    static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil) async throws -> T {
-        // IA = Premium dès le premier usage (pas d'essai gratuit).
-        if !PremiumAccess.effective {
+    /// `freeWebRecipeImport` : import de recette web simple, gratuit
+    /// dans la limite des 10 recettes (décidé le 02/01/2027). Seul
+    /// le contrôle Premium est levé, et uniquement pour ce parcours :
+    /// l'extraction reste assistée, donc consentement IA et quotas
+    /// s'appliquent comme avant. Photo, texte, frigo, livre et
+    /// réseaux sociaux restent Premium (appelants sans ce drapeau).
+    static func json<T: Decodable>(_ t: T.Type, prompt: String, image: UIImage? = nil,
+                                   freeWebRecipeImport: Bool = false) async throws -> T {
+        // IA = Premium dès le premier usage (pas d'essai gratuit),
+        // sauf import web simple ci-dessus.
+        if !freeWebRecipeImport && !PremiumAccess.effective {
             let store = await PremiumStore()
             await store.refreshStatus()
             guard await store.isPremium else {
@@ -142,6 +160,9 @@ enum AI {
         var req = URLRequest(url: url)
         req.httpMethod = "POST"; req.timeoutInterval = 90
             req.setValue(Self.appToken, forHTTPHeaderField: "x-app-token")
+        if await AIQuota.isProduction() {
+            req.setValue("production", forHTTPHeaderField: "x-assiette-env")
+        }
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let d: Data
@@ -151,7 +172,8 @@ enum AI {
         guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw AIError.badFormat }
         if let e = o["error"] as? [String: Any] {
             let code = e["code"] as? String ?? ""
-            throw AIError.bad(code == "quota_exceeded" ? String(localized: "Limite du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.") : code == "1305" ? String(localized: "Le service est momentanément saturé, réessayez dans un instant.") : String(localized: "L'estimation n'a pas abouti, réessayez."))
+            let production = await AIQuota.isProduction()
+            throw AIError.bad(code == "quota_exceeded" ? (production ? String(localized: "Limite du jour atteinte. Réessayez demain, le reste de l'app reste disponible.") : String(localized: "Limite du jour atteinte pendant l'essai (10 photos et 10 analyses texte par jour). Réessayez demain, le reste de l'app reste disponible.")) : code == "1305" ? String(localized: "Le service est momentanément saturé, réessayez dans un instant.") : String(localized: "L'estimation n'a pas abouti, réessayez."))
         }
         let message = ((o["choices"] as? [[String: Any]])?.first?["message"]
             as? [String: Any]) ?? [:]
@@ -308,6 +330,11 @@ struct OFFResult: Identifiable {
     /// (non modérées) : marqueur crayon distinct, et jamais la
     /// coche orange « Produit vérifié » (voir FoodDB.isVerified).
     var isUserCorrected = false
+    /// Bloqueur coche stricte posé à l'ingestion en ligne : valeurs
+    /// « préparé » seulement, macro cœur manquante remplacée par 0,
+    /// ou portion source aberrante rejetée (sriracha 105 g). La fiche
+    /// reste affichée/utilisable, jamais cochée. Jamais affiché.
+    var hasVerificationBlocker = false
     /// Fiche d'origine avant correction locale, pour restaurer
     /// les valeurs à la suppression de la correction.
     var preCorrection: PreCorrection? = nil
@@ -814,7 +841,28 @@ enum FoodDB {
         let macroKcal = 4 * m.p + 9 * m.l + 4 * m.g
             + 2 * (m.fibers ?? 0) + 7 * (m.alcohol ?? 0)
         return abs(m.kcal - macroKcal)
-            <= max(6, 0.12 * max(m.kcal, macroKcal))
+            <= max(5, 0.10 * max(m.kcal, macroKcal))
+    }
+
+    /// Cohérence interne stricte des macros, toutes provenances :
+    /// sucres dans les glucides, saturées dans les lipides, somme
+    /// des macros plausible, sel et sodium concordants quand les
+    /// deux sont connus. Marges d'arrondi d'étiquette seulement.
+    static func macrosCoherentStrict(_ m: Macros) -> Bool {
+        if m.p + m.l + m.g > 102 { return false }
+        if let sugars = m.sugars, sugars > m.g + 1 { return false }
+        if let sat = m.saturatedFat, sat > m.l + 0.5 { return false }
+        if let salt = m.salt, let sodium = m.sodium, sodium > 0 {
+            let expected = sodium * 2.5 / 1000
+            if abs(salt - expected) > max(0.3, 0.35 * max(salt, expected)) {
+                return false
+            }
+        }
+        if let water = m.water,
+           water + m.p + m.l + m.g + (m.fibers ?? 0) > 108 {
+            return false
+        }
+        return true
     }
 
     /// Coche « vérifié » façon Yazio, sans afficher la source :
@@ -832,6 +880,10 @@ enum FoodDB {
         // Correction locale non modérée : jamais la coche, même si
         // les valeurs corrigées sont cohérentes.
         if r.isUserCorrected { return false }
+        if r.hasVerificationBlocker { return false }
+        // « Aliment moyen » (CIQUAL) : moyenne de catégorie, pas un
+        // aliment mesuré — jamais la coche (décision stricte 31/12).
+        if r.name.lowercased().contains("aliment moyen") { return false }
         // Générique « faite maison » embarqué (sauce tomate,
         // soupe de légumes) : valeurs de référence, pas un
         // emballage vérifié, jamais la coche.
@@ -843,16 +895,35 @@ enum FoodDB {
         if implausibleValues(name: r.name, brand: r.brand,
                              categories: r.categories,
                              per100: r.per100) { return false }
+        // Portion aberrante pour la famille (sriracha « 105 g »
+        // cochée, capture 31/12) : jamais la coche si une telle
+        // portion atteint l'affichage (fusion, favori ancien,
+        // base embarquée). À l'ingestion en ligne, la portion
+        // aberrante est ignorée en amont et le défaut cuillère
+        // s'applique : la coche juge alors les valeurs /100 g.
+        if let portion = r.portionGrams,
+           !plausibleFoodPortionGrams(portion, foodName: r.name,
+                                      brand: r.brand,
+                                      categories: r.categories) {
+            return false
+        }
         if !energyCoherent(r.per100) { return false }
+        if !macrosCoherentStrict(r.per100) { return false }
         if r.verified { return true }
         if r.source == "Simple" || r.source == "Fast-food" { return true }
         let m = r.per100
+        // En ligne, coche stricte (31/12) : étiquette UE complète
+        // (sucres, saturées, sel ou sodium — mentions obligatoires),
+        // au moins 4 nutriments détaillés sur 5, et portion produit
+        // plausible connue : les seuls scores ne suffisent plus.
         guard !r.brand.isEmpty, !r.categories.isEmpty,
               r.popularity >= 10,
-              r.portionGrams != nil || r.info != nil else { return false }
+              r.portionGrams != nil,
+              m.sugars != nil, m.saturatedFat != nil,
+              m.salt != nil || m.sodium != nil else { return false }
         let detailed = [m.sugars, m.fibers, m.saturatedFat, m.salt,
                         m.sodium].compactMap { $0 }.count
-        guard detailed >= 3 else { return false }
+        guard detailed >= 4 else { return false }
         guard m.p + m.l + m.g > 0 || m.kcal < 10 else { return false }
         return true
     }
@@ -1223,7 +1294,7 @@ enum FoodDB {
                 let portion = offServingPortionGrams(quantity: servingQty, unit: servingUnit,
                                                      foodName: n, brand: brands,
                                                      categories: cats)
-                var result = OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + " (préparé)" : n,
+                var result = OFFResult(name: preparedOnly && !n.lowercased().contains("prépar") ? n + String(localized: " (préparé)") : n,
                                  brand: brands, per100: m, portionGrams: portion,
                                  popularity: popularity,
                                  categories: cats, info: productInfo(p),
@@ -1231,6 +1302,11 @@ enum FoodDB {
                 // Code-barres de la fiche, jamais affiché : identité
                 // stable pour appliquer une correction locale
                 // retrouvée aussi bien en recherche qu'au scan.
+                result.hasVerificationBlocker = preparedOnly
+                    || v("proteins_100g") == nil || v("fat_100g") == nil
+                    || v("carbohydrates_100g") == nil
+                    || (servingQty != nil && (servingQty ?? 0) > 0
+                        && portion == nil)
                 result.barcode = ((p["code"] as? String)
                     ?? (p["code"] as? NSNumber)?.stringValue ?? "")
                     .filter { $0.isNumber }
@@ -1260,7 +1336,7 @@ enum Importer {
 
     /// Si les macros importées sont invraisemblables (ex. 1 500 kcal/portion),
     /// on ré-estime à partir de la liste d'ingrédients, quantité par quantité.
-    static func sane(_ d: RecipeDTO) async -> RecipeDTO {
+    static func sane(_ d: RecipeDTO, freeWebRecipeImport: Bool = false) async -> RecipeDTO {
         var d = d
         let kcal = d.kcal ?? 0
         guard kcal > 1100 || kcal == 0, let ings = d.ingredients, !ings.isEmpty else { return d }
@@ -1268,7 +1344,7 @@ enum Importer {
         let q = "Additionne les valeurs de chaque ingrédient avec sa quantité, puis divise par \(max(1, d.servings ?? 2)) portions : "
             + ings.joined(separator: " ; ")
             + ". JSON uniquement : {\"kcal\":0,\"p\":0,\"l\":0,\"g\":0} PAR PORTION, nombres seuls, pas de valeurs rondes inventées."
-        if let m = try? await AI.json(Est.self, prompt: q), let k = m.kcal, k > 0, k <= 1100 {
+        if let m = try? await AI.json(Est.self, prompt: q, freeWebRecipeImport: freeWebRecipeImport), let k = m.kcal, k > 0, k <= 1100 {
             d.kcal = k; d.p = m.p; d.l = m.l; d.g = m.g
         }
         return d
@@ -1339,7 +1415,7 @@ enum Importer {
     }
 
     static func fromURL(_ s: String, sharedText: String? = nil) async throws -> (RecipeDTO, Data?) {
-        guard let url = URL(string: s) else { throw AIError.bad("Lien invalide.") }
+        guard let url = URL(string: s) else { throw AIError.bad(String(localized: "Lien invalide.")) }
         var r = URLRequest(url: url)
         r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
         r.setValue("fr-FR,fr;q=0.9", forHTTPHeaderField: "Accept-Language")
@@ -1404,7 +1480,7 @@ enum Importer {
             // du bruit d'interface qui pollue l'extraction.
             if meta("og:description", html).isEmpty && (sharedText ?? "").isEmpty
                 && !text.contains("Légende de la publication") {
-                throw AIError.bad("Cette publication ne laisse pas lire sa description. Partagez-la vers assiette depuis l'app du réseau, ou collez sa description ici. Une recette seulement dite ou montrée dans la vidéo ne peut pas être lue.")
+                throw AIError.bad(String(localized: "Cette publication ne laisse pas lire sa description. Partagez-la vers assiette depuis l'app du réseau, ou collez sa description ici. Une recette seulement dite ou montrée dans la vidéo ne peut pas être lue."))
             }
         } else {
             // Repli : texte visible de la page (balises retirées).
@@ -1427,7 +1503,13 @@ enum Importer {
             }
             if img.isEmpty, let t = j["thumbnail_url"] as? String { img = t }
         }
-        let dto = await sane(try await AI.json(RecipeDTO.self, prompt: prompt(text)))
+        // Import web simple gratuit (limite 10 recettes vérifiée par
+        // les appelants) ; un lien réseau social, même après
+        // redirection, reste Premium.
+        let freeWeb = !SocialRecipeLink.isSocial(urlString: finalURL.absoluteString)
+        let dto = await sane(try await AI.json(RecipeDTO.self, prompt: prompt(text),
+                                               freeWebRecipeImport: freeWeb),
+                             freeWebRecipeImport: freeWeb)
         var data: Data?
         if let u = URL(string: img), !img.isEmpty, let raw = try? await URLSession.shared.data(from: u).0 {
             data = UIImage(data: raw)?.resized(900).jpegData(compressionQuality: 0.8)
@@ -1454,6 +1536,7 @@ enum Importer {
 // Relance build 2 : file macOS toujours sans runner.
 // Relance build 3 : file macOS toujours sans runner.
 // Relance build 4 avant nuit : file macOS.
+
 
 
 

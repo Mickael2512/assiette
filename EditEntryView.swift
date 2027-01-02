@@ -282,8 +282,8 @@ struct EditEntryView: View {
                 store.update(Entry(
                     id: entry.id, date: entry.date, meal: entry.meal,
                     name: updated.title,
-                    detail: updated.portions == 1 ? "1 portion"
-                        : "\(portionLabel(updated.portions)) portions",
+                    detail: updated.portions == 1 ? String(localized: "1 portion")
+                        : String(format: String(localized: "%@ portions"), portionLabel(updated.portions)),
                     m: updated.totalMacros, source: entry.source,
                     brand: entry.brand, categories: entry.categories,
                     portionGrams: entry.portionGrams, info: entry.info,
@@ -442,6 +442,7 @@ struct EditEntryView: View {
         dismiss()
     }
 }
+
 
 
 

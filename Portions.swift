@@ -302,7 +302,9 @@ private let foodCategoryKeywords: [(FoodCategoryKind, [String])] = [
              "vegetable puree", "puree de legume"]),
     (.sauce, ["sauce", "mayonnaise", "ketchup", "mustard", "moutarde",
               "vinaigrette", "dressing", "condiment", "pesto", "salsa",
-              "aioli", "bearnaise", "hollandaise"]),
+              "aioli", "bearnaise", "hollandaise", "sriracha", "tabasco",
+              "harissa", "sambal", "gochujang", "hot sauce",
+              "sauce piquante", "worcestershire"]),
     (.oilFat, ["oil", "huile", "butter", "beurre", "margarine", "fat",
                "matiere grasse", "lard", "ghee", "creme fraiche", "cream"]),
     (.jamHoneySugar, ["jam", "confiture", "marmalade", "honey", "miel",
@@ -410,7 +412,8 @@ private let inferredCategoryKeywords: [(FoodCategoryKind, [String])] = [
              "puree de legume", "puree de pomme de terre"]),
     (.sauce, ["sauce", "mayonnaise", "ketchup", "moutarde", "vinaigrette",
               "pesto", "salsa", "aioli", "bearnaise", "hollandaise",
-              "vinaigre", "vinegar"]),
+              "vinaigre", "vinegar", "sriracha", "tabasco", "harissa",
+              "sambal", "gochujang", "sauce piquante"]),
     (.oilFat, ["huile", "oil", "beurre", "butter", "margarine", "ghee",
                "creme fraiche", "creme epaisse", "creme liquide"]),
     (.jamHoneySugar, ["confiture", "marmalade", "miel", "honey", "sucre",
@@ -2123,6 +2126,44 @@ func plausibleDrinkPortionGrams(_ grams: Double, foodName: String,
     }
 }
 
+/// Portion produit plausible pour la famille, hors boissons
+/// (jugées par plausibleDrinkPortionGrams). Capture Sriracha
+/// 31/12 : les fiches en ligne donnent souvent « 100 ml »,
+/// référence d'étiquette, convertie en 105 g par la densité
+/// sauce et affichée « 1 portion (105 g) : 138 kcal » cochée
+/// vérifiée, alors qu'une sauce piquante se sert à la cuillère.
+/// Même piège que la canette de 100 ml, côté condiments :
+/// sauces, tartinables, huiles/beurres et confitures/miels
+/// n'acceptent qu'une portion bornée de cuillère (mayo 25 g,
+/// sriracha mayo 15-25 g, pesto ~30-47 g, houmous ~50 g) ;
+/// au-delà, la portion fiche est ignorée et le défaut famille
+/// s'applique (1 c. à soupe = 15 g, grammes toujours dispo).
+/// Les autres familles gardent leur portion produit.
+func plausibleFoodPortionGrams(_ grams: Double, foodName: String,
+                               brand: String = "",
+                               categories: [String] = []) -> Bool {
+    guard grams > 0, grams <= 1000 else { return false }
+    if drinkKind(for: foodName, brand: brand,
+                 categories: categories) != nil {
+        return plausibleDrinkPortionGrams(grams, foodName: foodName,
+                                          brand: brand,
+                                          categories: categories)
+    }
+    switch foodCategoryKind(name: foodName, brand: brand,
+                            categories: categories) {
+    case .sauce:
+        return grams >= 3 && grams <= 50
+    case .spread:
+        return grams >= 5 && grams <= 60
+    case .oilFat:
+        return grams >= 3 && grams <= 40
+    case .jamHoneySugar:
+        return grams >= 3 && grams <= 40
+    default:
+        return true
+    }
+}
+
 /// Portion produit Open Food Facts convertie en grammes. Les fiches
 /// boissons donnent souvent la portion en ml (« 250 ml » pour une
 /// Ciao Energy, « 355 ml » pour une Celsius) : l'ignorer retombait
@@ -2179,8 +2220,8 @@ func offServingPortionGrams(quantity: Double?, unit: String,
             break
         }
     }
-    if !plausibleDrinkPortionGrams(grams, foodName: foodName,
-                                  brand: brand, categories: categories) {
+    if !plausibleFoodPortionGrams(grams, foodName: foodName,
+                                 brand: brand, categories: categories) {
         return nil
     }
     return grams
@@ -2256,8 +2297,8 @@ func availableUnits(for foodName: String, portionGrams: Double? = nil,
         add(.unite)
     }
     if let portionGrams,
-       plausibleDrinkPortionGrams(portionGrams, foodName: foodName,
-                                  brand: brand, categories: categories) {
+       plausibleFoodPortionGrams(portionGrams, foodName: foodName,
+                                 brand: brand, categories: categories) {
         add(.portion)
     }
     switch kind {
@@ -2350,8 +2391,8 @@ func foodDefaultPortion(name: String, brand: String = "",
                         portionGrams: Double? = nil)
     -> (qty: Double, unit: PortionUnit, grams: Double) {
     if let g = portionGrams, g > 0,
-       plausibleDrinkPortionGrams(g, foodName: name, brand: brand,
-                                  categories: categories) {
+       plausibleFoodPortionGrams(g, foodName: name, brand: brand,
+                                 categories: categories) {
         return (1, .portion, g)
     }
     if let w = unitWeight(for: name, brand: brand, categories: categories) {
@@ -2437,6 +2478,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
         ? "\(q) \(label) (\(Units.portionText(grams)) · \(gramsText))"
         : "\(q) \(label) (\(gramsText))"
 }
+
 
 
 

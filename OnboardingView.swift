@@ -325,7 +325,7 @@ struct OnboardingView: View {
         question(title: "Comment vous appelez-vous ?",
                  subtitle: "L'app vous saluera par votre prénom.",
                  error: stepError(.firstName)) {
-            bigField("Prénom", text: $firstName, unit: nil, keyboard: .default)
+            bigField(String(localized: "Prénom"), text: $firstName, unit: nil, keyboard: .default)
         }
     }
 
@@ -587,6 +587,7 @@ struct OnboardingView: View {
         }
     }
 }
+
 
 
 

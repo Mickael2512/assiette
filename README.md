@@ -62,8 +62,8 @@ Open Database License (ODbL). USDA FoodData Central, domaine public (CC0).
 BLS 4.0 (Max Rubner-Institut), CC BY 4.0, données modifiées par affranchi
 (sélection, conversion, intégration). CREA — Centro di ricerca Alimenti e
 Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019
-(Marletta et Camilli, alimentinutrizione.it). 日本食品標準成分表2020年版
-（八訂）（文部科学省）を加工して作成. Les portions fast-food, boulangerie
+(Marletta et Camilli, alimentinutrizione.it). 日本食品標準成分表（八訂）増補2023年
+（文部科学省）を加工して作成. Les portions fast-food, boulangerie
 et restaurant sont indicatives, issues des informations publiques des
 enseignes.
 
@@ -210,3 +210,4 @@ soumis aux fonctions d'IA via notre serveur relais.
 
 
 <!-- relance build traductions suite 6 : 2026-12-17 -->
+

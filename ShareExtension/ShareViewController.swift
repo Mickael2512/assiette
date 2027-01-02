@@ -3,20 +3,29 @@ import AVFoundation
 
 /// Extension de partage « Envoyer vers assiette » (façon Mela) :
 /// récupère lien, légende, image ou vidéo partagés (Instagram, TikTok,
-/// Facebook, YouTube, Safari…) et les dépose dans le groupe d'apps,
-/// pour que l'app principale importe la recette. Lien ET légende sont
-/// gardés ensemble : la légende contient souvent la recette quand la
-/// page du réseau bloque l'accès. Une vidéo partagée en fichier donne
-/// une image extraite ; le son n'est pas transcrit.
+/// Facebook, YouTube, Safari…) et les ajoute à la file d'attente du
+/// groupe d'apps (pending-recipes.json) ; l'app principale importe à
+/// sa prochaine ouverture. Lien ET légende sont gardés ensemble : la
+/// légende contient souvent la recette quand la page du réseau bloque
+/// l'accès. Une vidéo partagée en fichier donne une image extraite ;
+/// le son n'est pas transcrit.
+/// iOS ne permet pas à une extension de partage d'ouvrir son app
+/// (NSExtensionContext.open est réservé aux extensions Today et
+/// iMessage) : l'écran dit « Recette reçue », demande d'ouvrir
+/// assiette pour terminer l'import, et précise pour les réseaux
+/// sociaux que ingrédients et étapes doivent être écrits dans la
+/// description. Bouton « J'ai compris », pas d'auto-fermeture.
 /// Sans groupe d'apps (sideload non configuré), le contenu texte est
 /// copié dans le presse-papiers et l'utilisateur en est informé.
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
     private let groupID = "group.app.assiette.ios"
-    private let fileName = "pending-recipe.json"
-    private let imageName = "pending-recipe.jpg"
+    private let queueName = "pending-recipes.json"
+    private let maxQueued = 50
 
+    private let titleLabel = UILabel()
     private let messageLabel = UILabel()
+    private let okButton = UIButton(type: .system)
     private var finished = false
     private var started = false
 
@@ -24,17 +33,34 @@ final class ShareViewController: UIViewController {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .light
         view.backgroundColor = UIColor(red: 1.0, green: 0.973, blue: 0.925, alpha: 1)
+        titleLabel.textColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1)
+        titleLabel.font = .preferredFont(forTextStyle: .title2)
+        titleLabel.textAlignment = .center
+        titleLabel.numberOfLines = 0
+        titleLabel.isHidden = true
         messageLabel.textColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1)
         messageLabel.text = NSLocalizedString("Envoi vers assiette…", comment: "")
-        messageLabel.font = .preferredFont(forTextStyle: .headline)
+        messageLabel.font = .preferredFont(forTextStyle: .body)
         messageLabel.textAlignment = .center
         messageLabel.numberOfLines = 0
-        messageLabel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(messageLabel)
+        okButton.setTitle(NSLocalizedString("J'ai compris", comment: ""), for: .normal)
+        okButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        okButton.setTitleColor(.white, for: .normal)
+        okButton.backgroundColor = UIColor(red: 0.35, green: 0.62, blue: 0.32, alpha: 1)
+        okButton.layer.cornerRadius = 26
+        okButton.isHidden = true
+        okButton.addTarget(self, action: #selector(close), for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [titleLabel, messageLabel, okButton])
+        stack.axis = .vertical
+        stack.spacing = 18
+        stack.alignment = .fill
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
         NSLayoutConstraint.activate([
-            messageLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
-            messageLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
-            messageLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 28),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -28),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            okButton.heightAnchor.constraint(equalToConstant: 52)
         ])
     }
 
@@ -119,21 +145,64 @@ final class ShareViewController: UIViewController {
         return small.jpegData(compressionQuality: 0.8)
     }
 
+    /// Domaines réseaux sociaux, miroir de SocialRecipeLink côté app :
+    /// sert uniquement à afficher la mention « description ».
+    private func isSocial(url: String?, text: String?) -> Bool {
+        let domains = ["instagram.com", "tiktok.com", "facebook.com",
+                       "fb.watch", "fb.com", "youtube.com", "youtu.be",
+                       "x.com", "twitter.com", "threads.net", "snapchat.com"]
+        func socialHost(_ s: String) -> Bool {
+            guard let host = URL(string: s.trimmingCharacters(in: .whitespacesAndNewlines))?.host?.lowercased()
+            else { return false }
+            if host == "pinterest.com" || host.hasPrefix("pinterest.") || host.contains(".pinterest.") { return true }
+            return domains.contains { host == $0 || host.hasSuffix("." + $0) }
+        }
+        if let url, socialHost(url) { return true }
+        guard let text,
+              let r = try? NSRegularExpression(pattern: "https?://[^\\s]+") else { return false }
+        let ns = text as NSString
+        return r.matches(in: text, range: NSRange(location: 0, length: ns.length))
+            .contains { socialHost(ns.substring(with: $0.range)) }
+    }
+
     private func save(url: String?, text: String?, image: UIImage?) {
-        struct PendingShare: Codable { var url: String?; var text: String?; var imageFile: String?; var date: Date }
+        struct PendingShare: Codable {
+            // id optionnel : un élément migré par l'app depuis l'ancien
+            // fichier unique peut ne pas en avoir, il ne doit pas faire
+            // échouer le décodage de toute la file.
+            var id: String?; var url: String?; var text: String?
+            var imageFile: String?; var date: Date
+        }
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-            var imageFile: String?
-            if let image, let data = resizedJPEG(image),
-               (try? data.write(to: dir.appendingPathComponent(imageName), options: .atomic)) != nil {
-                imageFile = imageName
+            let queueFile = dir.appendingPathComponent(queueName)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            var queue = (try? Data(contentsOf: queueFile))
+                .flatMap { try? decoder.decode([PendingShare].self, from: $0) } ?? []
+            guard queue.count < maxQueued else {
+                return finish(NSLocalizedString("Trop de recettes en attente. Ouvrez assiette pour terminer les imports en cours, puis partagez à nouveau.", comment: ""))
             }
-            let payload = PendingShare(url: url, text: text, imageFile: imageFile, date: Date())
+            let id = UUID().uuidString
+            var imageFile: String?
+            if let image, let data = resizedJPEG(image) {
+                let name = "pending-recipe-\(id).jpg"
+                if (try? data.write(to: dir.appendingPathComponent(name), options: .atomic)) != nil {
+                    imageFile = name
+                }
+            }
+            queue.append(PendingShare(id: id, url: url, text: text,
+                                      imageFile: imageFile, date: Date()))
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
-            if let data = try? encoder.encode(payload),
-               (try? data.write(to: dir.appendingPathComponent(fileName), options: .atomic)) != nil {
-                return finish(NSLocalizedString("Recette envoyée vers assiette.", comment: ""))
+            if let data = try? encoder.encode(queue),
+               (try? data.write(to: queueFile, options: .atomic)) != nil {
+                var body = NSLocalizedString("Ouvrez assiette pour terminer l'import.", comment: "")
+                if isSocial(url: url, text: text) {
+                    body += "\n\n" + NSLocalizedString("Pour être importée, la recette doit contenir ses ingrédients et ses étapes écrits dans la description de la publication. Une recette seulement dite ou montrée dans la vidéo ne peut pas être récupérée.", comment: "")
+                }
+                return finish(body, title: NSLocalizedString("Recette reçue", comment: ""))
             }
+            if let imageFile { try? FileManager.default.removeItem(at: dir.appendingPathComponent(imageFile)) }
         }
         // Repli : groupe d'apps indisponible (sideload non configuré).
         if let content = url ?? text {
@@ -144,12 +213,19 @@ final class ShareViewController: UIViewController {
         }
     }
 
-    private func finish(_ message: String) {
+    /// Affiche le résultat et attend le tap « J'ai compris » :
+    /// pas d'auto-fermeture, l'utilisateur doit lire la marche à suivre.
+    private func finish(_ message: String, title: String? = nil) {
         guard !finished else { return }
         finished = true
+        titleLabel.text = title
+        titleLabel.isHidden = title == nil
         messageLabel.text = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
-            self?.extensionContext?.completeRequest(returningItems: nil)
-        }
+        okButton.isHidden = false
+    }
+
+    @objc private func close() {
+        extensionContext?.completeRequest(returningItems: nil)
     }
 }
+

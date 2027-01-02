@@ -477,7 +477,7 @@ struct SettingsView: View {
                     }
                     NavigationLink { basesPage } label: {
                         settingsRow("Bases alimentaires", icon: "book.fill",
-                                    value: "CIQUAL · \(nCiqual) aliments")
+                                    value: String(format: String(localized: "CIQUAL · %lld aliments"), nCiqual))
                     }
                     NavigationLink { LegalTextView(title: "Confidentialité", body_: LegalTexts.privacy) } label: {
                         settingsRow("Politique de confidentialité", icon: "lock.fill", value: "")
@@ -948,7 +948,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Objectif de pas")
                     Spacer()
-                    TextField("pas", value: $healthStepsGoal, format: .number)
+                    TextField(String(localized: "pas"), value: $healthStepsGoal, format: .number)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 72)
@@ -1123,10 +1123,10 @@ struct SettingsView: View {
                 Text("États-Unis : USDA FoodData Central, 7 839 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 Text("Allemagne : BLS 4.0, 7 140 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 Text("Italie : CREA, 900 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
-                Text("Japon : MEXT, 2 477 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
+                Text("Japon : MEXT, 2 537 aliments").font(.inter(.footnote)).foregroundStyle(Palette.muted)
                 Text("Espagne : 221 génériques traduits").font(.inter(.footnote)).foregroundStyle(Palette.muted)
             } header: { Text("Bases alimentaires") } footer: {
-                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi : données © les contributeurs Open Food Facts, sous licence Open Database License (ODbL). Bases embarquées : CIQUAL 2025 (ANSES, Licence Ouverte Etalab 2.0, DOI 10.57745/RDMHWY) ; USDA FoodData Central (domaine public, CC0) ; BLS 4.0 (Max Rubner-Institut, CC BY 4.0 — données modifiées par affranchi : sélection, conversion et intégration dans l'app) ; CREA — Centro di ricerca Alimenti e Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019 (Marletta et Camilli, alimentinutrizione.it), données utilisées avec attribution ; 日本食品標準成分表2020年版（八訂）（文部科学省）を加工して作成 ; pour l'Espagne, des valeurs CIQUAL 2025 dont les noms ont été traduits par affranchi. Les portions fast-food, boulangerie et restaurant sont des valeurs indicatives issues des informations publiques des enseignes, à titre d'estimation uniquement.")
+                Text("Open Food Facts est interrogée en ligne dans la langue du pays choisi : données © les contributeurs Open Food Facts, sous licence Open Database License (ODbL). Bases embarquées : CIQUAL 2025 (ANSES, Licence Ouverte Etalab 2.0, DOI 10.57745/RDMHWY) ; USDA FoodData Central (domaine public, CC0) ; BLS 4.0 (Max Rubner-Institut, CC BY 4.0 — données modifiées par affranchi : sélection, conversion et intégration dans l'app) ; CREA — Centro di ricerca Alimenti e Nutrizione, Tabelle di composizione degli alimenti, aggiornamento 2019 (Marletta et Camilli, alimentinutrizione.it), données utilisées avec attribution ; 日本食品標準成分表（八訂）増補2023年（文部科学省）を加工して作成 ; pour l'Espagne, des valeurs CIQUAL 2025 dont les noms ont été traduits par affranchi. Les portions fast-food, boulangerie et restaurant sont des valeurs indicatives issues des informations publiques des enseignes, à titre d'estimation uniquement.")
             }
         }
         .navigationTitle("Bases alimentaires")
@@ -1216,6 +1216,7 @@ struct SupportMailView: UIViewControllerRepresentable {
         }
     }
 }
+
 
 
 

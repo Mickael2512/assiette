@@ -1,58 +1,6 @@
 {
   "sourceLanguage": "fr",
   "strings": {
-    "Aucun lien ni texte trouvé.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Es wurden keine Links oder Texte gefunden."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "No links or text found."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "No se ha encontrado ningún enlace ni texto."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun lien ni texte trouvé."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Non sono stati trovati né link né testo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "リンクもテキストも見つかりませんでした。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ссылок и текста не найдено."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "未找到任何链接或文本。"
-          }
-        }
-      }
-    },
     "Envoi vers assiette…": {
       "localizations": {
         "de": {
@@ -157,58 +105,6 @@
         }
       }
     },
-    "Recette envoyée vers assiette.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Rezept an assiette gesendet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Recipe sent to assiette."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Receta enviada a assiette."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recette envoyée vers assiette."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ricetta inviata a assiette."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "レシピがassietteに送信されました。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Рецепт отправлен в assiette."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "食谱已发送至 assiette。"
-          }
-        }
-      }
-    },
     "Rien à envoyer.": {
       "localizations": {
         "de": {
@@ -257,6 +153,370 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "无需发送任何内容。"
+          }
+        }
+      }
+    },
+    "Recette reçue": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recette reçue"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Recipe received"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Receta recibida"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ricetta ricevuta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rezept erhalten"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Рецепт получен"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已收到食谱"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "レシピを受け取りました"
+          }
+        }
+      }
+    },
+    "Ouvrez assiette pour terminer l'import.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez assiette pour terminer l'import."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open assiette to finish importing."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Abre assiette para terminar la importación."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apri assiette per completare l'importazione."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Öffne assiette, um den Import abzuschließen."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Откройте assiette, чтобы завершить импорт."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "打开 assiette 完成导入。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "インポートを完了するにはassietteを開いてください。"
+          }
+        }
+      }
+    },
+    "Pour être importée, la recette doit contenir ses ingrédients et ses étapes écrits dans la description de la publication. Une recette seulement dite ou montrée dans la vidéo ne peut pas être récupérée.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour être importée, la recette doit contenir ses ingrédients et ses étapes écrits dans la description de la publication. Une recette seulement dite ou montrée dans la vidéo ne peut pas être récupérée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "To be imported, the recipe must include its ingredients and steps written in the post description. A recipe that is only spoken or shown in the video cannot be retrieved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Para poder importarla, la receta debe contener los ingredientes y los pasos escritos en la descripción de la publicación. Una receta que solo se dice o se muestra en el vídeo no se puede recuperar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Per essere importata, la ricetta deve contenere ingredienti e passaggi scritti nella descrizione del post. Una ricetta solo detta o mostrata nel video non può essere recuperata."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Damit das Rezept importiert werden kann, müssen Zutaten und Schritte in der Beschreibung des Beitrags stehen. Ein Rezept, das nur gesagt oder im Video gezeigt wird, kann nicht übernommen werden."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Чтобы рецепт импортировался, ингредиенты и этапы должны быть написаны в описании публикации. Рецепт, который только озвучен или показан в видео, восстановить нельзя."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要导入食谱，配料和步骤必须写在帖子描述中。只在视频中口述或展示的食谱无法导入。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "インポートするには、材料と手順が投稿の説明文に書かれている必要があります。動画の中で話されているだけ、または映っているだけのレシピは取り込めません。"
+          }
+        }
+      }
+    },
+    "J'ai compris": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J'ai compris"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Got it"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Entendido"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ho capito"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Verstanden"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Понятно"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "明白了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "わかりました"
+          }
+        }
+      }
+    },
+    "Aucun lien, texte ni image trouvé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun lien, texte ni image trouvé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No link, text or image found."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No se encontró ningún enlace, texto ni imagen."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nessun link, testo o immagine trovati."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kein Link, Text oder Bild gefunden."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ссылка, текст или изображение не найдены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到链接、文字或图片。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "リンク、テキスト、画像が見つかりませんでした。"
+          }
+        }
+      }
+    },
+    "Groupe d'apps indisponible : ouvrez assiette, onglet Recettes, puis Photo.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groupe d'apps indisponible : ouvrez assiette, onglet Recettes, puis Photo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "App group unavailable: open assiette, go to the Recipes tab, then Photo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Grupo de apps no disponible: abre assiette, pestaña Recetas, luego Foto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gruppo app non disponibile: apri assiette, scheda Ricette, poi Foto."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "App-Gruppe nicht verfügbar: Öffne assiette, Tab Rezepte, dann Foto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Группа приложений недоступна: откройте assiette, вкладка «Рецепты», затем «Фото»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "应用组不可用：打开 assiette，进入“食谱”标签，然后选择“照片”。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Appグループが利用できません。assietteを開き、「レシピ」タブから「写真」を選んでください。"
+          }
+        }
+      }
+    },
+    "Trop de recettes en attente. Ouvrez assiette pour terminer les imports en cours, puis partagez à nouveau.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop de recettes en attente. Ouvrez assiette pour terminer les imports en cours, puis partagez à nouveau."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Too many recipes waiting. Open assiette to finish the pending imports, then share again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Demasiadas recetas en espera. Abre assiette para terminar las importaciones pendientes y vuelve a compartir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Troppe ricette in attesa. Apri assiette per completare le importazioni in corso, poi condividi di nuovo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Zu viele Rezepte warten. Öffne assiette, um die ausstehenden Importe abzuschließen, und teile dann erneut."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Слишком много рецептов в ожидании. Откройте assiette, чтобы завершить ожидающие импорты, затем поделитесь снова."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "等待导入的食谱太多了。请打开 assiette 完成待处理的导入，然后重新分享。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "待機中のレシピが多すぎます。assietteを開いて保留中のインポートを完了してから、もう一度共有してください。"
           }
         }
       }

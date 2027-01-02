@@ -42,7 +42,7 @@ struct ConsentView: View {
 // MARK: - Textes légaux
 
 struct LegalTextView: View {
-    let title: String
+    let title: LocalizedStringKey
     let body_: String
     var body: some View {
         ScrollView {
@@ -650,6 +650,15 @@ enum LegalTexts {
 /// Le déblocage de test local a été retiré le 17/12/2026 avant
 /// l'ouverture TestFlight externe ; l'ancienne clé est effacée.
 enum PremiumAccess {
+    /// Recettes incluses en gratuit. Au-delà, l'ajout demande
+    /// Premium ; les recettes existantes restent toujours lisibles
+    /// et cuisinables, même après la fin d'un abonnement avec
+    /// 100 recettes : rien n'est supprimé ni verrouillé, l'ajout
+    /// redevient possible en redescendant sous la limite.
+    static let freeRecipeLimit = 10
+    static func canAddRecipe(currentCount: Int) -> Bool {
+        effective || currentCount < freeRecipeLimit
+    }
     static var effective: Bool {
         UserDefaults.standard.removeObject(forKey: "devPremiumUnlocked")
         return UserDefaults.standard.bool(forKey: "isPremiumCached")
@@ -753,18 +762,18 @@ final class PremiumStore {
                     message = String(localized: "Achat non vérifié par Apple, Premium n'a pas été activé.")
                 }
                 await refreshStatus()
-                if isPremium { message = "Merci ! Premium est actif." }
+                if isPremium { message = String(localized: "Merci ! Premium est actif.") }
             case .userCancelled: break
-            case .pending: message = "Achat en attente de validation."
+            case .pending: message = String(localized: "Achat en attente de validation.")
             @unknown default: break
             }
-        } catch { message = "Achat impossible pour le moment." }
+        } catch { message = String(localized: "Achat impossible pour le moment.") }
     }
 
     func restore() async {
         busy = true; defer { busy = false }
         do { try await AppStore.sync() } catch {
-            message = "Restauration impossible pour le moment, vérifiez votre connexion puis réessayez."
+            message = String(localized: "Restauration impossible pour le moment, vérifiez votre connexion puis réessayez.")
             return
         }
         await refreshStatus()
@@ -780,7 +789,7 @@ struct PaywallView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: "crown.fill").font(.inter(.largeTitle)).foregroundStyle(Palette.amber)
                 Text("assiette premium").font(.inter(.title2, .bold))
-                Text("Le journal, la recherche, le code-barres et le suivi restent gratuits, avec 10 recettes incluses. Premium débloque : l'estimation d'un plat par photo ou texte, l'analyse de votre journée et de vos repas, l'import de recettes assisté, le partage de recettes depuis les réseaux sociaux, les portions intelligentes, les recettes illimitées et le résumé hebdomadaire détaillé.")
+                Text("Le journal, la recherche, le code-barres, le suivi et l'import de recettes depuis le web restent gratuits, avec 10 recettes incluses. Premium débloque : l'estimation d'un plat par photo ou texte, l'analyse de votre journée et de vos repas, l'import assisté (photo de livre, frigo, texte collé), le partage de recettes depuis les réseaux sociaux, les portions intelligentes, les recettes illimitées et le résumé hebdomadaire détaillé. Vos recettes restent lisibles et cuisinables même sans Premium.")
                 if store.isPremium {
                     Label("Premium actif sur ce compte Apple", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Palette.primary).font(.inter(.headline))
@@ -900,4 +909,5 @@ struct PremiumCard: View {
         }
     }
 }
+
 

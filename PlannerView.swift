@@ -1257,7 +1257,7 @@ struct PlannerView: View {
         defer { sending = false }
         let items = shoppingList.filter { !$0.checked }
         guard !items.isEmpty else {
-            sendMessage = "Rien à envoyer : la liste est vide ou tout est déjà coché."
+            sendMessage = String(localized: "Rien à envoyer : la liste est vide ou tout est déjà coché.")
             return
         }
         let result = await ShoppingList.sendToReminders(lines: items.map { $0.display })
@@ -1404,3 +1404,4 @@ struct PlannedContentPickerSheet: View {
         }
     }
 }
+

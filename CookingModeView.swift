@@ -182,12 +182,12 @@ struct CookingModeView: View {
     // MARK: - Vues
 
     var progressTitle: String {
-        page == 0 ? "Ingrédients" : "Étape \(page) / \(stepCount)"
+        page == 0 ? String(localized: "Ingrédients") : String(format: String(localized: "Étape %lld / %lld"), page, stepCount)
     }
 
     var bottomLabel: String {
-        if page == 0 { return "Commencer" }
-        return isLastPage ? "Terminer" : "Suivant"
+        if page == 0 { return String(localized: "Commencer") }
+        return isLastPage ? String(localized: "Terminer") : String(localized: "Suivant")
     }
 
     func timerCard(_ seconds: Int) -> some View {
@@ -195,7 +195,7 @@ struct CookingModeView: View {
         let remaining = t?.remaining(at: now) ?? seconds
         let running = t?.isRunning ?? false
         let finished = t != nil && remaining == 0
-        let startLabel = t == nil ? "Démarrer" : (running ? "Pause" : "Reprendre")
+        let startLabel = t == nil ? String(localized: "Démarrer") : (running ? String(localized: "Pause") : String(localized: "Reprendre"))
         return VStack(spacing: 14) {
             HStack {
                 Image(systemName: "timer").font(.inter(.title2))
@@ -341,5 +341,6 @@ struct CookingModeView: View {
         }
     }
 }
+
 
 

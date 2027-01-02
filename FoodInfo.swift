@@ -122,33 +122,43 @@ enum FoodTags {
         return t
     }
 
-    static let allergenNames: [String: String] = [
-        "gluten": "Gluten", "milk": "Lait", "eggs": "Œufs",
-        "nuts": "Fruits à coque", "peanuts": "Arachides",
-        "soybeans": "Soja", "fish": "Poisson",
-        "crustaceans": "Crustacés", "molluscs": "Mollusques",
-        "celery": "Céleri", "mustard": "Moutarde",
-        "sesame-seeds": "Sésame", "lupin": "Lupin",
-        "sulphur-dioxide-and-sulphites": "Sulfites",
-    ]
+    static var allergenNames: [String: String] { [
+        "gluten": String(localized: "Gluten"), "milk": String(localized: "Lait"),
+        "eggs": String(localized: "Œufs"),
+        "nuts": String(localized: "Fruits à coque"),
+        "peanuts": String(localized: "Arachides"),
+        "soybeans": String(localized: "Soja"), "fish": String(localized: "Poisson"),
+        "crustaceans": String(localized: "Crustacés"),
+        "molluscs": String(localized: "Mollusques"),
+        "celery": String(localized: "Céleri"),
+        "mustard": String(localized: "Moutarde"),
+        "sesame-seeds": String(localized: "Sésame"),
+        "lupin": String(localized: "Lupin"),
+        "sulphur-dioxide-and-sulphites": String(localized: "Sulfites"),
+    ] }
     static func allergens(_ tags: [String]?) -> [String] {
         var seen = Set<String>()
         return (tags ?? []).compactMap { allergenNames[bare($0)] }
             .filter { seen.insert($0).inserted }
     }
 
-    static let labelNames: [String: String] = [
-        "organic": "Bio", "eu-organic": "Bio UE",
-        "fr-bio-01": "Bio", "ab-agriculture-biologique": "Bio AB",
-        "vegan": "Végane", "vegetarian": "Végétarien",
-        "no-gluten": "Sans gluten", "gluten-free": "Sans gluten",
-        "fair-trade": "Commerce équitable",
-        "sustainable-palm-oil": "Huile de palme durable",
-        "roundtable-on-sustainable-palm-oil": "Huile de palme durable",
+    static var labelNames: [String: String] { [
+        "organic": String(localized: "Bio"),
+        "eu-organic": String(localized: "Bio UE"),
+        "fr-bio-01": String(localized: "Bio"),
+        "ab-agriculture-biologique": String(localized: "Bio AB"),
+        "vegan": String(localized: "Végane"),
+        "vegetarian": String(localized: "Végétarien"),
+        "no-gluten": String(localized: "Sans gluten"),
+        "gluten-free": String(localized: "Sans gluten"),
+        "fair-trade": String(localized: "Commerce équitable"),
+        "sustainable-palm-oil": String(localized: "Huile de palme durable"),
+        "roundtable-on-sustainable-palm-oil": String(localized: "Huile de palme durable"),
+        // Noms propres de labels français : inchangés dans toutes les langues.
         "label-rouge": "Label Rouge", "aop": "AOP", "aoc": "AOC",
         "igp": "IGP", "bleu-blanc-coeur": "Bleu-Blanc-Cœur",
-        "high-environmental-value": "Haute Valeur Environnementale",
-    ]
+        "high-environmental-value": String(localized: "Haute Valeur Environnementale"),
+    ] }
     static func labels(_ tags: [String]?) -> [String] {
         var seen = Set<String>()
         return (tags ?? []).compactMap { labelNames[bare($0)] }
@@ -458,5 +468,6 @@ struct FlowLayout: Layout {
         }
     }
 }
+
 
 

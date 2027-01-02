@@ -420,7 +420,7 @@ extension FoodDB {
         let name = clearName(rawName, generic: genericName, categories: p["categories_tags_\(FoodCountry.offLanguage)"] as? [String] ?? [], brand: brand)
         // Valeurs du produit préparé : le dire dans le nom, pour que les
         // grammes saisis soient ceux du plat/boisson préparé, pas du sec.
-        let displayName = preparedOnly && !name.lowercased().contains("prépar") ? name + " (préparé)" : name
+        let displayName = preparedOnly && !name.lowercased().contains("prépar") ? name + String(localized: " (préparé)") : name
         let servingQty = (p["serving_quantity"] as? NSNumber)?.doubleValue
             ?? Double(p["serving_quantity"] as? String ?? "")
         let servingUnit = p["serving_quantity_unit"] as? String ?? "g"
@@ -451,6 +451,11 @@ extension FoodDB {
                          popularity: (p["unique_scans_n"] as? NSNumber)?.intValue ?? 0,
                          categories: cats, info: productInfo(p),
                          searchAliases: rawName + " " + (genericName ?? ""))
+        result.hasVerificationBlocker = preparedOnly
+            || v("proteins_100g") == nil || v("fat_100g") == nil
+            || v("carbohydrates_100g") == nil
+            || (servingQty != nil && (servingQty ?? 0) > 0
+                && portion == nil)
         // Code scanné, jamais affiché : identité stable de la
         // fiche pour les corrections locales.
         result.barcode = code.filter { $0.isNumber }
@@ -508,7 +513,14 @@ enum Ciqual {
                     // et mise en cache (foodCategoryKind) : la déduire
                     // pour les 3 341 lignes au chargement gelait le
                     // lancement (build 110).
-                    categories: [], verified: true)
+                    categories: [],
+                    // 25e colonne optionnelle `verifie` (MEXT 2023) :
+                    // 0 = kcal/macros estimés dans la source, jamais
+                    // de coche « Produit vérifié ». Absente des autres
+                    // bases embarquées : vérifié par défaut, les portes
+                    // plausibilité/cohérence de FoodDB.isVerified
+                    // s'appliquant ensuite dans tous les cas.
+                    verified: c.count <= 24 || c[24] != "0")
             }
         }
         // Fichier importé manuellement (ancien format) : colonnes repérées par
@@ -669,6 +681,7 @@ struct CameraView: UIViewControllerRepresentable {
 
 
 // Relance build : file macos-26 sans runner.
+
 
 
 

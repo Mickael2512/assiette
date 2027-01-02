@@ -349,13 +349,13 @@ struct AddFoodView: View {
             if explicit { busy = false }
             if let offError {
                 let cause = Self.isNetworkError(offError)
-                    ? "Pas de connexion internet"
-                    : "Recherche en ligne injoignable pour le moment"
+                    ? String(localized: "Pas de connexion internet")
+                    : String(localized: "Recherche en ligne injoignable pour le moment")
                 err = hits.isEmpty
-                    ? "\(cause), et aucun résultat pour cette recherche."
-                    : "\(cause) : seuls les résultats hors-ligne sont affichés."
+                    ? String(format: String(localized: "%@, et aucun résultat pour cette recherche."), cause)
+                    : String(format: String(localized: "%@ : seuls les résultats hors-ligne sont affichés."), cause)
             } else if explicit && hits.isEmpty {
-                err = "Aucun résultat pour cette recherche."
+                err = String(localized: "Aucun résultat pour cette recherche.")
             } else {
                 err = ""
             }
@@ -379,7 +379,7 @@ struct AddFoodView: View {
     func analyzeItem(_ item: PhotosPickerItem?) {
         guard let item else { return }
         run {
-            guard let d = try await item.loadTransferable(type: Data.self), let img = UIImage(data: d) else { throw AIError.bad("Photo illisible.") }
+            guard let d = try await item.loadTransferable(type: Data.self), let img = UIImage(data: d) else { throw AIError.bad(String(localized: "Photo illisible.")) }
             setCands(try await AI.estimate(text, img))
         }
     }
@@ -392,10 +392,10 @@ struct AddFoodView: View {
                     pickedRowID = "hit:\(shown.id)"; cands = []
                     resetQuantity()
                 }
-                else { err = "Produit introuvable." }
+                else { err = String(localized: "Produit introuvable.") }
             } catch {
                 err = Self.isNetworkError(error)
-                    ? "Pas de connexion internet : impossible de vérifier ce code-barres."
+                    ? String(localized: "Pas de connexion internet : impossible de vérifier ce code-barres.")
                     : error.localizedDescription
             }
         }
@@ -1246,7 +1246,7 @@ struct AddFoodView: View {
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
     }
 
-    func actionTile(_ label: String, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    func actionTile(_ label: LocalizedStringKey, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
@@ -1274,12 +1274,12 @@ struct AddFoodView: View {
 
     /// Question du champ de recherche, selon le repas (façon Yazio).
     var searchPlaceholder: String {
-        if mode == 2 { return "Ex. 2 œufs, 1 tranche de pain complet" }
+        if mode == 2 { return String(localized: "Ex. 2 œufs, 1 tranche de pain complet") }
         switch meal {
-        case .breakfast: return "Qu'avez-vous mangé ce matin ?"
-        case .lunch: return "Qu'avez-vous mangé ce midi ?"
-        case .dinner: return "Qu'avez-vous mangé ce soir ?"
-        case .snack: return "Qu'avez-vous mangé en collation ?"
+        case .breakfast: return String(localized: "Qu'avez-vous mangé ce matin ?")
+        case .lunch: return String(localized: "Qu'avez-vous mangé ce midi ?")
+        case .dinner: return String(localized: "Qu'avez-vous mangé ce soir ?")
+        case .snack: return String(localized: "Qu'avez-vous mangé en collation ?")
         }
     }
 
@@ -2040,3 +2040,4 @@ struct CustomFoodForm: View {
         }
     }
 }
+

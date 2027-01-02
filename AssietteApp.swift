@@ -32,19 +32,29 @@ struct AssietteApp: App {
     }
 }
 
-/// Recette partagée depuis une autre app : l'extension de partage dépose
-/// un JSON dans le groupe d'apps, lu puis supprimé à l'ouverture.
+/// Recette partagée depuis une autre app : l'extension de partage
+/// ajoute un élément à la file du groupe d'apps
+/// (pending-recipes.json, images pending-recipe-<id>.jpg). L'app
+/// importe un élément à la fois à l'ouverture ou au retour au premier
+/// plan, et ne retire l'élément de la file qu'après import réussi ou
+/// abandon explicite : un blocage Premium, limite gratuite ou
+/// consentement ne détruit plus le partage. L'ancien fichier unique
+/// pending-recipe.json (versions précédentes) est migré dans la file.
 struct PendingShare: Codable {
+    var id: String?
     var url: String?
     var text: String?
     var imageFile: String?
     var date: Date
+    var shareID: String { id ?? "legacy-\(date.timeIntervalSince1970)" }
 }
 
 struct PendingRecipe: Identifiable {
-    let id = UUID()
+    let shareID: String
+    var id: String { shareID }
     let text: String
     var imageData: Data? = nil
+    var remainingCount: Int = 0
 }
 
 struct RootView: View {
@@ -56,6 +66,17 @@ struct RootView: View {
     @StateObject private var planner = PlannerStore()
     @State private var pendingImport: PendingRecipe?
     @State private var pendingPaywall = false
+    /// Paywall déjà montré pour ce partage pendant cette session :
+    /// pas de boucle à chaque retour au premier plan, la recette
+    /// reste en file et le paywall reviendra au prochain lancement.
+    @State private var paywallShownForShare: String?
+    /// Partage remis à plus tard : ne rouvre pas avant le prochain
+    /// passage en arrière-plan puis retour au premier plan.
+    @State private var deferredShare: String?
+    @State private var verifyingPremiumForShare: String?
+    @AppStorage("hasOnboarded") private var hasOnboarded = false
+    @AppStorage("aiConsent") private var aiConsent = "unknown"
+    @AppStorage("paywallShownAfterOnboarding") private var paywallShown = false
     /// Onglet courant, en mémoire seulement : lancement à froid =
     /// accueil (souhaité), simple arrière-plan = même onglet.
     /// Tags explicites 0...4 sur chaque onglet ci-dessous : sans
@@ -89,6 +110,7 @@ struct RootView: View {
             store.syncHealthWeights()
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase != .active { deferredShare = nil }
             if phase == .active {
                 checkPendingShare()
                 Task { await CorrectionStore.shared.flushQueue() }
@@ -107,43 +129,132 @@ struct RootView: View {
             selectedTab = 0
             pendingAddMeal = meal
         }
-        .sheet(item: $pendingImport) { p in ImportView(prefill: p.text, prefillImage: p.imageData) }
-        .sheet(isPresented: $pendingPaywall) { NavigationStack { PaywallView() } }
+        .onChange(of: hasOnboarded) { _, _ in checkPendingShare() }
+        .onChange(of: aiConsent) { _, _ in checkPendingShare() }
+        .onChange(of: paywallShown) { _, _ in checkPendingShare() }
+        .sheet(item: $pendingImport) { p in
+            ImportView(prefill: p.text, prefillImage: p.imageData,
+                       isShareImport: true, shareRemaining: p.remainingCount,
+                       onShareImported: { _ in removeShare(p.shareID) },
+                       onShareDiscarded: {
+                           removeShare(p.shareID)
+                           DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { checkPendingShare() }
+                       },
+                       onShareLater: { deferredShare = p.shareID },
+                       onShowRecipes: { selectedTab = 1 },
+                       onNextShare: {
+                           DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { checkPendingShare() }
+                       })
+        }
+        .sheet(isPresented: $pendingPaywall, onDismiss: { checkPendingShare() }) {
+            NavigationStack { PaywallView() }
+        }
+    }
+
+    private var shareGroupDir: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.app.assiette.ios")
+    }
+
+    /// File des partages, ancien fichier unique migré au passage.
+    private func loadShareQueue() -> [PendingShare] {
+        guard let dir = shareGroupDir else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var queue: [PendingShare] = []
+        if let data = try? Data(contentsOf: dir.appendingPathComponent("pending-recipes.json")),
+           let decoded = try? decoder.decode([PendingShare].self, from: data) {
+            queue = decoded
+        }
+        let legacy = dir.appendingPathComponent("pending-recipe.json")
+        if let data = try? Data(contentsOf: legacy),
+           let share = try? decoder.decode(PendingShare.self, from: data) {
+            queue.insert(share, at: 0)
+            saveShareQueue(queue)
+            try? FileManager.default.removeItem(at: legacy)
+        }
+        return queue
+    }
+
+    private func saveShareQueue(_ queue: [PendingShare]) {
+        guard let dir = shareGroupDir else { return }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(queue) {
+            try? data.write(to: dir.appendingPathComponent("pending-recipes.json"), options: .atomic)
+        }
+    }
+
+    /// Retrait de la file : import réussi ou abandon explicite seulement.
+    private func removeShare(_ shareID: String) {
+        var queue = loadShareQueue()
+        if let share = queue.first(where: { $0.shareID == shareID }),
+           let name = share.imageFile, let dir = shareGroupDir {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        }
+        queue.removeAll { $0.shareID == shareID }
+        saveShareQueue(queue)
     }
 
     func checkPendingShare() {
-        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.app.assiette.ios") else { return }
-        let file = dir.appendingPathComponent("pending-recipe.json")
-        guard let data = try? Data(contentsOf: file) else { return }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let share = try? decoder.decode(PendingShare.self, from: data) else { return }
-        try? FileManager.default.removeItem(at: file)
+        // Pas par-dessus l'onboarding, le consentement ou le paywall
+        // de première ouverture : on réessaie quand ils se ferment
+        // (onChange ci-dessus), le partage reste en file.
+        guard hasOnboarded, aiConsent != "unknown",
+              paywallShown || PremiumAccess.effective,
+              pendingImport == nil, !pendingPaywall else { return }
+        var queue = loadShareQueue()
+        // Éléments vides (ne devrait pas arriver) : purgés sans bruit.
+        let usable = queue.filter { share in
+            !(share.url ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !(share.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || share.imageFile != nil
+        }
+        if usable.count != queue.count { queue = usable; saveShareQueue(queue) }
+        guard let share = queue.first, share.shareID != deferredShare else { return }
         // Lien ET légende : les réseaux partagent souvent les deux, et la
         // légende contient la recette quand la page est bloquée.
         let parts = [share.url, share.text].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         var imageData: Data?
-        if let name = share.imageFile {
-            let imgFile = dir.appendingPathComponent(name)
-            imageData = try? Data(contentsOf: imgFile)
-            try? FileManager.default.removeItem(at: imgFile)
+        if let name = share.imageFile, let dir = shareGroupDir {
+            imageData = try? Data(contentsOf: dir.appendingPathComponent(name))
         }
         guard !parts.isEmpty || imageData != nil else { return }
-        // Partage depuis un réseau social : Premium (paywall doux,
-        // fermable ; repartager après abonnement). L'import web
-        // classique partagé de la même façon n'est pas concerné.
-        if !PremiumAccess.effective
-            && (SocialRecipeLink.isSocial(urlString: share.url)
-                || SocialRecipeLink.isSocial(inText: share.text ?? "")) {
-            pendingPaywall = true
+        // Premium requis : lien social, ou texte/photo seuls (import
+        // assisté). Le lien web simple partagé reste gratuit dans la
+        // limite de 10 recettes, comme l'import web classique.
+        let hasWebURL = share.url.map { !SocialRecipeLink.isSocial(urlString: $0) } ?? false
+        let premiumRequired = SocialRecipeLink.isSocial(urlString: share.url)
+            || SocialRecipeLink.isSocial(inText: share.text ?? "")
+            || !hasWebURL
+        let blocked = (premiumRequired && !PremiumAccess.effective)
+            || !PremiumAccess.canAddRecipe(currentCount: store.recipes.count)
+        if blocked {
+            // Statut Premium en cache possiblement périmé au lancement :
+            // revérifier StoreKit avant de montrer le paywall.
+            if !PremiumAccess.effective, verifyingPremiumForShare != share.shareID {
+                verifyingPremiumForShare = share.shareID
+                Task { @MainActor in
+                    let premium = PremiumStore()
+                    await premium.refreshStatus()
+                    verifyingPremiumForShare = nil
+                    if premium.isPremium {
+                        checkPendingShare()
+                    } else if paywallShownForShare != share.shareID {
+                        paywallShownForShare = share.shareID
+                        pendingPaywall = true
+                    }
+                }
+            } else if paywallShownForShare != share.shareID {
+                paywallShownForShare = share.shareID
+                pendingPaywall = true
+            }
             return
         }
-        // Même limite gratuite que le bouton + : le partage ne la contourne pas.
-        if !PremiumAccess.effective && store.recipes.count >= 10 {
-            pendingPaywall = true
-            return
-        }
-        pendingImport = PendingRecipe(text: parts.joined(separator: "\n\n"), imageData: imageData)
+        pendingImport = PendingRecipe(shareID: share.shareID,
+                                      text: parts.joined(separator: "\n\n"),
+                                      imageData: imageData,
+                                      remainingCount: queue.count - 1)
     }
 }
+
 
