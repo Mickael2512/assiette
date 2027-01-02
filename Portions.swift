@@ -571,11 +571,37 @@ func foodCategoryKind(fromCategories categories: [String]) -> FoodCategoryKind? 
     return nil
 }
 
+/// Pâtisserie qui se sert en part, pas en biscuit (capture
+/// 02/01/2027 : « Galette des rois Frangipane 6 parts » affichée
+/// « 1 biscuit (15 g) : 67 kcal », sous-estimation x5). Le mot
+/// « galette » seul désigne le biscuit breton au beurre (~15 g,
+/// juste), mais la galette des rois / frangipane est un gâteau
+/// feuilleté vendu en parts (~80 g la part, fiche U à l'appui),
+/// et tout gâteau/tarte/flan annoncé « N parts » se sert en
+/// part, quelle que soit la catégorie produit renvoyée.
+func isSliceablePastry(_ name: String) -> Bool {
+    if foodNameMatches(name, "galette des rois")
+        || foodNameMatches(name, "frangipane") { return true }
+    let words = Set(searchTokens(name))
+    guard words.contains("part") || words.contains("parts") else {
+        return false
+    }
+    return !words.isDisjoint(with: ["galette", "gateau", "tarte",
+        "flan", "cheesecake", "cake", "quiche", "pizza", "brioche",
+        "patisserie", "pithivier", "king"])
+}
+
 /// Famille déduite du nom (et de l'indice de rayon pour les portions
 /// du quotidien : Boulangerie, Dessert, Boisson, Restaurant…).
 func inferredFoodCategoryKind(name: String, brand: String = "",
                               sourceHint: String = "") -> FoodCategoryKind? {
     if drinkKind(for: name, brand: brand) != nil { return .drink }
+    // Galette des rois et gâteaux « N parts » : pâtisserie en
+    // part, jamais biscuit (capture 02/01/2027).
+    if isSliceablePastry(name) { return .pastry }
+    if foodNameMatches(name, "galette de sarrasin") {
+        return .pastry
+    }
     // « Haricot beurre » est un légume, pas du beurre : ces noms
     // composés priment sur le mot « beurre » de la famille huiles
     // (capture 20/12 : 1 c. à soupe par défaut).
@@ -651,7 +677,11 @@ func foodCategoryKind(name: String, brand: String = "",
         // Catégories « sauces/moutardes » sur une conserve de
         // poisson en sauce : la protéine du nom prime (capture
         // maquereaux moutarde 21/12, cuillère à soupe absurde).
-        if fromCats == .sauce,
+        if isSliceablePastry(name) {
+            // Catégories « biscuits/gâteaux » sur une galette des
+            // rois : le nom en parts prime (capture 02/01/2027).
+            kind = .pastry
+        } else if fromCats == .sauce,
            let inferred = inferredFoodCategoryKind(name: name,
                                                    brand: brand),
            inferred == .fish || inferred == .meat {
@@ -1308,6 +1338,9 @@ private func spoonEntry(for foodName: String, brand: String = "",
 private let unitWeights: [(keys: [String], grams: Double)] = [
     // Viennoiseries et pâtisseries (poids usuels d'une pièce, prudents :
     // chouquette ~15 g, croissant ~60 g, pain au chocolat ~70 g)
+    (["galette des rois", "frangipane"], 80),
+    (["galette de sarrasin"], 60),
+    (["galette de riz", "galette de mais"], 9),
     (["chouquette"], 15),
     (["pain au chocolat", "chocolatine"], 70),
     (["croissant"], 60),
@@ -1427,6 +1460,10 @@ func isFruit(_ foodName: String) -> Bool {
 /// Libellé de l'unité pièce pour cet aliment : « fruit » ou « unité ».
 func pieceLabel(for foodName: String, qty: Double = 1,
                 brand: String = "", categories: [String] = []) -> String {
+    // Part de galette/gâteau : « part », jamais « biscuit ».
+    if isSliceablePastry(foodName) {
+        return qty > 1 ? String(localized: "parts") : String(localized: "part")
+    }
     // La famille d'abord : un yaourt aux fruits est un pot, un
     // fromage « Orange » n'est pas un fruit, une pizza une part.
     switch foodCategoryKind(name: foodName, brand: brand, categories: categories) {
@@ -1582,6 +1619,13 @@ func unitWeight(for foodName: String, brand: String = "", categories: [String] =
                     "canned", "chopped", "sliced", "grated"] {
             if foodNameMatches(foodName, bad) { return nil }
         }
+    }
+    // Part de gâteau/tarte/galette annoncée « N parts » : part
+    // de 80 g (galette) à 100 g, jamais le biscuit de 15 g que
+    // la table donnerait au mot « galette » seul.
+    if isSliceablePastry(foodName) {
+        return foodNameMatches(foodName, "galette")
+            || foodNameMatches(foodName, "frangipane") ? 80 : 100
     }
     for e in unitWeights {
         if e.keys.contains(where: { foodNameMatches(foodName, $0) }) { return e.grams }
@@ -2149,8 +2193,21 @@ func plausibleFoodPortionGrams(_ grams: Double, foodName: String,
                                           brand: brand,
                                           categories: categories)
     }
+    // Pâtisserie en part : une portion de 15 g (biscuit) ou le
+    // gâteau entier (480 g) ne sont pas une part ; rejetée, le
+    // défaut part 80-100 g s'applique. Biscuit : la référence
+    // d'étiquette 100 g n'est pas un biscuit (vrai biscuit
+    // 8-40 g, cookie compris). Pâtisserie : pièce ou part
+    // 10-250 g, un gâteau entier en portion est rejeté.
+    if isSliceablePastry(foodName) {
+        return grams >= 40 && grams <= 200
+    }
     switch foodCategoryKind(name: foodName, brand: brand,
                             categories: categories) {
+    case .biscuit:
+        return grams >= 3 && grams <= 60
+    case .pastry:
+        return grams >= 10 && grams <= 250
     case .sauce:
         return grams >= 3 && grams <= 50
     case .spread:
@@ -2478,6 +2535,7 @@ func portionDetail(qty: Double, unit: PortionUnit, foodName: String,
         ? "\(q) \(label) (\(Units.portionText(grams)) · \(gramsText))"
         : "\(q) \(label) (\(gramsText))"
 }
+
 
 
 
